@@ -9380,7 +9380,8 @@ struct CompassAttributes: ActivityAttributes {
         var navRemaining: String = ""
         var navArrival: String = ""
         var navDestination: String = ""
-        var mileSpeed: UserDefaults.standard.bool(forKey: "compass.mileSpeed"), navSpeed: Double = 0
+        var mileSpeed: Bool = false
+        var navSpeed: Double = 0
         var mileSpeed: Bool = false
         var navIcon: String = "arrow.up"
     }
