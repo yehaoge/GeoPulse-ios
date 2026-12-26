@@ -8531,6 +8531,7 @@ struct MetricTapBounce<Content: View>: View {
     }
 }
 
+struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
 struct ContentView: View {
     @StateObject private var engine = SpeedTestEngine()
     @StateObject private var info = NetworkInfo()
@@ -8616,7 +8617,7 @@ struct ContentView: View {
             CV7(lang: lang, placeText: lang.lang == .zh ? info.place : info.placeEn)
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             MapPageView(zh: lang.lang == .zh)
-                .toolbar(navMgr.navigating ? .hidden : .visible, for: .tabBar)
+                .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
             aboutSheet
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
@@ -8720,7 +8721,7 @@ struct ContentView: View {
                 Spacer()
             }.padding() }
         }
-        .fullScreenCover(isPresented: $showIPQuery) {
+        .sheet(isPresented: $showIPQuery) {
                 IQ7(lang: lang, initialIP: info.publicIP == "—" ? "" : info.publicIP)
             }
             .sheet(isPresented: $showAbout) {
