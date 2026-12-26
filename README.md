@@ -1,7 +1,7 @@
 # GeoPulse
 
 <p align="center">
-  <img src="preview%20image/app-icon.png" width="320" alt="netcompass 预览图">
+  <img src="preview%20image/icon.png" width="320" alt="netcompass 预览图">
 </p>
 
 <h1 align="center">GeoPulse</h1>
