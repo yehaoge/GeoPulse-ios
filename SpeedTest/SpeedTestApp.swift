@@ -28,6 +28,7 @@ import MapKit
 import Speech
 import MessageUI
 import ContactsUI
+import UserNotifications
 
 struct MapPin: Identifiable { let id = UUID(); let coordinate: CLLocationCoordinate2D }
 
@@ -1227,7 +1228,7 @@ struct MapPageView: View {
                 .shadow(color: Color.black.opacity(0.14), radius: 18, x: 0, y: 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchFocused ? .bottomLeading : .leading) : .bottom)
             }
-            .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
+            .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 92)
             .animation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
             .onChange(of: searchFocused) { focused in if focused { sheetLevel = 2; showHistory = true } else { showHistory = false } }
             .onChange(of: query) { _ in if searchFocused { searchLive() } }
@@ -2593,8 +2594,9 @@ struct MapPageView: View {
 
 // MARK: - App 入口
 
+class AppDelegate: NSObject, UIApplicationDelegate { static var mask: UIInterfaceOrientationMask = .portrait; func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.mask } }
 @main
-struct SpeedTestApp: App {
+struct SpeedTestApp: App { @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     init() {
         if UserDefaults.standard.object(forKey: "feature.lockScreen") == nil { UserDefaults.standard.set(true, forKey: "feature.lockScreen") }; UserDefaults.standard.set(UserDefaults.standard.bool(forKey: "feature.lockScreen"), forKey: "feature.dynamicIsland"); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CM7.shared.start(); CM7.shared.pushIsland(); _ = MapTrackRecorder.shared }
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
@@ -2682,7 +2684,7 @@ final class LanguageManager: ObservableObject {
     private typealias Pair = (zh: String, en: String)
 
     private static let table: [K: Pair] = [
-        .title: ("Netcompass", "Netcompass"),
+        .title: ("GeoPulse", "GeoPulse"),
         .connection: ("连接方式", "Connection"),
         .localIP: ("局域网 IP", "Local IP"),
         .subnetMask: ("子网掩码", "Subnet Mask"),
@@ -8305,7 +8307,7 @@ struct CV7: View {
         let idx = Int((age / synodic * 8).rounded()) % 8
         return (fmt(rise), fmt(rise + 745), lang.lang == .zh ? namesZh[idx] : namesEn[idx])
     }
-    func fq7() { guard let url = URL(string: NCVault.s(16316)) else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var items: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { quakeItems = items; if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111; let dLon = (lo - compass.longitude) * 96; let dist = Int((dLat*dLat + dLon*dLon).squareRoot()); if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop(); quakeCountdown = max(0, Int(Double(dist) / 3.5)); quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake() } } }; if let u2 = URL(string: NCVault.s(16317)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return }; var extra: [String] = []; for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } }; DispatchQueue.main.async { quakeItems = items + extra;  } }.resume() } }.resume() }
+    func fq7() { guard let url = URL(string: NCVault.s(16316)) else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var items: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { quakeItems = items; if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111; let dLon = (lo - compass.longitude) * 96; let dist = Int((dLat*dLat + dLon*dLon).squareRoot()); if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop(); quakeCountdown = max(0, Int(Double(dist) / 3.5)); quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; postQuakeNotification(quakeAlertText, quakeCountdown); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake() } } }; if let u2 = URL(string: NCVault.s(16317)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return }; var extra: [String] = []; for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } }; DispatchQueue.main.async { quakeItems = items + extra;  } }.resume() } }.resume() }
     private var wt7: String { lang.lang == .zh ? compass.weatherText : compass.weatherText.replacingOccurrences(of: "多云", with: "Cloudy") }
     private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
     private var direction: String {
@@ -8330,7 +8332,7 @@ struct CV7: View {
                         Toggle("", isOn: Binding(get: { quakeAlert }, set: { value in if value { quakeAlert = true } else { showQuakeOffWarning = true } })).labelsHidden().tint(.red).scaleEffect(1.0)
                     }
                     HStack(spacing: 6) {
-                        Button(lang.lang == .zh ? "模拟" : "Test") { QuakeSound.shared.stop(); quakeCountdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake();  quakeAlertText = "四川雅安 5.3级 距你320公里 \(quakeCountdown)秒后到达 地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" }.font(.system(size: 15, weight: .semibold)).foregroundColor(.yellow).offset(x: 0)
+                        Button(lang.lang == .zh ? "模拟" : "Test") { QuakeSound.shared.stop(); quakeCountdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; postQuakeNotification("四川雅安 5.3级 距你320公里", 20); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake();  quakeAlertText = "四川雅安 5.3级 距你320公里 \(quakeCountdown)秒后到达 地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" }.font(.system(size: 15, weight: .semibold)).foregroundColor(.yellow).offset(x: 0)
                         Button { showQuakes = true; fq7() } label: {
                             HStack(spacing: 8) {
                                 Text(lang.lang == .zh ? "地震信息" : "Quakes").font(.system(size: 15, weight: .semibold)).foregroundColor(.white).offset(x: 0)
@@ -8354,7 +8356,7 @@ struct CV7: View {
                 .padding(.horizontal, 6).padding(.vertical, 8)
                 .frame(width: UIScreen.main.bounds.width < UIScreen.main.bounds.height ? 190 : 230)
                 .background(RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)))
-                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.45), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.45), lineWidth: 1)).frame(width: 0, height: 0).opacity(0)
                 }
                 ZStack {
                     Circle().fill(!tubeLevel && compass.tiltAngle < 0.5 ? Color.green.opacity(0.55) : Color.white.opacity(0.18)).frame(width: 110, height: 110).overlay(Circle().stroke(!tubeLevel && compass.tiltAngle < 0.5 ? Color.green : Color.white.opacity(0.9), lineWidth: 1.5))
@@ -8532,6 +8534,9 @@ struct MetricTapBounce<Content: View>: View {
 }
 
 struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
+
+func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; c.body = text + "\n" + (countdown > 1 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯"; c.sound = .default; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+struct QuakePageView: View { @ObservedObject var lang: LanguageManager; @AppStorage("feature.quakeNotify") private var notify = false; var body: some View { ZStack { LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.35,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea(); ScrollView { VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").font(.largeTitle).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震预警" : "Earthquake").font(.largeTitle.bold()).foregroundColor(.white); Spacer() }; VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "通知开关" : "Notifications").font(.headline); Spacer(); Toggle("", isOn: Binding(get:{notify}, set:{ v in notify=v; if v { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } })).labelsHidden().tint(.red) }; Text(lang.lang == .zh ? "这是给没有全面屏的iPhone做的地震预警通知" : "Earthquake notifications for iPhones without a full screen").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.headline).foregroundColor(.red); Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.title3.bold()) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "最近记录" : "Recent").font(.headline); ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0) }; if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) }.padding() } } } }
 struct ContentView: View {
     @StateObject private var engine = SpeedTestEngine()
     @StateObject private var info = NetworkInfo()
@@ -8542,6 +8547,9 @@ struct ContentView: View {
     @State private var showAbout = false
     @State private var showLanguage = false
     @State private var showLockScreen = false
+    @State private var showNotify = false
+    @State private var selectedTab = 2
+    @AppStorage("feature.quakeNotify") private var quakeNotify = false
     @AppStorage("feature.lockScreen") private var lockScreen = true
     @AppStorage("feature.lockCompass") private var lockCompass = true
     @AppStorage("feature.lockLevel") private var lockLevel = true
@@ -8611,17 +8619,20 @@ struct ContentView: View {
     }
 
     var body: some View {
-        TabView {
-            speedBody
-                .tabItem { Label(lang.lang == .zh ? "首页" : "Home", systemImage: "house.fill") }
-            CV7(lang: lang, placeText: lang.lang == .zh ? info.place : info.placeEn)
+        TabView(selection: $selectedTab) {
+            QuakePageView(lang: lang).tag(0)
+                .tabItem { Label(lang.lang == .zh ? "地震" : "Quake", systemImage: "exclamationmark.triangle.fill") }
+            CV7(lang: lang, placeText: lang.lang == .zh ? info.place : info.placeEn).tag(1)
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
-            MapPageView(zh: lang.lang == .zh)
+            speedBody.tag(2)
+                .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
+            MapPageView(zh: lang.lang == .zh).tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
-            aboutSheet
+            aboutSheet.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }
+        .onChange(of: selectedTab) { t in AppDelegate.mask = (t == 1 || t == 2) ? .portrait : .allButUpsideDown; if t == 1 || t == 2 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
         .onAppear { if autoCheckUpdate { checkUpdate() } }
         .alert(isPresented: $showLatest) {
             Alert(title: Text(lang.lang == .zh ? "当前已是最新版本" : "You are up to date"),
@@ -8849,7 +8860,9 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Button { showLanguage = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.blue).frame(width: 36, height: 36); Image(systemName: "globe").foregroundColor(.white).font(.system(size: 20)) }; Text(lang.lang == .zh ? "语言" : "Language") }.foregroundColor(.primary); Spacer(); Text(lang.setting == .system ? t(.langSystem) : (lang.setting == .zh ? "中文" : "English")).foregroundColor(.gray); Image(systemName: "chevron.right").foregroundColor(.gray) } }
                         Divider()
-                        Button { showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "macbook.and.iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Button { showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Divider()
+                        Button { showNotify = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.red).frame(width: 36, height: 36); Image(systemName: "bell.fill").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "通知" : "Notifications") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
@@ -8892,9 +8905,10 @@ struct ContentView: View {
         }
         .background(Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea())
         .fullScreenCover(isPresented: $showLockScreen) { lockScreenSheet }
+        .fullScreenCover(isPresented: $showNotify) { ZStack { Color(red:0.96,green:0.96,blue:0.97).ignoresSafeArea(); VStack(spacing:16) { HStack { Button { showNotify = false } label: { Image(systemName:"chevron.left").font(.title2.bold()).foregroundColor(.black).frame(width:44,height:44).background(Circle().fill(Color.white)) }; Spacer(); Text(lang.lang == .zh ? "通知" : "Notifications").font(.headline); Spacer(); Color.clear.frame(width:44,height:44) }; VStack(alignment:.leading, spacing:8) { HStack { Text(lang.lang == .zh ? "通知开关" : "Notifications"); Spacer(); Toggle("", isOn: Binding(get:{quakeNotify}, set:{ v in quakeNotify=v; if v { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "这是给没有全面屏的iPhone做的地震预警通知" : "Earthquake notifications for iPhones without a full screen").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius:20).fill(Color.white)); Spacer() }.padding() } }
         .fullScreenCover(isPresented: $showDisclaimer) { disclaimerSheet }
         .fullScreenCover(isPresented: $showIntro) { introSheet }
-        .fullScreenCover(isPresented: $showLicense) { NavigationView { ScrollView { Text(lang.lang == .zh ? "Netcompass 使用 GNU 通用公共许可证第 3 版（GPL-3.0）。\n\n你可以自由使用、复制、修改和发布本软件，但修改后发布时必须公开源代码，并继续使用 GPL-3.0 许可证。\n\n本软件按原样提供，不提供任何担保。\n\n完整许可证文本见项目仓库的 LICENSE 文件。" : "Netcompass is licensed under the GNU General Public License v3.0 (GPL-3.0).\n\nYou may use, copy, modify and distribute this software, but modified versions must be released with source code under GPL-3.0.\n\nThis software is provided as-is, without warranty.\n\nSee the LICENSE file in the project repository for the full text.").padding() }.navigationTitle(lang.lang == .zh ? "许可证" : "License") } .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { Divider(); Button { showLicense = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.red.opacity(0.12))) }.padding(.horizontal, 24).padding(.vertical, 16) }.background(Color.white) } }
+        .fullScreenCover(isPresented: $showLicense) { NavigationView { ScrollView { Text(lang.lang == .zh ? "GeoPulse 使用 GNU 通用公共许可证第 3 版（GPL-3.0）。\n\n你可以自由使用、复制、修改和发布本软件，但修改后发布时必须公开源代码，并继续使用 GPL-3.0 许可证。\n\n本软件按原样提供，不提供任何担保。\n\n完整许可证文本见项目仓库的 LICENSE 文件。" : "GeoPulse is licensed under the GNU General Public License v3.0 (GPL-3.0).\n\nYou may use, copy, modify and distribute this software, but modified versions must be released with source code under GPL-3.0.\n\nThis software is provided as-is, without warranty.\n\nSee the LICENSE file in the project repository for the full text.").padding() }.navigationTitle(lang.lang == .zh ? "许可证" : "License") } .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { Divider(); Button { showLicense = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.red.opacity(0.12))) }.padding(.horizontal, 24).padding(.vertical, 16) }.background(Color.white) } }
     }
 
 
@@ -8902,7 +8916,7 @@ struct ContentView: View {
         if #available(iOS 16.2, *) {
             #if canImport(ActivityKit)
             if on {
-                if !ActivityAuthorizationInfo().areActivitiesEnabled { islandError = lang.lang == .zh ? "系统实时活动没开，去设置里打开 Netcompass 的实时活动" : "Live Activities are off in Settings"; return }
+                if !ActivityAuthorizationInfo().areActivitiesEnabled { islandError = lang.lang == .zh ? "系统实时活动没开，去设置里打开 GeoPulse 的实时活动" : "Live Activities are off in Settings"; return }
                 let attrs = CompassAttributes()
                 let state = CompassAttributes.ContentState(heading: 0, direction: lang.lang == .zh ? "北" : "N", level: UserDefaults.standard.bool(forKey: "compass.tubeLevel") ? "管式" : "牛眼")
                 Task { @MainActor in for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }; do { _ = try Activity<CompassAttributes>.request(attributes: attrs, content: .init(state: state, staleDate: Date().addingTimeInterval(3600))); islandStatus = lang.lang == .zh ? "已开启" : "On" } catch { islandError = error.localizedDescription } }
@@ -8977,14 +8991,14 @@ struct ContentView: View {
 
     private var disclaimerSheet: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
-            ("1. 软件性质", "Netcompass 是第三方网络测速工具，本身不提供网络服务。"),
+            ("1. 软件性质", "GeoPulse 是第三方网络测速工具，本身不提供网络服务。"),
             ("2. 测速节点", "测速节点取自公开第三方来源，软件将联网完成测速。"),
             ("3. 版权与用途", "本项目使用 GPL-3.0 许可证，修改后发布必须公开源代码。请遵守当地网络相关法律法规，禁止违规使用。"),
             ("4. 隐私", "开发者不会主动收集用户数据；定位、IP 查询等相关信息仅在设备本地或测速请求过程临时使用。"),
             ("5. 免责", "本软件按“现状”提供，在法律允许范围内，开发者不对使用本软件带来的任何损失负责。"),
             ("6. 其他", "如节点链接涉及侵权，请联系我，核实后及时删除。")
         ] : [
-            ("1. Nature of the App", "Netcompass is a third-party network speed test tool and does not itself provide network services."),
+            ("1. Nature of the App", "GeoPulse is a third-party network speed test tool and does not itself provide network services."),
             ("2. Test Nodes", "Test nodes come from public third-party sources. The app connects to the network to perform speed tests."),
             ("3. Copyright & Use", "This project is licensed under GPL-3.0. Modified versions must be released with source code. Please comply with local network laws and regulations; unlawful use is prohibited."),
             ("4. Privacy", "The developer does not actively collect user data. Location, IP lookup and related information are used only on the device or temporarily during speed test requests."),
@@ -8996,7 +9010,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Image(systemName: "exclamationmark.shield").font(.largeTitle).foregroundColor(.red)
                     Text(lang.lang == .zh ? "免责声明" : "Disclaimer").font(.largeTitle.bold())
-                    Text(lang.lang == .zh ? "使用 Netcompass 前请阅读以下条款，点按“同意并继续”即表示接受。" : "Please read the following terms before using Netcompass. Tapping \"Agree and Continue\" means you accept them.").foregroundColor(.gray)
+                    Text(lang.lang == .zh ? "使用 GeoPulse 前请阅读以下条款，点按“同意并继续”即表示接受。" : "Please read the following terms before using GeoPulse. Tapping \"Agree and Continue\" means you accept them.").foregroundColor(.gray)
                     ForEach(sections.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(sections[i].0).font(.headline)
