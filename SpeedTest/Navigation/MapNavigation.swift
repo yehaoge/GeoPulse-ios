@@ -2161,7 +2161,6 @@ struct MapPageView: View {
         .background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 0.16, green: 0.20, blue: 0.30)))
         .contentShape(Rectangle())
         .onTapGesture { viewTripRecord(pair.element) }
-                                                    }
     }
     func tripStat(_ value: String, _ unit: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
