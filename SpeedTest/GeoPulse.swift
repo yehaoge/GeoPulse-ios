@@ -13082,6 +13082,7 @@ struct ContentView: View {
 #if canImport(ActivityKit)
 import ActivityKit
 func islandSupported() -> Bool { var sys = utsname(); uname(&sys); let m = withUnsafePointer(to: &sys.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(validatingUTF8: $0) ?? "" } }; if m.hasPrefix("iPhone") { let parts = m.dropFirst(6).split(separator: ","); if let major = Int(parts.first ?? "") { return major >= 15 || m == "iPhone15,2" || m == "iPhone15,3" } }; return false }
+@available(iOS 16.1, *)
 struct CompassAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var heading: Double
