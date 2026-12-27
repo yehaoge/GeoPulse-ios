@@ -648,7 +648,7 @@ Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(si
 if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) };
 Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow);
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
-Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green));
+Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green)).contentShape(Capsule());
 Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false;
 QuakeSound.shared.stop();
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
@@ -661,7 +661,7 @@ if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四�
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
-MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
         .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
 Spacer();
@@ -867,10 +867,10 @@ struct EmergencyContactsPage: View {
                 }.padding(.horizontal) }
                 HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $name).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $phone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)) }.padding(.horizontal)
                 HStack(spacing: 10) {
-                    Button(lang.lang == .zh ? "从通讯录选择" : "Contacts") { showPicker = true }.font(.headline).foregroundColor(.white).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.green)).contentShape(Capsule())
-                    Button(lang.lang == .zh ? "添加" : "Add") { if !phone.isEmpty { contacts.append("\(name.isEmpty ? phone : name)|\(phone)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts"); name=""; phone="" } }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white)).contentShape(Capsule())
+                    Button { showPicker = true } label: { Text(lang.lang == .zh ? "从通讯录选择" : "Contacts").font(.headline).foregroundColor(.white).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.green)).contentShape(Capsule()) }
+                    Button { if !phone.isEmpty { contacts.append("\(name.isEmpty ? phone : name)|\(phone)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts"); name=""; phone="" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white)).contentShape(Capsule()) }
                 }.padding(.horizontal)
-                Button(lang.lang == .zh ? "关闭" : "Close") { show = false }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.red.opacity(0.15))).contentShape(Capsule()).padding(.horizontal).padding(.bottom, 20)
+                Button { show = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.red.opacity(0.15))).contentShape(Capsule()) }.padding(.horizontal).padding(.bottom, 20)
             }.padding(.top, 20)
         }
         .sheet(isPresented: $showPicker) { EmergencyContactPicker { n, ph in contacts.append("\(n)|\(ph)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts") } }

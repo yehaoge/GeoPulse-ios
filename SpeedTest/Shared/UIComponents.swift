@@ -632,7 +632,7 @@ extension View {
     func liquidGlassWhite(corner: CGFloat = 16) -> some View {
         if #available(iOS 99, *) {
             self.background(RoundedRectangle(cornerRadius: corner).fill(.regularMaterial).overlay(RoundedRectangle(cornerRadius: corner).fill(Color.white.opacity(0.30))))
-                .overlay(RoundedRectangle(cornerRadius: corner).stroke(Color.white.opacity(0.65), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: corner).stroke(Color.white.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
         } else {
             self.liquidGlassLite(corner: corner)
         }
@@ -648,7 +648,7 @@ extension View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: corner)
-                    .stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
+                    .stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3).allowsHitTesting(false)
             )
     }
     @ViewBuilder
@@ -666,7 +666,7 @@ extension View {
             .overlay(
                 RoundedRectangle(cornerRadius: corner)
                     .stroke(LinearGradient(colors: [Color.white.opacity(0.9), Color.white.opacity(0.25), Color(red: 0.45, green: 0.70, blue: 1.0).opacity(0.45)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5)
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5).allowsHitTesting(false)
             )
             .shadow(color: Color.black.opacity(0.06), radius: 12, x: 0, y: 6)
         } else {
