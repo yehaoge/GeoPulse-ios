@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
 struct SearchField: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let onCommit: ()->Void; var body: some View { TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: onCommit).focused($focused).autocapitalization(.none).disableAutocorrection(true) } }
 struct SearchIcon: View { var body: some View { Image(systemName: "magnifyingglass").foregroundColor(.gray) } }
 struct CloseSearchButton: View { let action: ()->Void; var body: some View { Button(action: action) { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 38, height: 38).background(Circle().fill(Color.gray.opacity(0.14))) } } }
@@ -957,7 +958,7 @@ struct MapPageView: View {
                                                 ForEach(searchResults) { item in
                                                     Button { openPlace(item) } label: {
                                                         HStack(spacing: 14) {
-                                                            Image(systemName: item.name.contains("站") ? "tram.fill" : (item.name.contains("学校") || item.name.contains("学院") ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(item.name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10)))
+                                                            PlaceIcon(name: item.name)
                                                             VStack(alignment: .leading, spacing: 3) {
                                                                 Text(item.name).font(.headline).foregroundColor(.primary).lineLimit(1)
                                                                 Text(markedDetail ? (zh ? "距离：\(placeDistanceText(encodePlace(item)))" : "Distance: \(placeDistanceText(encodePlace(item)))") : item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1)

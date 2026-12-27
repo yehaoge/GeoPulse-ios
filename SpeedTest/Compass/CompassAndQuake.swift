@@ -3,6 +3,9 @@
 // Module: 指南针状态、地震预警与相关页面
 
 import SwiftUI
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 import AudioToolbox
 import AVFoundation
 import UIKit

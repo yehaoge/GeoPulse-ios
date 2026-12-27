@@ -3,6 +3,9 @@
 // Module: 应用入口与语言配置
 
 import SwiftUI
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 import AudioToolbox
 import AVFoundation
 import UIKit

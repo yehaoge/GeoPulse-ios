@@ -3,6 +3,9 @@
 // Module: 主界面与页面组合
 
 import SwiftUI
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 import AudioToolbox
 import AVFoundation
 import UIKit
