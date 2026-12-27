@@ -1010,7 +1010,7 @@ struct MapPageView: View {
                                         ForEach(0..<8, id: \.self) { i in
                                             Button { query = (zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]; searchFocused = false; sheetLevel = 1; search() } label: {
                                                 HStack(spacing: 14) {
-                                                    Image(systemName: ["fuelpump.fill", "fork.knife", "bag.fill", "cup.and.saucer.fill", "takeoutbag.and.cup.and.straw.fill", "storefront.fill", "desktopcomputer", "cart.fill"][i]).foregroundColor([Color.blue, Color.orange, Color.yellow, Color.brown, Color.orange, Color.green, Color.pink, Color.yellow][i]).frame(width: 34)
+                                                    CategoryIcon(i: i)
                                                     Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary)
                                                     Spacer()
                                                 }
@@ -2644,7 +2644,186 @@ enum K: Hashable {
     case nodeGlobal, nodeGlobalCloudflare, nodeGlobalTokyo, nodeGlobalSeoul
     case nodeGlobalSingapore, nodeGlobalSydney, nodeGlobalLosAngeles
     case nodeGlobalHongKong, nodeGlobalMacau, nodeGlobalTaiwan, nodeGlobalCanada
-    case nodeGlobalGermany, nodeGlobalNetherlands, nodeGlobalSweden, nodeGlobalIndia, nodeGlobalIsrael, nodeGlobalFinland, nodeGlobalPoland, nodeGlobalItaly, nodeGlobalTurkey, nodeGlobalSpain, nodeGlobalUK, nodeGlobalPakistan, nodeGlobalUAE, nodeGlobalUkraine, nodeGlobalRussia, nodeGlobalSwitzerland, nodeGlobalBelgium, nodeGlobalBrazil, nodeGlobalFrance, nodeGlobalRomania, nodeGlobalThailand, nodeGlobalVietnam, nodeGlobalSouthAfrica, nodeGlobalArmenia, nodeGlobalColombia, nodeGlobalTurkmenistan, nodeGlobalPhilippines, nodeGlobalAfghanistan, nodeGlobalOman, nodeGlobalAzerbaijan, nodeGlobalBahrain, nodeGlobalBhutan, nodeGlobalTimorLeste, nodeGlobalGeorgia, nodeGlobalKazakhstan, nodeGlobalKyrgyzstan, nodeGlobalCambodia, nodeGlobalQatar, nodeGlobalKuwait, nodeGlobalLaos, nodeGlobalLebanon, nodeGlobalMaldives, nodeGlobalMalaysia, nodeGlobalMongolia, nodeGlobalBangladesh, nodeGlobalMyanmar, nodeGlobalNepal, nodeGlobalSaudiArabia, nodeGlobalSriLanka, nodeGlobalTajikistan, nodeGlobalBrunei, nodeGlobalUzbekistan, nodeGlobalSyria, nodeGlobalYemen, nodeGlobalIraq, nodeGlobalIran, nodeGlobalIndonesia, nodeGlobalJordan, nodeGlobalCyprus, nodeGlobalAlbania, nodeGlobalAndorra, nodeGlobalAustria, nodeGlobalBelarus, nodeGlobalBulgaria, nodeGlobalNorthMacedonia, nodeGlobalIceland, nodeGlobalBosnia, nodeGlobalDenmark, nodeGlobalMontenegro, nodeGlobalCzechia, nodeGlobalCroatia, nodeGlobalLatvia, nodeGlobalLithuania, nodeGlobalLiechtenstein, nodeGlobalLuxembourg, nodeGlobalMalta, nodeGlobalMoldova, nodeGlobalNorway, nodeGlobalPortugal, nodeGlobalSerbia, nodeGlobalSlovakia, nodeGlobalSlovenia, nodeGlobalGreece, nodeGlobalHungary, nodeGlobalEstonia, nodeGlobalIreland, nodeGlobalAlgeria, nodeGlobalEgypt, nodeGlobalEthiopia, nodeGlobalAngola, nodeGlobalBenin, nodeGlobalBotswana, nodeGlobalBurkinaFaso, nodeGlobalBurundi, nodeGlobalEquatorialGuinea, nodeGlobalTogo, nodeGlobalGambia, nodeGlobalDRCongo, nodeGlobalGhana, nodeGlobalGabon, nodeGlobalDjibouti, nodeGlobalGuinea, nodeGlobalZimbabwe, nodeGlobalCameroon, nodeGlobalComoros, nodeGlobalCoteDIvoire, nodeGlobalKenya, nodeGlobalLesotho, nodeGlobalLiberia, nodeGlobalLibya, nodeGlobalRwanda, nodeGlobalMadagascar, nodeGlobalMalawi, nodeGlobalMali, nodeGlobalMauritius, nodeGlobalMauritania, nodeGlobalMorocco, nodeGlobalMozambique, nodeGlobalNamibia, nodeGlobalNiger, nodeGlobalNigeria, nodeGlobalSierraLeone, nodeGlobalSenegal, nodeGlobalSeychelles, nodeGlobalSaoTome, nodeGlobalEswatini, nodeGlobalSomalia, nodeGlobalTanzania, nodeGlobalTunisia, nodeGlobalUganda, nodeGlobalChad, nodeGlobalCentralAfricanRepublic, nodeGlobalAntiguaBarbuda, nodeGlobalBarbados, nodeGlobalBahamas, nodeGlobalPanama, nodeGlobalBelize, nodeGlobalDominicanRepublic, nodeGlobalDominica, nodeGlobalGrenada, nodeGlobalCostaRica, nodeGlobalHaiti, nodeGlobalHonduras, nodeGlobalMexico, nodeGlobalNicaragua, nodeGlobalElSalvador, nodeGlobalSaintKittsNevis, nodeGlobalSaintLucia, nodeGlobalSaintVincentGrenadines, nodeGlobalTrinidadTobago, nodeGlobalGuatemala, nodeGlobalJamaica, nodeGlobalMonaco, nodeGlobalSudan, nodeGlobalSouthSudan, nodeGlobalZambia, nodeGlobalCapeVerde, nodeGlobalArgentina, nodeGlobalParaguay, nodeGlobalPeru, nodeGlobalBolivia, nodeGlobalEcuador, nodeGlobalGuyana, nodeGlobalSuriname, nodeGlobalVenezuela, nodeGlobalUruguay, nodeGlobalChile, nodeGlobalPapuaNewGuinea, nodeGlobalFiji, nodeGlobalKiribati, nodeGlobalMarshallIslands, nodeGlobalMicronesia, nodeGlobalNauru, nodeGlobalPalau, nodeGlobalSamoa, nodeGlobalSolomonIslands, nodeGlobalTonga, nodeGlobalTuvalu, nodeGlobalVanuatu, nodeGlobalNewZealand
+    case nodeGlobalGermany,
+    case nodeGlobalNetherlands,
+    case nodeGlobalSweden,
+    case nodeGlobalIndia,
+    case nodeGlobalIsrael,
+    case nodeGlobalFinland,
+    case nodeGlobalPoland,
+    case nodeGlobalItaly,
+    case nodeGlobalTurkey,
+    case nodeGlobalSpain,
+    case nodeGlobalUK,
+    case nodeGlobalPakistan,
+    case nodeGlobalUAE,
+    case nodeGlobalUkraine,
+    case nodeGlobalRussia,
+    case nodeGlobalSwitzerland,
+    case nodeGlobalBelgium,
+    case nodeGlobalBrazil,
+    case nodeGlobalFrance,
+    case nodeGlobalRomania,
+    case nodeGlobalThailand,
+    case nodeGlobalVietnam,
+    case nodeGlobalSouthAfrica,
+    case nodeGlobalArmenia,
+    case nodeGlobalColombia,
+    case nodeGlobalTurkmenistan,
+    case nodeGlobalPhilippines,
+    case nodeGlobalAfghanistan,
+    case nodeGlobalOman,
+    case nodeGlobalAzerbaijan,
+    case nodeGlobalBahrain,
+    case nodeGlobalBhutan,
+    case nodeGlobalTimorLeste,
+    case nodeGlobalGeorgia,
+    case nodeGlobalKazakhstan,
+    case nodeGlobalKyrgyzstan,
+    case nodeGlobalCambodia,
+    case nodeGlobalQatar,
+    case nodeGlobalKuwait,
+    case nodeGlobalLaos,
+    case nodeGlobalLebanon,
+    case nodeGlobalMaldives,
+    case nodeGlobalMalaysia,
+    case nodeGlobalMongolia,
+    case nodeGlobalBangladesh,
+    case nodeGlobalMyanmar,
+    case nodeGlobalNepal,
+    case nodeGlobalSaudiArabia,
+    case nodeGlobalSriLanka,
+    case nodeGlobalTajikistan,
+    case nodeGlobalBrunei,
+    case nodeGlobalUzbekistan,
+    case nodeGlobalSyria,
+    case nodeGlobalYemen,
+    case nodeGlobalIraq,
+    case nodeGlobalIran,
+    case nodeGlobalIndonesia,
+    case nodeGlobalJordan,
+    case nodeGlobalCyprus,
+    case nodeGlobalAlbania,
+    case nodeGlobalAndorra,
+    case nodeGlobalAustria,
+    case nodeGlobalBelarus,
+    case nodeGlobalBulgaria,
+    case nodeGlobalNorthMacedonia,
+    case nodeGlobalIceland,
+    case nodeGlobalBosnia,
+    case nodeGlobalDenmark,
+    case nodeGlobalMontenegro,
+    case nodeGlobalCzechia,
+    case nodeGlobalCroatia,
+    case nodeGlobalLatvia,
+    case nodeGlobalLithuania,
+    case nodeGlobalLiechtenstein,
+    case nodeGlobalLuxembourg,
+    case nodeGlobalMalta,
+    case nodeGlobalMoldova,
+    case nodeGlobalNorway,
+    case nodeGlobalPortugal,
+    case nodeGlobalSerbia,
+    case nodeGlobalSlovakia,
+    case nodeGlobalSlovenia,
+    case nodeGlobalGreece,
+    case nodeGlobalHungary,
+    case nodeGlobalEstonia,
+    case nodeGlobalIreland,
+    case nodeGlobalAlgeria,
+    case nodeGlobalEgypt,
+    case nodeGlobalEthiopia,
+    case nodeGlobalAngola,
+    case nodeGlobalBenin,
+    case nodeGlobalBotswana,
+    case nodeGlobalBurkinaFaso,
+    case nodeGlobalBurundi,
+    case nodeGlobalEquatorialGuinea,
+    case nodeGlobalTogo,
+    case nodeGlobalGambia,
+    case nodeGlobalDRCongo,
+    case nodeGlobalGhana,
+    case nodeGlobalGabon,
+    case nodeGlobalDjibouti,
+    case nodeGlobalGuinea,
+    case nodeGlobalZimbabwe,
+    case nodeGlobalCameroon,
+    case nodeGlobalComoros,
+    case nodeGlobalCoteDIvoire,
+    case nodeGlobalKenya,
+    case nodeGlobalLesotho,
+    case nodeGlobalLiberia,
+    case nodeGlobalLibya,
+    case nodeGlobalRwanda,
+    case nodeGlobalMadagascar,
+    case nodeGlobalMalawi,
+    case nodeGlobalMali,
+    case nodeGlobalMauritius,
+    case nodeGlobalMauritania,
+    case nodeGlobalMorocco,
+    case nodeGlobalMozambique,
+    case nodeGlobalNamibia,
+    case nodeGlobalNiger,
+    case nodeGlobalNigeria,
+    case nodeGlobalSierraLeone,
+    case nodeGlobalSenegal,
+    case nodeGlobalSeychelles,
+    case nodeGlobalSaoTome,
+    case nodeGlobalEswatini,
+    case nodeGlobalSomalia,
+    case nodeGlobalTanzania,
+    case nodeGlobalTunisia,
+    case nodeGlobalUganda,
+    case nodeGlobalChad,
+    case nodeGlobalCentralAfricanRepublic,
+    case nodeGlobalAntiguaBarbuda,
+    case nodeGlobalBarbados,
+    case nodeGlobalBahamas,
+    case nodeGlobalPanama,
+    case nodeGlobalBelize,
+    case nodeGlobalDominicanRepublic,
+    case nodeGlobalDominica,
+    case nodeGlobalGrenada,
+    case nodeGlobalCostaRica,
+    case nodeGlobalHaiti,
+    case nodeGlobalHonduras,
+    case nodeGlobalMexico,
+    case nodeGlobalNicaragua,
+    case nodeGlobalElSalvador,
+    case nodeGlobalSaintKittsNevis,
+    case nodeGlobalSaintLucia,
+    case nodeGlobalSaintVincentGrenadines,
+    case nodeGlobalTrinidadTobago,
+    case nodeGlobalGuatemala,
+    case nodeGlobalJamaica,
+    case nodeGlobalMonaco,
+    case nodeGlobalSudan,
+    case nodeGlobalSouthSudan,
+    case nodeGlobalZambia,
+    case nodeGlobalCapeVerde,
+    case nodeGlobalArgentina,
+    case nodeGlobalParaguay,
+    case nodeGlobalPeru,
+    case nodeGlobalBolivia,
+    case nodeGlobalEcuador,
+    case nodeGlobalGuyana,
+    case nodeGlobalSuriname,
+    case nodeGlobalVenezuela,
+    case nodeGlobalUruguay,
+    case nodeGlobalChile,
+    case nodeGlobalPapuaNewGuinea,
+    case nodeGlobalFiji,
+    case nodeGlobalKiribati,
+    case nodeGlobalMarshallIslands,
+    case nodeGlobalMicronesia,
+    case nodeGlobalNauru,
+    case nodeGlobalPalau,
+    case nodeGlobalSamoa,
+    case nodeGlobalSolomonIslands,
+    case nodeGlobalTonga,
+    case nodeGlobalTuvalu,
+    case nodeGlobalVanuatu,
+    case nodeGlobalNewZealand
 }
 
 final class LanguageManager: ObservableObject {
@@ -8076,10 +8255,121 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     private let motion = CMMotionManager()
     private let manager = CLLocationManager()
     override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.1; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
-    func start() { GN7.load(); if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded())); if c == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); if !(UserDefaults.standard.bool(forKey: "quake.arrivedNotified")) { UserDefaults.standard.set(true, forKey: "quake.arrivedNotified"); postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", 0) } }; if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []); try? AVAudioSession.sharedInstance().setActive(true); UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown"); postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", c); AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); AudioServicesPlaySystemSound(1520); if c - 1 == 0 { QuakeSound.shared.play() }; if c - 1 <= 1 { self?.pushIsland(force: true) } } }; self?.pushIsland() } }; if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") { manager.requestAlwaysAuthorization(); manager.allowsBackgroundLocationUpdates = true; manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenInUseAuthorization() }; manager.startUpdatingLocation(); manager.startUpdatingHeading(); if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } }; if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 0.05; motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return }; let g = d.gravity; self.tiltX = g.x; self.tiltY = g.y; self.tiltZ = g.z; self.tiltAngle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi } } }
-    func fw7(_ c: CLLocationCoordinate2D) { let inChina = c.latitude > 18 && c.latitude < 54 && c.longitude > 73 && c.longitude < 135; if inChina && place != "—" { lastWeatherFetch = Date(); fw9(); fw8(c); return }; if !weatherText.isEmpty && Date().timeIntervalSince(lastWeatherFetch) < 600 { return }; if Date().timeIntervalSince(lastWeatherFetch) < 30 { return }; lastWeatherFetch = Date(); guard let url = URL(string: NCVault.f(16308, ["\(c.latitude)", "\(c.longitude)"])) else { return }; URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let temp = cur["temperature_2m"] as? Double, let code = cur["weather_code"] as? Int else { return }; let hum = cur["relative_humidity_2m"] as? Double ?? 0; let rain = cur["precipitation"] as? Double ?? 0; let wd = cur["wind_direction_10m"] as? Double ?? 0; let ws = cur["wind_speed_10m"] as? Double ?? 0; let wg = cur["wind_gusts_10m"] as? Double ?? 0; DispatchQueue.main.async { self?.windSpeed = ws; self?.windDir = wd; self?.windGust = wg }; let dirs = ["北","东北","东","东南","南","西南","西","西北"]; let wdir = dirs[Int((wd + 22.5) / 45) % 8] + "风"; DispatchQueue.main.async { let name = code == 0 ? "晴" : code <= 2 ? "多云" : code == 3 ? "阴" : code >= 71 && code <= 86 ? "雪" : code >= 51 ? "雨" : "多云"; self?.humidity = hum; self?.weatherDetail = "湿度 \(Int(hum))%\n\(wdir)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm"; self?.weatherText = "\(name) \(Int(temp.rounded()))°"; self?.weatherIcon = name == "晴" ? "sun.max.fill" : name == "雨" ? "cloud.rain.fill" : name == "雪" ? "cloud.snow.fill" : name == "阴" ? "cloud.fill" : "cloud.sun.fill" } }.resume() }
-    func fw8(_ c: CLLocationCoordinate2D) { if Date().timeIntervalSince(lastWindFetch) < (windSpeed == 0 && windDir == 0 ? 30 : 600) { return }; lastWindFetch = Date(); if aqi < 0 { let cached = UserDefaults.standard.double(forKey: "cachedAQI"); if cached > 0 { aqi = cached } }; if weatherText.isEmpty, let wt = UserDefaults.standard.string(forKey: "cachedWeatherText"), let wd = UserDefaults.standard.string(forKey: "cachedWeatherDetail") { weatherText = wt; weatherDetail = wd; weatherIcon = UserDefaults.standard.string(forKey: "cachedWeatherIcon") ?? "cloud.sun.fill" }; guard let url = URL(string: NCVault.f(16309, ["\(c.latitude)", "\(c.longitude)"])) else { return }; URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any] else { return }; DispatchQueue.main.async { self?.windDir = (cur["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0; self?.windSpeed = (cur["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0; self?.windGust = (cur["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? 0; self?.feelsLike = (cur["apparent_temperature"] as? NSNumber)?.doubleValue ?? -999; if let hourly = obj["hourly"] as? [String: Any], let uvs = (hourly["uv_index"] as? [NSNumber])?.map { $0.doubleValue } { let h = Calendar.current.component(.hour, from: Date()); if h < uvs.count { self?.uvIndex = uvs[h] }; let china = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135; if !china, let viss = (hourly["visibility"] as? [NSNumber])?.map({ $0.doubleValue }), h < viss.count { self?.visibilityKm = viss[h] / 1000 } } } }.resume(); let inChina = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135; if !inChina, let aqurl = URL(string: NCVault.f(16310, ["\(c.latitude)", "\(c.longitude)"])) { URLSession.shared.dataTask(with: aqurl) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let aq = cur["us_aqi"] as? Double else { return }; DispatchQueue.main.async { self?.aqi = aq; UserDefaults.standard.set(aq, forKey: "cachedAQI") } }.resume() }; if inChina, let vurl = URL(string: NCVault.f(16311, ["\(c.longitude - 0.6)", "\(c.latitude - 0.6)", "\(c.longitude + 0.6)", "\(c.latitude + 0.6)"])) { URLSession.shared.dataTask(with: vurl) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let features = obj["features"] as? [[String: Any]] else { return }; var best: (dist: Double, value: Double)? = nil; var latest = ""; for f in features { guard let props = f["properties"] as? [String: Any], let value = (props["value"] as? NSNumber)?.doubleValue, let report = props["reportTime"] as? String, let geo = f["geometry"] as? [String: Any], let coords = geo["coordinates"] as? [NSNumber], coords.count >= 2 else { continue }; if latest.isEmpty { latest = report }; if report != latest { continue }; let dLat = coords[1].doubleValue - c.latitude, dLon = coords[0].doubleValue - c.longitude, dist = dLat * dLat + dLon * dLon; if best == nil || dist < best!.dist { best = (dist, value) } }; if let best = best { DispatchQueue.main.async { self?.visibilityKm = best.value / 1000 } } }.resume() }; if inChina, let aurl = URL(string: NCVault.s(16312)) { URLSession.shared.dataTask(with: aurl) { [weak self] data, _, _ in guard let data = data, let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }; var best: Double = -1; var bd = 1e9; for it in arr { if let la = Double(it["Latitude"] as? String ?? ""), let lo = Double(it["Longitude"] as? String ?? ""), let aq = Double(it["AQI"] as? String ?? "") { let d = (la-c.latitude)*(la-c.latitude)+(lo-c.longitude)*(lo-c.longitude); if d < bd { bd = d; best = aq } } }; DispatchQueue.main.async { if best >= 0 { self?.aqi = best; UserDefaults.standard.set(best, forKey: "cachedAQI") } } }.resume() } }
-    func fw9() { let placeText = place; if let cached = UserDefaults.standard.string(forKey: "nmcStation"), UserDefaults.standard.string(forKey: "nmcPlace") == placeText, let wURL = URL(string: NCVault.f(16313, ["\(cached)"])) { URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return }; DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1; if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw }; self?.humidity = hum; self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm"; self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°"; UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText"); UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail"); self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume(); return }; guard let pURL = URL(string: NCVault.s(16314)) else { return }; URLSession.shared.dataTask(with: pURL) { [weak self] d, _, _ in guard let d = d, let provs = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]], let prov = provs.first(where: { placeText.contains(($0["name"] as? String ?? "").replacingOccurrences(of: "省", with: "")) }), let pCode = prov["code"] as? String, let cURL = URL(string: NCVault.f(16315, ["\(pCode)"])) else { return }; URLSession.shared.dataTask(with: cURL) { [weak self] d2, _, _ in guard let d2 = d2, let cities = try? JSONSerialization.jsonObject(with: d2) as? [[String: Any]], let city = cities.first(where: { placeText.contains($0["city"] as? String ?? "___") }), let code = city["code"] as? String, let wURL = URL(string: NCVault.f(16313, ["\(code)"])) else { return }; UserDefaults.standard.set(code, forKey: "nmcStation"); UserDefaults.standard.set(placeText, forKey: "nmcPlace"); URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return }; DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1; if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw }; self?.humidity = hum; self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm"; self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°"; UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText"); UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail"); self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume() }.resume() }.resume() }
+    func start() { GN7.load();
+if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
+if c == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
+if !(UserDefaults.standard.bool(forKey: "quake.arrivedNotified")) { UserDefaults.standard.set(true, forKey: "quake.arrivedNotified");
+postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", 0) } };
+if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []);
+try? AVAudioSession.sharedInstance().setActive(true);
+UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown");
+postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", c);
+AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
+AudioServicesPlaySystemSound(1520);
+if c - 1 == 0 { QuakeSound.shared.play() };
+if c - 1 <= 1 { self?.pushIsland(force: true) } } };
+self?.pushIsland() } };
+if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") { manager.requestAlwaysAuthorization();
+manager.allowsBackgroundLocationUpdates = true;
+manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenInUseAuthorization() };
+manager.startUpdatingLocation();
+manager.startUpdatingHeading();
+if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
+if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 0.05;
+motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
+let g = d.gravity;
+self.tiltX = g.x;
+self.tiltY = g.y;
+self.tiltZ = g.z;
+self.tiltAngle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi } } }
+    func fw7(_ c: CLLocationCoordinate2D) { let inChina = c.latitude > 18 && c.latitude < 54 && c.longitude > 73 && c.longitude < 135;
+if inChina && place != "—" { lastWeatherFetch = Date();
+fw9();
+fw8(c);
+return };
+if !weatherText.isEmpty && Date().timeIntervalSince(lastWeatherFetch) < 600 { return };
+if Date().timeIntervalSince(lastWeatherFetch) < 30 { return };
+lastWeatherFetch = Date();
+guard let url = URL(string: NCVault.f(16308, ["\(c.latitude)", "\(c.longitude)"])) else { return };
+URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let temp = cur["temperature_2m"] as? Double, let code = cur["weather_code"] as? Int else { return };
+let hum = cur["relative_humidity_2m"] as? Double ?? 0;
+let rain = cur["precipitation"] as? Double ?? 0;
+let wd = cur["wind_direction_10m"] as? Double ?? 0;
+let ws = cur["wind_speed_10m"] as? Double ?? 0;
+let wg = cur["wind_gusts_10m"] as? Double ?? 0;
+DispatchQueue.main.async { self?.windSpeed = ws;
+self?.windDir = wd;
+self?.windGust = wg };
+let dirs = ["北","东北","东","东南","南","西南","西","西北"];
+let wdir = dirs[Int((wd + 22.5) / 45) % 8] + "风";
+DispatchQueue.main.async { let name = code == 0 ? "晴" : code <= 2 ? "多云" : code == 3 ? "阴" : code >= 71 && code <= 86 ? "雪" : code >= 51 ? "雨" : "多云";
+self?.humidity = hum;
+self?.weatherDetail = "湿度 \(Int(hum))%\n\(wdir)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
+self?.weatherText = "\(name) \(Int(temp.rounded()))°";
+self?.weatherIcon = name == "晴" ? "sun.max.fill" : name == "雨" ? "cloud.rain.fill" : name == "雪" ? "cloud.snow.fill" : name == "阴" ? "cloud.fill" : "cloud.sun.fill" } }.resume() }
+    func fw8(_ c: CLLocationCoordinate2D) { if Date().timeIntervalSince(lastWindFetch) < (windSpeed == 0 && windDir == 0 ? 30 : 600) { return };
+lastWindFetch = Date();
+if aqi < 0 { let cached = UserDefaults.standard.double(forKey: "cachedAQI");
+if cached > 0 { aqi = cached } };
+if weatherText.isEmpty, let wt = UserDefaults.standard.string(forKey: "cachedWeatherText"), let wd = UserDefaults.standard.string(forKey: "cachedWeatherDetail") { weatherText = wt;
+weatherDetail = wd;
+weatherIcon = UserDefaults.standard.string(forKey: "cachedWeatherIcon") ?? "cloud.sun.fill" };
+guard let url = URL(string: NCVault.f(16309, ["\(c.latitude)", "\(c.longitude)"])) else { return };
+URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any] else { return };
+DispatchQueue.main.async { self?.windDir = (cur["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0;
+self?.windSpeed = (cur["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0;
+self?.windGust = (cur["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? 0;
+self?.feelsLike = (cur["apparent_temperature"] as? NSNumber)?.doubleValue ?? -999;
+if let hourly = obj["hourly"] as? [String: Any], let uvs = (hourly["uv_index"] as? [NSNumber])?.map { $0.doubleValue } { let h = Calendar.current.component(.hour, from: Date());
+if h < uvs.count { self?.uvIndex = uvs[h] };
+let china = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135;
+if !china, let viss = (hourly["visibility"] as? [NSNumber])?.map({ $0.doubleValue }), h < viss.count { self?.visibilityKm = viss[h] / 1000 } } } }.resume();
+let inChina = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135;
+if !inChina, let aqurl = URL(string: NCVault.f(16310, ["\(c.latitude)", "\(c.longitude)"])) { URLSession.shared.dataTask(with: aqurl) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let aq = cur["us_aqi"] as? Double else { return };
+DispatchQueue.main.async { self?.aqi = aq;
+UserDefaults.standard.set(aq, forKey: "cachedAQI") } }.resume() };
+if inChina, let vurl = URL(string: NCVault.f(16311, ["\(c.longitude - 0.6)", "\(c.latitude - 0.6)", "\(c.longitude + 0.6)", "\(c.latitude + 0.6)"])) { URLSession.shared.dataTask(with: vurl) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let features = obj["features"] as? [[String: Any]] else { return };
+var best: (dist: Double, value: Double)? = nil;
+var latest = "";
+for f in features { guard let props = f["properties"] as? [String: Any], let value = (props["value"] as? NSNumber)?.doubleValue, let report = props["reportTime"] as? String, let geo = f["geometry"] as? [String: Any], let coords = geo["coordinates"] as? [NSNumber], coords.count >= 2 else { continue };
+if latest.isEmpty { latest = report };
+if report != latest { continue };
+let dLat = coords[1].doubleValue - c.latitude, dLon = coords[0].doubleValue - c.longitude, dist = dLat * dLat + dLon * dLon;
+if best == nil || dist < best!.dist { best = (dist, value) } };
+if let best = best { DispatchQueue.main.async { self?.visibilityKm = best.value / 1000 } } }.resume() };
+if inChina, let aurl = URL(string: NCVault.s(16312)) { URLSession.shared.dataTask(with: aurl) { [weak self] data, _, _ in guard let data = data, let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return };
+var best: Double = -1;
+var bd = 1e9;
+for it in arr { if let la = Double(it["Latitude"] as? String ?? ""), let lo = Double(it["Longitude"] as? String ?? ""), let aq = Double(it["AQI"] as? String ?? "") { let d = (la-c.latitude)*(la-c.latitude)+(lo-c.longitude)*(lo-c.longitude);
+if d < bd { bd = d;
+best = aq } } };
+DispatchQueue.main.async { if best >= 0 { self?.aqi = best;
+UserDefaults.standard.set(best, forKey: "cachedAQI") } } }.resume() } }
+    func fw9() { let placeText = place;
+if let cached = UserDefaults.standard.string(forKey: "nmcStation"), UserDefaults.standard.string(forKey: "nmcPlace") == placeText, let wURL = URL(string: NCVault.f(16313, ["\(cached)"])) { URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return };
+DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
+if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
+self?.humidity = hum;
+self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
+self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
+UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText");
+UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail");
+self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume();
+return };
+guard let pURL = URL(string: NCVault.s(16314)) else { return };
+URLSession.shared.dataTask(with: pURL) { [weak self] d, _, _ in guard let d = d, let provs = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]], let prov = provs.first(where: { placeText.contains(($0["name"] as? String ?? "").replacingOccurrences(of: "省", with: "")) }), let pCode = prov["code"] as? String, let cURL = URL(string: NCVault.f(16315, ["\(pCode)"])) else { return };
+URLSession.shared.dataTask(with: cURL) { [weak self] d2, _, _ in guard let d2 = d2, let cities = try? JSONSerialization.jsonObject(with: d2) as? [[String: Any]], let city = cities.first(where: { placeText.contains($0["city"] as? String ?? "___") }), let code = city["code"] as? String, let wURL = URL(string: NCVault.f(16313, ["\(code)"])) else { return };
+UserDefaults.standard.set(code, forKey: "nmcStation");
+UserDefaults.standard.set(placeText, forKey: "nmcPlace");
+URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return };
+DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
+if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
+self?.humidity = hum;
+self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
+self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
+UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText");
+UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail");
+self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume() }.resume() }.resume() }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         if let loc = locations.last { altitude = loc.altitude; accuracy = loc.horizontalAccuracy; speedKmh = loc.speed >= 0 ? loc.speed * 3.6 : 0; latitude = loc.coordinate.latitude; longitude = loc.coordinate.longitude
             if !placeOnline && (place == "—" || abs(loc.coordinate.latitude - lastPlaceLat) > 0.05 || abs(loc.coordinate.longitude - lastPlaceLon) > 0.05) {
@@ -8311,7 +8601,30 @@ struct CV7: View {
         let idx = Int((age / synodic * 8).rounded()) % 8
         return (fmt(rise), fmt(rise + 745), lang.lang == .zh ? namesZh[idx] : namesEn[idx])
     }
-    func fq7() { guard let url = URL(string: NCVault.s(16316)) else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var items: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { quakeItems = items; if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111; let dLon = (lo - compass.longitude) * 96; let dist = Int((dLat*dLat + dLon*dLon).squareRoot()); if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop(); quakeCountdown = max(0, Int(Double(dist) / 3.5)); quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; postQuakeNotification(quakeAlertText, quakeCountdown); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake() } } }; if let u2 = URL(string: NCVault.s(16317)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return }; var extra: [String] = []; for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } }; DispatchQueue.main.async { quakeItems = items + extra;  } }.resume() } }.resume() }
+    func fq7() { guard let url = URL(string: "https://api.wolfx.jp/cenc_eqlist.json") else { return };
+URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return };
+var items: [String] = [];
+for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } };
+DispatchQueue.main.async { quakeItems = items;
+if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111;
+let dLon = (lo - compass.longitude) * 96;
+let dist = Int((dLat*dLat + dLon*dLon).squareRoot());
+if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop();
+quakeCountdown = max(0, Int(Double(dist) / 3.5));
+quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里";
+UserDefaults.standard.set(quakeAlertText, forKey: "quake.island");
+UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown");
+UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end");
+UserDefaults.standard.removeObject(forKey: "quake.alerted");
+showQuakeAlert = true;
+postQuakeNotification(quakeAlertText, quakeCountdown);
+CM7.shared.pushIsland(force: true);
+MapNavigationManager.shared.stopSpeakingForQuake() } } };
+if let u2 = URL(string: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson") { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return };
+var extra: [String] = [];
+for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } };
+DispatchQueue.main.async { quakeItems = items + extra;
+ } }.resume() } }.resume() }
     private var wt7: String { lang.lang == .zh ? compass.weatherText : compass.weatherText.replacingOccurrences(of: "多云", with: "Cloudy") }
     private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
     private var direction: String {
@@ -8431,7 +8744,25 @@ struct CV7: View {
                         Button { tubeLevel = true } label: { Text(lang.lang == .zh ? "管式" : "Tube").font(.system(size: 13, weight: .semibold)).foregroundColor(tubeLevel ? .black : .white).frame(width: 52, height: 28).background(tubeLevel ? Color.white : Color.clear).clipShape(Capsule()) }
                     }.padding(2).background(Color.white.opacity(0.25)).clipShape(Capsule()).overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)) }
                 }
-                ZStack { HStack { VStack(alignment: .leading, spacing: 2) { Image(systemName: compass.weatherIcon).font(.system(size: 48)).foregroundColor(.white); Text(wt7).multilineTextAlignment(.leading).font(.system(size: 18, weight: .semibold)).foregroundColor(.white); Text(wd7).font(.system(size: 18, weight: .semibold)).foregroundColor(.white).multilineTextAlignment(.leading).fixedSize() }.frame(width: 110).offset(y: -140); Spacer(); VStack(spacing: 2) { ZStack { Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72); ForEach(0..<60, id: \.self) { i in Rectangle().fill(Color.white.opacity(0.8)).frame(width: 1, height: 8).offset(y: -42).rotationEffect(.degrees(Double(i) * 6)) }; Text(lang.lang == .zh ? "北" : "N").font(.system(size: 12)).foregroundColor(.white).offset(y: -58); Text(lang.lang == .zh ? "南" : "S").font(.system(size: 12)).foregroundColor(.white).offset(y: 58); Text(lang.lang == .zh ? "西" : "W").font(.system(size: 12)).foregroundColor(.white).offset(x: -58); Text(lang.lang == .zh ? "东" : "E").font(.system(size: 12)).foregroundColor(.white).offset(x: 58); ZStack { Capsule().fill(Color.white).frame(width: 3, height: 10).offset(y: -41); Circle().fill(Color.white).frame(width: 12, height: 12).offset(y: -48) }.rotationEffect(.degrees(compass.windDir)); ZStack { Capsule().fill(Color.white).frame(width: 3, height: 10).offset(y: 41); Image(systemName: "triangle.fill").font(.system(size: 14)).foregroundColor(.white).rotationEffect(.degrees(180)).offset(y: 48) }.rotationEffect(.degrees(compass.windDir)); VStack(spacing: 0) { Text("\(Int(compass.windSpeed.rounded()))").font(.system(size: 20, weight: .bold)).foregroundColor(.white); Text(lang.lang == .zh ? "公里/时" : "km/h").font(.system(size: 11)).foregroundColor(.white) } }.frame(width: 110, height: 110); Text(lang.lang == .zh ? "风 \(Int(compass.windSpeed.rounded()))公里/时\n阵风 \(Int(compass.windGust.rounded()))公里/时\n方向 \(Int(compass.windDir.rounded()))°" : "Wind \(Int(compass.windSpeed.rounded())) km/h\nGust \(Int(compass.windGust.rounded())) km/h\nDir \(Int(compass.windDir.rounded()))°").font(.system(size: 18, weight: .semibold)).foregroundColor(.white).multilineTextAlignment(.center).fixedSize().offset(y: 15) }.scaleEffect(0.8).frame(width: 110).offset(x: 100, y: -155); Spacer() }.frame(height: 12); EmptyView() }
+                ZStack { HStack { VStack(alignment: .leading, spacing: 2) { Image(systemName: compass.weatherIcon).font(.system(size: 48)).foregroundColor(.white);
+Text(wt7).multilineTextAlignment(.leading).font(.system(size: 18, weight: .semibold)).foregroundColor(.white);
+Text(wd7).font(.system(size: 18, weight: .semibold)).foregroundColor(.white).multilineTextAlignment(.leading).fixedSize() }.frame(width: 110).offset(y: -140);
+Spacer();
+VStack(spacing: 2) { ZStack { Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72);
+ForEach(0..<60, id: \.self) { i in Rectangle().fill(Color.white.opacity(0.8)).frame(width: 1, height: 8).offset(y: -42).rotationEffect(.degrees(Double(i) * 6)) };
+Text(lang.lang == .zh ? "北" : "N").font(.system(size: 12)).foregroundColor(.white).offset(y: -58);
+Text(lang.lang == .zh ? "南" : "S").font(.system(size: 12)).foregroundColor(.white).offset(y: 58);
+Text(lang.lang == .zh ? "西" : "W").font(.system(size: 12)).foregroundColor(.white).offset(x: -58);
+Text(lang.lang == .zh ? "东" : "E").font(.system(size: 12)).foregroundColor(.white).offset(x: 58);
+ZStack { Capsule().fill(Color.white).frame(width: 3, height: 10).offset(y: -41);
+Circle().fill(Color.white).frame(width: 12, height: 12).offset(y: -48) }.rotationEffect(.degrees(compass.windDir));
+ZStack { Capsule().fill(Color.white).frame(width: 3, height: 10).offset(y: 41);
+Image(systemName: "triangle.fill").font(.system(size: 14)).foregroundColor(.white).rotationEffect(.degrees(180)).offset(y: 48) }.rotationEffect(.degrees(compass.windDir));
+VStack(spacing: 0) { Text("\(Int(compass.windSpeed.rounded()))").font(.system(size: 20, weight: .bold)).foregroundColor(.white);
+Text(lang.lang == .zh ? "公里/时" : "km/h").font(.system(size: 11)).foregroundColor(.white) } }.frame(width: 110, height: 110);
+Text(lang.lang == .zh ? "风 \(Int(compass.windSpeed.rounded()))公里/时\n阵风 \(Int(compass.windGust.rounded()))公里/时\n方向 \(Int(compass.windDir.rounded()))°" : "Wind \(Int(compass.windSpeed.rounded())) km/h\nGust \(Int(compass.windGust.rounded())) km/h\nDir \(Int(compass.windDir.rounded()))°").font(.system(size: 18, weight: .semibold)).foregroundColor(.white).multilineTextAlignment(.center).fixedSize().offset(y: 15) }.scaleEffect(0.8).frame(width: 110).offset(x: 100, y: -155);
+Spacer() }.frame(height: 12);
+EmptyView() }
                 if targetHeading != nil { Text(tt7(targetHeading!)).font(.system(size: 22, weight: .bold)).foregroundColor(abs(hd7) < 3 ? .green : .orange).frame(height: 28).offset(y: -36) }
                 HStack {
                     ZStack { VStack { Text(lang.lang == .zh ? "速度" : "Speed").font(.system(size: 20)).foregroundColor(.white); Text(mileSpeed ? "\(Int((compass.speedKmh * 0.621371).rounded())) mph" : "\(Int(compass.speedKmh.rounded())) km/h").font(.system(size: 32, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6) }.frame(maxWidth: .infinity).offset(y: -6); HStack { Spacer(); HStack(spacing: 0) { Button { mileSpeed = false } label: { Text(lang.lang == .zh ? "公里" : "km").font(.system(size: 11, weight: .semibold)).foregroundColor(mileSpeed ? .white : .black).frame(width: 40, height: 22).background(mileSpeed ? Color.clear : Color.white).clipShape(Capsule()) }; Button { mileSpeed = true } label: { Text(lang.lang == .zh ? "英里" : "mi").font(.system(size: 11, weight: .semibold)).foregroundColor(mileSpeed ? .black : .white).frame(width: 40, height: 22).background(mileSpeed ? Color.white : Color.clear).clipShape(Capsule()) } }.padding(2).background(Color.white.opacity(0.25)).clipShape(Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.7), lineWidth: 3)).offset(y: 22) } }
@@ -8499,9 +8830,68 @@ struct CV7: View {
         .onAppear { updateInterfaceCorrection(); compass.start(); Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in if quakeAlert { fq7() } }; if quakeItems.isEmpty { quakeItems = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? [] }; if quakeAlert { fq7() } }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { updateInterfaceCorrection() } }
         .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.system(size:20, weight:.bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
-        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown"); if quakeCountdown == 0 { QuakeSound.shared.play() } else { AudioServicesPlaySystemSound(1520) }; AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); UINotificationFeedbackGenerator().notificationOccurred(.error) } }; LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white); Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white); Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size: 24, weight: .bold)).foregroundColor(.white); if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) }; Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding(); Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green)); Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false; QuakeSound.shared.stop(); UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests(); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") }; var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []; let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达"; if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0); UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") }; UserDefaults.standard.set("", forKey: "quake.island"); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
-        .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Text("\(emergencyContacts.count)").font(.headline).foregroundColor(.white) }.padding(.horizontal).padding(.top, 8); Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "When the quake wave arrives, one tap texts everyone below. Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal); ScrollView { VStack(spacing: 10) { if emergencyContacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No emergency contacts yet").foregroundColor(.white).padding(.top, 30) }; ForEach(Array(emergencyContacts.enumerated()), id: \.offset) { pair in HStack(spacing: 12) { Image(systemName: "person.circle.fill").font(.system(size: 36)).foregroundColor(.white); VStack(alignment: .leading, spacing: 2) { Text(pair.element.split(separator: "|").first.map(String.init) ?? pair.element).font(.headline).foregroundColor(.white); Text(pair.element.split(separator: "|").last.map(String.init) ?? "").font(.subheadline).foregroundColor(.white.opacity(0.8)) }; Spacer(); Button { emergencyContacts.remove(at: pair.offset); saveEmergencyContacts() } label: { Image(systemName: "trash").foregroundColor(.white).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; VStack(spacing: 10) { HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $newContactName).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $newContactPhone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)) }; HStack(spacing: 10) { Button { showContactPicker = true } label: { Text(lang.lang == .zh ? "从通讯录选择" : "Pick from Contacts").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) }; Button { let phone = newContactPhone.trimmingCharacters(in: .whitespaces); if !phone.isEmpty { emergencyContacts.append("\(newContactName.isEmpty ? phone : newContactName)|\(phone)"); saveEmergencyContacts(); newContactName = ""; newContactPhone = "" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.green)) } } }.padding(.horizontal); Button { showEmergencyContacts = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.bottom, 16) } }.sheet(isPresented: $showContactPicker) { EmergencyContactPicker { name, phone in emergencyContacts.append("\(name)|\(phone)"); saveEmergencyContacts() } } }
-        .fullScreenCover(isPresented: $showQuakeDistance) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 12) { Text("提醒距离").font(.system(size:20, weight:.bold)).foregroundColor(.white); Text(verbatim: "当前 \(Int(quakeRadius))公里").font(.system(size:20, weight:.bold)).foregroundColor(.yellow); ForEach([100,300,500,1000], id: \.self) { r in Button { quakeRadius = Double(r); UserDefaults.standard.set(Double(r), forKey: "quake.radius"); showQuakeDistance = false } label: { HStack { Text(verbatim: "\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); if Int(quakeRadius) == r { Image(systemName: "checkmark").foregroundColor(.red) } }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }; HStack { TextField("输入公里数", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white)); Button { if let v = Double(quakeCustom), v > 0 { quakeRadius = v; UserDefaults.standard.set(v, forKey: "quake.radius"); quakeCustom = ""; showQuakeDistance = false } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } }; Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8)); Button("关闭") { showQuakeDistance = false }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) }.padding() } } }
+        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown");
+if quakeCountdown == 0 { QuakeSound.shared.play() } else { AudioServicesPlaySystemSound(1520) };
+AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
+UINotificationFeedbackGenerator().notificationOccurred(.error) } };
+LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
+ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white);
+Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white);
+Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size: 24, weight: .bold)).foregroundColor(.white);
+if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) };
+Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow);
+Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
+Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green));
+Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false;
+QuakeSound.shared.stop();
+UNUserNotificationCenter.current().removeAllDeliveredNotifications();
+UNUserNotificationCenter.current().removeAllPendingNotificationRequests();
+UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
+if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") };
+var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? [];
+let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达";
+if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0);
+UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
+UserDefaults.standard.set("", forKey: "quake.island");
+CM7.shared.pushIsland(force: true);
+MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+        .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
+VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
+Spacer();
+Text("\(emergencyContacts.count)").font(.headline).foregroundColor(.white) }.padding(.horizontal).padding(.top, 8);
+Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "When the quake wave arrives, one tap texts everyone below. Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal);
+ScrollView { VStack(spacing: 10) { if emergencyContacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No emergency contacts yet").foregroundColor(.white).padding(.top, 30) };
+ForEach(Array(emergencyContacts.enumerated()), id: \.offset) { pair in HStack(spacing: 12) { Image(systemName: "person.circle.fill").font(.system(size: 36)).foregroundColor(.white);
+VStack(alignment: .leading, spacing: 2) { Text(pair.element.split(separator: "|").first.map(String.init) ?? pair.element).font(.headline).foregroundColor(.white);
+Text(pair.element.split(separator: "|").last.map(String.init) ?? "").font(.subheadline).foregroundColor(.white.opacity(0.8)) };
+Spacer();
+Button { emergencyContacts.remove(at: pair.offset);
+saveEmergencyContacts() } label: { Image(systemName: "trash").foregroundColor(.white).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) };
+VStack(spacing: 10) { HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $newContactName).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white));
+TextField(lang.lang == .zh ? "手机号" : "Phone", text: $newContactPhone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)) };
+HStack(spacing: 10) { Button { showContactPicker = true } label: { Text(lang.lang == .zh ? "从通讯录选择" : "Pick from Contacts").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) };
+Button { let phone = newContactPhone.trimmingCharacters(in: .whitespaces);
+if !phone.isEmpty { emergencyContacts.append("\(newContactName.isEmpty ? phone : newContactName)|\(phone)");
+saveEmergencyContacts();
+newContactName = "";
+newContactPhone = "" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.green)) } } }.padding(.horizontal);
+Button { showEmergencyContacts = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.bottom, 16) } }.sheet(isPresented: $showContactPicker) { EmergencyContactPicker { name, phone in emergencyContacts.append("\(name)|\(phone)");
+saveEmergencyContacts() } } }
+        .fullScreenCover(isPresented: $showQuakeDistance) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
+ScrollView { VStack(spacing: 12) { Text("提醒距离").font(.system(size:20, weight:.bold)).foregroundColor(.white);
+Text(verbatim: "当前 \(Int(quakeRadius))公里").font(.system(size:20, weight:.bold)).foregroundColor(.yellow);
+ForEach([100,300,500,1000], id: \.self) { r in Button { quakeRadius = Double(r);
+UserDefaults.standard.set(Double(r), forKey: "quake.radius");
+showQuakeDistance = false } label: { HStack { Text(verbatim: "\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(.white);
+Spacer();
+if Int(quakeRadius) == r { Image(systemName: "checkmark").foregroundColor(.red) } }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } };
+HStack { TextField("输入公里数", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white));
+Button { if let v = Double(quakeCustom), v > 0 { quakeRadius = v;
+UserDefaults.standard.set(v, forKey: "quake.radius");
+quakeCustom = "";
+showQuakeDistance = false } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } };
+Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8));
+Button("关闭") { showQuakeDistance = false }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) }.padding() } } }
         .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
     }
 }
@@ -8539,11 +8929,78 @@ struct MetricTapBounce<Content: View>: View {
 
 struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
 
+struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String] = ["fuelpump.fill", "fork.knife", "bag.fill", "cup.and.saucer.fill", "takeoutbag.and.cup.and.straw.fill", "storefront.fill", "desktopcomputer", "cart.fill"]; let colors: [Color] = [.blue, .orange, .yellow, .brown, .orange, .green, .pink, .yellow]; Image(systemName: icons[i]).foregroundColor(colors[i]).frame(width: 34) } }
 struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
-func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; c.body = text + "\n" + (countdown > 1 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯"; c.sound = .default; if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
-struct QuakePageView: View { @ObservedObject var lang: LanguageManager; @AppStorage("feature.quakeNotify") private var notify = true; @State private var items: [String] = []; @State private var showAlert = false; @State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius"); @State private var custom = ""; @State private var countdown = 20; @State private var showContacts = false; @State private var showOffWarning = false; @State private var showInfo = false; func load() { guard let url = URL(string: "https://api.wolfx"+".jp/cenc_eqlist.json") else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var list: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } }; DispatchQueue.main.async { items = list } }.resume() }; var body: some View { ZStack { LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.35,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea(); ScrollView { VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").font(.system(size:40)).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震预警" : "Earthquake").font(.system(size:28, weight:.bold)).foregroundColor(.white); Spacer() }; VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震预警开关" : "Notifications").font(.headline); Spacer(); Toggle("", isOn: Binding(get:{notify}, set:{ v in if v { notify=true; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } else { showOffWarning=true } })).labelsHidden().tint(.red) }; Text("提醒：GeoPulse的通知权限和实时活动一定要打开否则无地震预警通知！").font(.footnote).foregroundColor(.red) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); Button { showContacts = true } label: { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.headline).foregroundColor(.black); Spacer(); Text("\((UserDefaults.standard.stringArray(forKey:"quake.emergencyContacts") ?? []).count)").foregroundColor(.red); Image(systemName:"chevron.right").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) }; VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "提醒距离" : "Alert distance").font(.headline); Text(verbatim: "当前 \(Int(radius))公里").foregroundColor(.red); HStack { ForEach([100,300,500,1000], id:\.self) { r in Button { radius = Double(r); UserDefaults.standard.set(Double(r), forKey:"quake.radius") } label: { Text(verbatim:"\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(Int(radius)==r ? .white : .red).frame(maxWidth:.infinity).padding(.vertical,10).lineLimit(1).minimumScaleFactor(0.8).background(Capsule().fill(Int(radius)==r ? Color.red : Color.red.opacity(0.12))) } } }; HStack { TextField("输入公里数", text:$custom).keyboardType(.numberPad).padding(10).background(RoundedRectangle(cornerRadius:12).fill(Color.gray.opacity(0.12))); Button { if let v = Double(custom), v > 0 { radius = v; UserDefaults.standard.set(v, forKey:"quake.radius"); custom = "" } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal,16).padding(.vertical,10).background(Capsule().fill(Color.red)).contentShape(Capsule()) } }; Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.gray) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); Button { countdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); postQuakeNotification("四川雅安 5.3级 距你320公里", 20); CM7.shared.pushIsland(force: true); showAlert = true } label: { Text(lang.lang == .zh ? "模拟地震" : "Simulate").font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.yellow)).contentShape(RoundedRectangle(cornerRadius:24)) }; VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.headline).foregroundColor(.red); Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size:20, weight:.bold)) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震波已到达记录" : "Arrived records").font(.headline).foregroundColor(.red); Spacer(); Button(lang.lang == .zh ? "清空" : "Clear") { UserDefaults.standard.set([String](), forKey:"quakeRecords"); items = items } }; ScrollView { VStack(spacing:10) { ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0).foregroundColor(.white).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color.red.opacity(0.75))) } } }.frame(height:220); if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.headline); ScrollView { VStack(spacing:10) { ForEach(items, id:\.self) { item in Button { let parts = item.split(separator:"|"); if parts.count >= 3 { UserDefaults.standard.set(Double(parts[1]) ?? 0, forKey:"quake.mapLat"); UserDefaults.standard.set(Double(parts[2]) ?? 0, forKey:"quake.mapLon"); UserDefaults.standard.set(String(parts[0]), forKey:"quake.mapInfo"); NotificationCenter.default.post(name: Notification.Name("quakeShowMap"), object: nil) } } label: { Text(item.split(separator:"|").first.map(String.init) ?? item).foregroundColor(.white).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color.red.opacity(0.75))) } }; if items.isEmpty { Text(lang.lang == .zh ? "加载中…" : "Loading…").foregroundColor(.gray) } } }.frame(height:320) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white))}.padding() } }.onAppear { load(); if notify { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } }.overlay(Group { if showOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea(); VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").foregroundColor(.yellow); Text("警告").font(.system(size:24,weight:.bold)).foregroundColor(.white) }; Text("为了你的人生安全\n你是否关闭地震预警提醒！").foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing:12) { Button { notify=false; showOffWarning=false } label: { Text("是的").font(.system(size:20,weight:.bold)).foregroundColor(.white).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.red)).contentShape(Capsule()) }; Button { showOffWarning=false } label: { Text("否").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
+func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 1 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+struct QuakePageView: View { @ObservedObject var lang: LanguageManager;
+@AppStorage("feature.quakeNotify") private var notify = true;
+@State private var items: [String] = [];
+@State private var showAlert = false;
+@State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius");
+@State private var custom = "";
+@State private var countdown = 20;
+@State private var showContacts = false;
+@State private var showOffWarning = false;
+@State private var showInfo = false;
+func load() { guard let url = URL(string: "https://api.wolfx"+".jp/cenc_eqlist.json") else { return };
+URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return };
+var list: [String] = [];
+for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } };
+DispatchQueue.main.async { items = list } }.resume() };
+var body: some View { ZStack { LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.35,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea();
+ScrollView { VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").font(.system(size:40)).foregroundColor(.yellow);
+Text(lang.lang == .zh ? "地震预警" : "Earthquake").font(.system(size:28, weight:.bold)).foregroundColor(.white);
+Spacer() };
+VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震预警开关" : "Notifications").font(.headline);
+Spacer();
+Toggle("", isOn: Binding(get:{notify}, set:{ v in if v { notify=true;
+UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } else { showOffWarning=true } })).labelsHidden().tint(.red) };
+Text("提醒：GeoPulse的通知权限和实时活动一定要打开否则无地震预警通知！").font(.footnote).foregroundColor(.red) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
+Button { showContacts = true } label: { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.headline).foregroundColor(.black);
+Spacer();
+Text("\((UserDefaults.standard.stringArray(forKey:"quake.emergencyContacts") ?? []).count)").foregroundColor(.red);
+Image(systemName:"chevron.right").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) };
+VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "提醒距离" : "Alert distance").font(.headline);
+Text(verbatim: "当前 \(Int(radius))公里").foregroundColor(.red);
+HStack { ForEach([100,300,500,1000], id:\.self) { r in Button { radius = Double(r);
+UserDefaults.standard.set(Double(r), forKey:"quake.radius") } label: { Text(verbatim:"\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(Int(radius)==r ? .white : .red).frame(maxWidth:.infinity).padding(.vertical,10).lineLimit(1).minimumScaleFactor(0.8).background(Capsule().fill(Int(radius)==r ? Color.red : Color.red.opacity(0.12))) } } };
+HStack { TextField("输入公里数", text:$custom).keyboardType(.numberPad).padding(10).background(RoundedRectangle(cornerRadius:12).fill(Color.gray.opacity(0.12)));
+Button { if let v = Double(custom), v > 0 { radius = v;
+UserDefaults.standard.set(v, forKey:"quake.radius");
+custom = "" } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal,16).padding(.vertical,10).background(Capsule().fill(Color.red)).contentShape(Capsule()) } };
+Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.gray) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
+Button { countdown = 20;
+UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island");
+UserDefaults.standard.set(20, forKey: "quake.countdown");
+UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end");
+UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
+postQuakeNotification("四川雅安 5.3级 距你320公里", 20);
+CM7.shared.pushIsland(force: true);
+showAlert = true } label: { Text(lang.lang == .zh ? "模拟地震" : "Simulate").font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.yellow)).contentShape(RoundedRectangle(cornerRadius:24)) };
+VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.headline).foregroundColor(.red);
+Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size:20, weight:.bold)) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
+VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震波已到达记录" : "Arrived records").font(.headline).foregroundColor(.red);
+Spacer();
+Button(lang.lang == .zh ? "清空" : "Clear") { UserDefaults.standard.set([String](), forKey:"quakeRecords");
+items = items } };
+ScrollView { VStack(spacing:10) { ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0).foregroundColor(.white).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color.red.opacity(0.75))) } } }.frame(height:220);
+if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
+VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.headline);
+ScrollView { VStack(spacing:10) { ForEach(items, id:\.self) { item in Button { let parts = item.split(separator:"|");
+if parts.count >= 3 { UserDefaults.standard.set(Double(parts[1]) ?? 0, forKey:"quake.mapLat");
+UserDefaults.standard.set(Double(parts[2]) ?? 0, forKey:"quake.mapLon");
+UserDefaults.standard.set(String(parts[0]), forKey:"quake.mapInfo");
+NotificationCenter.default.post(name: Notification.Name("quakeShowMap"), object: nil) } } label: { Text(item.split(separator:"|").first.map(String.init) ?? item).foregroundColor(.white).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color.red.opacity(0.75))) } };
+if items.isEmpty { Text(lang.lang == .zh ? "加载中…" : "Loading…").foregroundColor(.gray) } } }.frame(height:320) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white))}.padding() } }.onAppear { load();
+if notify { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } }.overlay(Group { if showOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea();
+VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").foregroundColor(.yellow);
+Text("警告").font(.system(size:24,weight:.bold)).foregroundColor(.white) };
+Text("为了你的人生安全\n你是否关闭地震预警提醒！").foregroundColor(.white).multilineTextAlignment(.center);
+HStack(spacing:12) { Button { notify=false;
+showOffWarning=false } label: { Text("是的").font(.system(size:20,weight:.bold)).foregroundColor(.white).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.red)).contentShape(Capsule()) };
+Button { showOffWarning=false } label: { Text("否").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
             QuakeAlertPage(countdown: $countdown, showAlert: $showAlert)
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
