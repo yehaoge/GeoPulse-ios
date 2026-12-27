@@ -1093,40 +1093,7 @@ struct MapPageView: View {
                                         Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
                                     } else {
                                         VStack(spacing: 12) {
-                                            ForEach(Array(tripRecords.prefix(10).enumerated()), id: \.offset) { pair in
-                                                let parts = tripRecordParts(pair.element)
-                                                let distKm = (Double(parts.count > 2 ? parts[2] : "0") ?? 0) / 1000
-                                                let dur = Int(parts.count > 3 ? parts[3] : "0") ?? 0
-                                                let avgSpeed = dur > 0 ? Int((distKm / (Double(dur) / 3600)).rounded()) : 0
-                                                let fuelCost = distKm / 100 * 6 * 7.5
-                                                VStack(alignment: .leading, spacing: 14) {
-                                                    HStack(alignment: .top, spacing: 12) {
-                                                        VStack(spacing: 0) {
-                                                            Circle().fill(Color.green).frame(width: 13, height: 13)
-                                                            Rectangle().fill(Color.blue).frame(width: 2, height: 26)
-                                                            Circle().fill(Color.red).frame(width: 13, height: 13)
-                                                        }.padding(.top, 4)
-                                                        VStack(alignment: .leading, spacing: 12) {
-                                                            Text(tripRecordStart(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
-                                                            Text(tripRecordTitle(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
-                                                        }
-                                                        Spacer()
-                                                        Button { tripRecords.remove(at: pair.offset); UserDefaults.standard.set(tripRecords, forKey: "mapTripRecords") } label: { Image(systemName: "trash").foregroundColor(.white.opacity(0.7)).frame(width: 36, height: 36) }
-                                                    }
-                                                    HStack(alignment: .top, spacing: 6) {
-                                                        tripStat(String(format: "%.1f", distKm), "km", zh ? "导航里程" : "Distance")
-                                                        tripStat(tripDurationText(dur), "", zh ? "驾驶时长" : "Duration")
-                                                        tripStat("\(avgSpeed)", "km/h", zh ? "平均速度" : "Avg speed")
-                                                        tripStat("\(tripRecordMaxSpeed(pair.element))", "km/h", zh ? "最快速度" : "Max speed")
-                                                        tripStat(String(format: "%.2f", fuelCost), zh ? "元" : "CNY", zh ? "预估油费" : "Fuel est.")
-                                                    }
-                                                    Text(tripRecordSubtitle(pair.element)).font(.caption).foregroundColor(.white.opacity(0.55))
-                                                }
-                                                .padding(18)
-                                                .background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 0.16, green: 0.20, blue: 0.30)))
-                                                .contentShape(Rectangle())
-                                                .onTapGesture { viewTripRecord(pair.element) }
-                                            }
+                                            ForEach(Array(tripRecords.prefix(10).enumerated()), id: \.offset) { pair in tripRow(pair) }
                                         }
                                     }
                                     HStack { Text(zh ? "最近搜索" : "Recent searches").font(.system(size:20, weight:.bold)); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
@@ -2161,6 +2128,41 @@ struct MapPageView: View {
     func tripRecordMaxSpeed(_ record: String) -> Int { let parts = tripRecordParts(record); return parts.count >= 7 ? (Int(parts[5]) ?? 0) : 0 }
     func tripRecordPointsText(_ record: String) -> String { let parts = tripRecordParts(record); if parts.count >= 7 { return parts[6] }; return parts.count >= 5 ? parts[4] : "" }
     func tripDurationText(_ seconds: Int) -> String { String(format: "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60) }
+    @ViewBuilder func tripRow(_ pair: (offset: Int, element: String)) -> some View {
+        let parts = tripRecordParts(pair.element)
+        let distKm = (Double(parts.count > 2 ? parts[2] : "0") ?? 0) / 1000
+        let dur = Int(parts.count > 3 ? parts[3] : "0") ?? 0
+        let avgSpeed = dur > 0 ? Int((distKm / (Double(dur) / 3600)).rounded()) : 0
+        let fuelCost = distKm / 100 * 6 * 7.5
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 0) {
+                    Circle().fill(Color.green).frame(width: 13, height: 13)
+                    Rectangle().fill(Color.blue).frame(width: 2, height: 26)
+                    Circle().fill(Color.red).frame(width: 13, height: 13)
+                }.padding(.top, 4)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(tripRecordStart(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
+                    Text(tripRecordTitle(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
+                }
+                Spacer()
+                Button { tripRecords.remove(at: pair.offset); UserDefaults.standard.set(tripRecords, forKey: "mapTripRecords") } label: { Image(systemName: "trash").foregroundColor(.white.opacity(0.7)).frame(width: 36, height: 36) }
+            }
+            HStack(alignment: .top, spacing: 6) {
+                tripStat(String(format: "%.1f", distKm), "km", zh ? "导航里程" : "Distance")
+                tripStat(tripDurationText(dur), "", zh ? "驾驶时长" : "Duration")
+                tripStat("\(avgSpeed)", "km/h", zh ? "平均速度" : "Avg speed")
+                tripStat("\(tripRecordMaxSpeed(pair.element))", "km/h", zh ? "最快速度" : "Max speed")
+                tripStat(String(format: "%.2f", fuelCost), zh ? "元" : "CNY", zh ? "预估油费" : "Fuel est.")
+            }
+            Text(tripRecordSubtitle(pair.element)).font(.caption).foregroundColor(.white.opacity(0.55))
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 0.16, green: 0.20, blue: 0.30)))
+        .contentShape(Rectangle())
+        .onTapGesture { viewTripRecord(pair.element) }
+                                                    }
+    }
     func tripStat(_ value: String, _ unit: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
