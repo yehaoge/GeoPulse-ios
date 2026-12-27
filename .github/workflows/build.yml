@@ -77,13 +77,13 @@ jobs:
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/SpeedTest.app"
           test -d "$APP_PATH"
-          rm -rf Payload Netcompass.ipa
+          rm -rf Payload GeoPulse.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
-          zip -r Netcompass.ipa Payload
-          ls -lh Netcompass.ipa
+          zip -r GeoPulse.ipa Payload
+          ls -lh GeoPulse.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Netcompass-ipa
-          path: Netcompass.ipa
+          name: GeoPulse-ipa
+          path: GeoPulse.ipa
