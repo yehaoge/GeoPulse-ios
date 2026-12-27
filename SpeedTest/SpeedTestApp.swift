@@ -668,7 +668,7 @@ struct MapTapView: UIViewRepresentable {
             }
             let id = "pin"; var view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
             if view == nil { view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id) }
-            view?.annotation = annotation; view?.markerTintColor = .systemRed; view?.glyphImage = UIImage(systemName: "mappin"); view?.displayPriority = .required; return view
+            view?.annotation = annotation; view?.markerTintColor = .systemRed; view?.glyphImage = UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 28, weight: .bold)); view?.displayPriority = .required; return view
         }
     }
 }
@@ -919,7 +919,7 @@ struct MapPageView: View {
                             TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: { search(); searchFocused = false; sheetLevel = 1 })
                                 .focused($searchFocused)
                                 .autocapitalization(.none).disableAutocorrection(true)
-                            Button { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } } label: { Image(systemName: "mic.fill").font(.headline).foregroundColor(dictation.listening && dictationTarget == 0 ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(dictation.listening && dictationTarget == 0 ? Color.blue : Color.clear)) }
+                            MicButton(active: dictation.listening && dictationTarget == 0) { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } }
                             .accessibilityLabel(zh ? "听写搜索" : "Dictate search")
                             if searchFocused || !query.isEmpty {
                                 Button { dictation.stop(finish: false); query = ""; searchResults = []; searchFocused = false; sheetLevel = 1 } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 38, height: 38).background(Circle().fill(Color.gray.opacity(0.14))) }
@@ -8537,6 +8537,7 @@ struct MetricTapBounce<Content: View>: View {
 
 struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
 
+struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
 func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; c.body = text + "\n" + (countdown > 1 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯"; c.sound = .default; if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
