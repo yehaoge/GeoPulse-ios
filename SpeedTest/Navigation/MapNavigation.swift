@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 34) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.horizontal, 22).padding(.vertical, 3).background(Capsule().fill(Color.white.opacity(0.45))).background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1)).shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
 struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Button { del() } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
@@ -1257,19 +1258,7 @@ struct MapPageView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
                     }
-                    HStack(spacing: 34) {
-                        Button { if markedDetail && !markedNamed { nameText = item.name; nameAction = 0; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { openAddToPlace(0) } } label: { Image(systemName: markedDetail && !markedNamed ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }
-                        .accessibilityLabel(zh ? "添加到地点" : "Add to places")
-                        Button { if markedDetail && !markedNamed && !commonGuide.contains(encodePlace(item)) { nameText = item.name; nameAction = 1; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { toggleCommonGuide(item) } } label: { Image(systemName: commonGuide.contains(encodePlace(item)) ? "star.fill" : "star").font(.title3).foregroundColor(commonGuide.contains(encodePlace(item)) ? .black : .gray).frame(width: 44, height: 44) }
-                        .accessibilityLabel(zh ? "常用" : "Favorites")
-                        Button { searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                    }
-                    .padding(.horizontal, 22).padding(.vertical, 3)
-                    .background(Capsule().fill(Color.white.opacity(0.45)))
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1))
-                    .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5)
-                    .padding(.bottom, 14)
+                    DetailBottomBar(zh: zh, plus: markedDetail && !markedNamed, starred: commonGuide.contains(encodePlace(item)), add: { if markedDetail && !markedNamed { nameText = item.name; nameAction = 0; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { openAddToPlace(0) } }, star: { if markedDetail && !markedNamed && !commonGuide.contains(encodePlace(item)) { nameText = item.name; nameAction = 1; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { toggleCommonGuide(item) } }, more: { searchHistory.removeAll { $0 == item.name }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") })
                 }
                 .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
