@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
 struct SearchField: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let onCommit: ()->Void; var body: some View { TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: onCommit).focused($focused).autocapitalization(.none).disableAutocorrection(true) } }
 struct SearchIcon: View { var body: some View { Image(systemName: "magnifyingglass").foregroundColor(.gray) } }
@@ -993,21 +994,7 @@ struct MapPageView: View {
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
                                     Text(zh ? "搜索附近" : "Search nearby").font(.system(size:20, weight:.bold))
-                                    VStack(spacing: 0) {
-                                        ForEach(0..<8, id: \.self) { i in
-                                            Button { query = (zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]; searchFocused = false; sheetLevel = 1; search() } label: {
-                                                HStack(spacing: 14) {
-                                                    CategoryIcon(i: i)
-                                                    Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary)
-                                                    Spacer()
-                                                }
-                                                .padding(.vertical, 13)
-                                            }
-                                            if i < 7 { Divider().padding(.leading, 48) }
-                                        }
-                                    }
-                                    .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                    NearbyList(zh: zh) { query = $0; searchFocused = false; sheetLevel = 1; search() }
                                     }
                                 } else {
                                     if pin != nil {
