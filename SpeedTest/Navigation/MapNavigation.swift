@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Button { del() } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
 struct SearchBar: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
 struct PinActions: View { let zh: Bool; let route: ()->Void; let nav: ()->Void; let save: ()->Void; let share: ()->Void; let nearby: ()->Void; var body: some View { HStack(spacing: 8) { Button { route() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nav() } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { save() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { share() } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nearby() } label: { Text(zh ? "附近" : "Nearby").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) } } } }
@@ -1007,97 +1008,7 @@ struct MapPageView: View {
                                         Text(zh ? "Siri 建议" : "Siri Suggestions").font(.system(size:20, weight:.bold))
                                         HStack(spacing: 12) {
                                             Button { openPlace(viewed) } label: {
-                                                HStack(spacing: 12) {
-                                                    Image(systemName: "mappin.circle.fill").font(.system(size: 34)).foregroundColor(.red)
-                                                    VStack(alignment: .leading, spacing: 2) { Text(viewed.name).font(.headline).foregroundColor(.primary); Text(zh ? "最近查看" : "Recently viewed").font(.subheadline).foregroundColor(.gray) }
-                                                    Spacer()
-                                                }
-                                            }
-                                            Button { UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                                        }
-                                        .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                    }
-                                    Text(zh ? "地点" : "Places").font(.system(size:20, weight:.bold))
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(alignment: .top, spacing: 18) {
-                                        Button { tapSavedPlace(isHome: true) } label: {
-                                            VStack(spacing: 8) {
-                                                Image(systemName: "house.fill").font(.system(size: 40)).foregroundColor(homePlace.isEmpty ? .blue : .white).frame(width: 92, height: 92).background(Circle().fill(homePlace.isEmpty ? Color.blue.opacity(0.14) : Color(red: 0.05, green: 0.65, blue: 0.85)))
-                                                Text(zh ? "家" : "Home").font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
-                                                Text(homePlace.isEmpty ? (zh ? "添加" : "Add") : (homeDriveText.isEmpty ? placeDistanceText(homePlace) : homeDriveText)).font(.caption).foregroundColor(homePlace.isEmpty ? .blue : .gray).lineLimit(1)
-                                            }
-                                        }
-                                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in if homePlace.isEmpty { openAddPlace(mode: 1) } else { unpinTarget = 1 } })
-                                        Button { tapSavedPlace(isHome: false) } label: {
-                                            VStack(spacing: 8) {
-                                                Image(systemName: "briefcase.fill").font(.system(size: 38)).foregroundColor(workPlace.isEmpty ? .blue : .white).frame(width: 92, height: 92).background(Circle().fill(workPlace.isEmpty ? Color.blue.opacity(0.14) : Color.brown))
-                                                Text(zh ? "工作" : "Work").font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
-                                                Text(workPlace.isEmpty ? (zh ? "添加" : "Add") : (workDriveText.isEmpty ? placeDistanceText(workPlace) : workDriveText)).font(.caption).foregroundColor(workPlace.isEmpty ? .blue : .gray).lineLimit(1)
-                                            }
-                                        }
-                                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in if workPlace.isEmpty { openAddPlace(mode: 2) } else { unpinTarget = 2 } })
-                                        if !schoolPlace.isEmpty {
-                                            Button { tapPinnedPlace(schoolPlace) } label: {
-                                                VStack(spacing: 8) {
-                                                    Image(systemName: "graduationcap.fill").font(.system(size: 36)).foregroundColor(.white).frame(width: 82, height: 82).background(Circle().fill(Color.brown))
-                                                    Text(savedPlaceName(schoolPlace)).font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
-                                                    Text(placeDistanceText(schoolPlace)).font(.caption).foregroundColor(.gray)
-                                                }
-                                            }
-                                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in schoolPlace = ""; UserDefaults.standard.removeObject(forKey: "mapSchoolPlace") })
-                                        }
-                                        ForEach(Array(pinnedPlaces.enumerated()), id: \.offset) { _, item in
-                                            Button { tapPinnedPlace(item) } label: {
-                                                VStack(spacing: 8) {
-                                                    Image(systemName: "mappin.circle.fill").font(.system(size: 42)).foregroundColor(.red).frame(width: 82, height: 82).background(Circle().fill(Color.red.opacity(0.12)))
-                                                    Text(savedPlaceName(item)).font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
-                                                    Text(placeDistanceText(item)).font(.caption).foregroundColor(.gray)
-                                                }
-                                            }
-                                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in pinnedPlaces.removeAll { $0 == item }; UserDefaults.standard.set(pinnedPlaces, forKey: "mapPinnedPlaces"); showToast(zh ? "已取消置顶" : "Unpinned") })
-                                        }
-                                        Button { openAddPlace(mode: 0) } label: {
-                                            VStack(spacing: 8) {
-                                                Image(systemName: "plus").font(.system(size: 36, weight: .semibold)).foregroundColor(.blue).frame(width: 82, height: 82).background(Circle().fill(Color.blue.opacity(0.10)))
-                                                Text(zh ? "添加" : "Add").font(.headline).foregroundColor(.primary)
-                                                Text(zh ? "添加置顶" : "Pin a place").font(.caption).foregroundColor(.gray)
-                                            }
-                                        }
-                                    }
-                                    .padding(.vertical, 2)
-                                    }
-                                    .frame(height: 132)
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            HStack(spacing: 10) {
-                                                Button { trackRecorder.toggle() } label: { Label(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track"), systemImage: trackRecorder.recording ? "stop.circle.fill" : "figure.walk").font(.headline).foregroundColor(trackRecorder.recording ? .red : .green) }
-                                                Spacer()
-                                                Button(zh ? "查看轨迹" : "View track") { viewTrack() }.font(.headline).foregroundColor(.blue).disabled(trackRecorder.points.isEmpty)
-                                                Button(zh ? "清除轨迹" : "Clear track") { trackRecorder.clear() }.font(.headline).foregroundColor(.gray).disabled(trackRecorder.points.isEmpty)
-                                            }
-                                            Text(trackRecorder.points.isEmpty ? (zh ? "行动轨迹只保存在本机，点开始轨迹后走过的路线会画在地图上" : "Track stays on this device. Start it to draw your path on the map.") : (trackRecorder.recording && trackRecorder.points.count < 2 ? (zh ? "正在记录，移动几米后轨迹线就会出现" : "Recording. Move a few metres and the track line will appear.") : String(format: zh ? "轨迹 %.2f 公里 · %d:%02d · %d 个点" : "Track %.2f km · %d:%02d · %d points", trackRecorder.distance / 1000, trackRecorder.elapsed / 60, trackRecorder.elapsed % 60, trackRecorder.points.count))).font(.caption).foregroundColor(.gray)
-                                        }
-                                        .padding(16)
-                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                    HStack { Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold)); Spacer(); if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) }; if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tripRecords = []; tripPreview = []; UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; if saved != tripRecords { tripRecords = saved } }
-                                    if tripRecords.isEmpty {
-                                        Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
-                                    } else {
-                                        VStack(spacing: 12) {
-                                            ForEach(Array(tripRecords.prefix(10).enumerated()), id: \.offset) { pair in tripRow(pair) }
-                                        }
-                                    }
-                                    HStack { Text(zh ? "最近搜索" : "Recent searches").font(.system(size:20, weight:.bold)); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
-                                    if searchHistory.isEmpty {
-                                        Text(zh ? "暂无记录，搜索后会显示在这里" : "No history yet").foregroundColor(.gray)
-                                    } else {
-                                        VStack(spacing: 0) {
-                                            ForEach(Array(searchHistory.prefix(sheetLevel == 2 ? 6 : 3).enumerated()), id: \.offset) { _, item in
-                                                HStack(spacing: 12) {
-                                                    Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red)
-                                                    Button { query = item; search() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }
-                                                    Button { searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                                                }
-                                                .padding(.vertical, 9)
+                                                RecentSearchRow(item: item, tap: { query = item; search() }, del: { searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") })
                                                 if item != searchHistory.prefix(sheetLevel == 2 ? 6 : 3).last { Divider().padding(.leading, 44) }
                                             }
                                         }
