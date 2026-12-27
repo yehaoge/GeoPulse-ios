@@ -984,7 +984,7 @@ struct MapPageView: View {
                                             .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                         }
                                     } else {
-                                    HStack { Text(zh ? "最近搜索" : "Recent searches").font(.title3.bold()); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
+                                    HStack { Text(zh ? "最近搜索" : "Recent searches").font(.system(size:20, weight:.bold)); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
                                     if searchHistory.isEmpty {
                                         Text(zh ? "暂无记录" : "No history").foregroundColor(.gray)
                                     } else {
@@ -1002,7 +1002,7 @@ struct MapPageView: View {
                                         .padding(.horizontal, 14).padding(.vertical, 6)
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
-                                    Text(zh ? "搜索附近" : "Search nearby").font(.title3.bold())
+                                    Text(zh ? "搜索附近" : "Search nearby").font(.system(size:20, weight:.bold))
                                     VStack(spacing: 0) {
                                         ForEach(0..<8, id: \.self) { i in
                                             Button { query = (zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]; searchFocused = false; sheetLevel = 1; search() } label: {
@@ -1022,17 +1022,17 @@ struct MapPageView: View {
                                 } else {
                                     if pin != nil {
                                         VStack(alignment: .leading, spacing: 10) {
-                                            Text(zh ? "已标记位置" : "Marked place").font(.title3.bold())
+                                            Text(zh ? "已标记位置" : "Marked place").font(.system(size:20, weight:.bold))
                                             Text(message).font(.subheadline).foregroundColor(.gray)
                                             HStack(spacing: 8) {
-                                                Button { makeRoute() } label: { Text(zh ? "路线" : "Route").font(.title3.bold()).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
-                                                Button { showNavigation = true } label: { Text(zh ? "导航" : "Navigate").font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
-                                                Button { saveFavorite() } label: { Text(zh ? "收藏" : "Save").font(.title3.bold()).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
-                                                Button { showShare = true } label: { Text(zh ? "分享" : "Share").font(.title3.bold()).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
-                                                Button { query = zh ? "餐厅" : "restaurant"; search() } label: { Text(zh ? "附近" : "Nearby").font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
+                                                Button { makeRoute() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
+                                                Button { showNavigation = true } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
+                                                Button { saveFavorite() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
+                                                Button { showShare = true } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
+                                                Button { query = zh ? "餐厅" : "restaurant"; search() } label: { Text(zh ? "附近" : "Nearby").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }
                                             }
                                             if !routeText.isEmpty { Text(routeText).font(.headline).foregroundColor(.blue) }
-                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in Button { routeChoice = idx; route = r; routeText = zh ? "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" : "\(Int(r.expectedTravelTime / 60)) min · \(String(format: "%.1f", r.distance / 1000)) km" } label: { HStack { Text(zh ? "路线\(idx + 1)：\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" : "Route \(idx + 1): \(Int(r.expectedTravelTime / 60)) min · \(String(format: "%.1f", r.distance / 1000)) km").font(.subheadline.bold()); Spacer(); if routeChoice == idx { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(routeChoice == idx ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
+                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in Button { routeChoice = idx; route = r; routeText = zh ? "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" : "\(Int(r.expectedTravelTime / 60)) min · \(String(format: "%.1f", r.distance / 1000)) km" } label: { HStack { Text(zh ? "路线\(idx + 1)：\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" : "Route \(idx + 1): \(Int(r.expectedTravelTime / 60)) min · \(String(format: "%.1f", r.distance / 1000)) km").font(.system(size:20, weight:.bold)); Spacer(); if routeChoice == idx { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(routeChoice == idx ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
                                             HStack(spacing: 12) {
                                                 Button { locateMe() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }
                                                 Button { copyPin() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
@@ -1042,7 +1042,7 @@ struct MapPageView: View {
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
                                     if let viewed = decodePlace(lastViewed) {
-                                        Text(zh ? "Siri 建议" : "Siri Suggestions").font(.title3.bold())
+                                        Text(zh ? "Siri 建议" : "Siri Suggestions").font(.system(size:20, weight:.bold))
                                         HStack(spacing: 12) {
                                             Button { openPlace(viewed) } label: {
                                                 HStack(spacing: 12) {
@@ -1055,7 +1055,7 @@ struct MapPageView: View {
                                         }
                                         .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
-                                    Text(zh ? "地点" : "Places").font(.title3.bold())
+                                    Text(zh ? "地点" : "Places").font(.system(size:20, weight:.bold))
                                     ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(alignment: .top, spacing: 18) {
                                         Button { tapSavedPlace(isHome: true) } label: {
@@ -1116,7 +1116,7 @@ struct MapPageView: View {
                                         }
                                         .padding(16)
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                    HStack { Text(zh ? "出行记录" : "Trip records").font(.title3.bold()); Spacer(); if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) }; if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tripRecords = []; tripPreview = []; UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; if saved != tripRecords { tripRecords = saved } }
+                                    HStack { Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold)); Spacer(); if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) }; if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tripRecords = []; tripPreview = []; UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; if saved != tripRecords { tripRecords = saved } }
                                     if tripRecords.isEmpty {
                                         Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
                                     } else {
@@ -1157,7 +1157,7 @@ struct MapPageView: View {
                                             }
                                         }
                                     }
-                                    HStack { Text(zh ? "最近搜索" : "Recent searches").font(.title3.bold()); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
+                                    HStack { Text(zh ? "最近搜索" : "Recent searches").font(.system(size:20, weight:.bold)); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
                                     if searchHistory.isEmpty {
                                         Text(zh ? "暂无记录，搜索后会显示在这里" : "No history yet").foregroundColor(.gray)
                                     } else {
@@ -1176,7 +1176,7 @@ struct MapPageView: View {
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
                                     if sheetLevel == 2 {
-                                        HStack { Text(zh ? "你的指南" : "Your guides").font(.title3.bold()); Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundColor(.gray); Spacer() }
+                                        HStack { Text(zh ? "你的指南" : "Your guides").font(.system(size:20, weight:.bold)); Image(systemName: "chevron.right").font(.system(size:20, weight:.bold)).foregroundColor(.gray); Spacer() }
                                         ScrollView(.horizontal, showsIndicators: false) {
                                             HStack(spacing: 14) {
                                                 guideCard(key: "common", icon: "star.fill", iconColor: .orange, bg: Color.yellow.opacity(0.20))
@@ -1285,7 +1285,7 @@ struct MapPageView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             ZStack(alignment: .top) {
                                 VStack(spacing: 2) {
-                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.title3.bold()).foregroundColor(.black).lineLimit(1)
+                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.system(size:20, weight:.bold)).foregroundColor(.black).lineLimit(1)
                                     if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1).padding(.horizontal, 56) }
                                 }
                                 HStack {
@@ -1297,11 +1297,11 @@ struct MapPageView: View {
                                 }
                             }
                             HStack(spacing: 12) {
-                                Button { navTransport = 0; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "car.fill").font(.headline); Text(placeDriveText.isEmpty ? (zh ? "驾车" : "Drive") : placeDriveText).font(.subheadline.bold()).lineLimit(1) }.foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue)) }
+                                Button { navTransport = 0; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "car.fill").font(.headline); Text(placeDriveText.isEmpty ? (zh ? "驾车" : "Drive") : placeDriveText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue)) }
                                 if markedDetail {
-                                    Button { selectedPlace = nil; markedDetail = false; movePinMode = true; sheetLevel = 0; showToast(zh ? "点地图移动标记" : "Tap the map to move the pin") } label: { VStack(spacing: 3) { Image(systemName: "mappin.and.ellipse").font(.headline); Text(zh ? "移动" : "Move").font(.subheadline.bold()) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
+                                    Button { selectedPlace = nil; markedDetail = false; movePinMode = true; sheetLevel = 0; showToast(zh ? "点地图移动标记" : "Tap the map to move the pin") } label: { VStack(spacing: 3) { Image(systemName: "mappin.and.ellipse").font(.headline); Text(zh ? "移动" : "Move").font(.system(size:20, weight:.bold)) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
                                 } else {
-                                    Button { navTransport = 1; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "figure.walk").font(.headline); Text(placeWalkText.isEmpty ? (zh ? "步行" : "Walk") : placeWalkText).font(.subheadline.bold()).lineLimit(1) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
+                                    Button { navTransport = 1; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "figure.walk").font(.headline); Text(placeWalkText.isEmpty ? (zh ? "步行" : "Walk") : placeWalkText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
                                 }
                             }
                             HStack(spacing: 10) {
@@ -1355,7 +1355,7 @@ struct MapPageView: View {
                         .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
                     }
                     HStack(spacing: 34) {
-                        Button { if markedDetail && !markedNamed { nameText = item.name; nameAction = 0; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { openAddToPlace(0) } } label: { Image(systemName: markedDetail && !markedNamed ? "plus" : "checkmark").font(.title3.bold()).foregroundColor(.black).frame(width: 44, height: 44) }
+                        Button { if markedDetail && !markedNamed { nameText = item.name; nameAction = 0; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { openAddToPlace(0) } } label: { Image(systemName: markedDetail && !markedNamed ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }
                         .accessibilityLabel(zh ? "添加到地点" : "Add to places")
                         Button { if markedDetail && !markedNamed && !commonGuide.contains(encodePlace(item)) { nameText = item.name; nameAction = 1; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { toggleCommonGuide(item) } } label: { Image(systemName: commonGuide.contains(encodePlace(item)) ? "star.fill" : "star").font(.title3).foregroundColor(commonGuide.contains(encodePlace(item)) ? .black : .gray).frame(width: 44, height: 44) }
                         .accessibilityLabel(zh ? "常用" : "Favorites")
@@ -1388,7 +1388,7 @@ struct MapPageView: View {
                             HStack {
                                 Button { showAddToPlace = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
                                 Spacer()
-                                Button { if markedDetail && !markedNamed { nameText = item.name; nameAction = 2; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { applyAddSelections(item); showAddToPlace = false } } label: { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
+                                Button { if markedDetail && !markedNamed { nameText = item.name; nameAction = 2; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { applyAddSelections(item); showAddToPlace = false } } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
                             }
                         }
                         ScrollView(showsIndicators: false) {
@@ -1434,7 +1434,7 @@ struct MapPageView: View {
                     .frame(maxWidth: mapLandscape ? 410 : .infinity, maxHeight: .infinity, alignment: .bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
                     .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                    Button { newGuideName = ""; showNewGuide = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { newGuideFocused = true } } label: { Image(systemName: "plus").font(.headline.bold()).foregroundColor(.black).frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).background(.ultraThinMaterial, in: Circle()).shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5) }
+                    Button { newGuideName = ""; showNewGuide = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { newGuideFocused = true } } label: { Image(systemName: "plus").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).background(.ultraThinMaterial, in: Circle()).shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5) }
                     .padding(.trailing, mapLandscape ? 0 : 26).padding(.bottom, 30)
                     .frame(maxWidth: mapLandscape ? 410 : .infinity, alignment: .bottomTrailing)
                     .padding(.horizontal, 8)
@@ -1459,7 +1459,7 @@ struct MapPageView: View {
                                 ZStack(alignment: .top) {
                                     VStack(spacing: 8) {
                                         Image(systemName: guideDetailKey == "common" ? "star.fill" : "book.closed.fill").font(.system(size: 64)).foregroundColor(guideDetailKey == "common" ? .orange : .gray).frame(width: 104, height: 104).background(RoundedRectangle(cornerRadius: 26).fill(guideDetailKey == "common" ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12)))
-                                        Text(guideDisplayName(guideDetailKey)).font(.title3.bold()).foregroundColor(.black)
+                                        Text(guideDisplayName(guideDetailKey)).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                                         Text(zh ? "\(guidePlaces(guideDetailKey).count) 个地点" : "\(guidePlaces(guideDetailKey).count) places").font(.subheadline).foregroundColor(.gray)
                                     }
                                     HStack {
@@ -1492,7 +1492,7 @@ struct MapPageView: View {
                         }
                         }
                         if !((mapLandscape && (guideDragWidth ?? guideSheetWidth) < 150) || (!mapLandscape && (guideDragHeight ?? guideSheetHeight) < 150)) && guidePlaces(guideDetailKey).isEmpty {
-                            HStack { Spacer(); Button { guideAddQuery = ""; guideAddResults = []; showGuideAdd = true } label: { Image(systemName: "plus").font(.headline.bold()).foregroundColor(.black).frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).background(.ultraThinMaterial, in: Circle()).shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5) } }
+                            HStack { Spacer(); Button { guideAddQuery = ""; guideAddResults = []; showGuideAdd = true } label: { Image(systemName: "plus").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).background(.ultraThinMaterial, in: Circle()).shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5) } }
                             .padding(.horizontal, 22).padding(.bottom, 18)
                         } else if !((mapLandscape && (guideDragWidth ?? guideSheetWidth) < 150) || (!mapLandscape && (guideDragHeight ?? guideSheetHeight) < 150)) {
                             HStack(spacing: 34) {
@@ -1552,7 +1552,7 @@ struct MapPageView: View {
                             HStack {
                                 Button { showGuideAdd = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
                                 Spacer()
-                                Button { showGuideAdd = false } label: { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
+                                Button { showGuideAdd = false } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
                             }
                         }
                         HStack(spacing: 10) {
@@ -1610,7 +1610,7 @@ struct MapPageView: View {
                             HStack {
                                 Button { showNewGuide = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
                                 Spacer()
-                                Button { let name = newGuideName.trimmingCharacters(in: .whitespaces); if !name.isEmpty { let places = selectedPlace.map { [encodePlace($0)] } ?? []; saveCustomGuide(customGuides.count, name: name, places: places); addToSelections.insert(10 + customGuides.count - 1); showToast(zh ? "指南已创建" : "Guide created") }; showNewGuide = false; newGuideFocused = false } label: { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(newGuideName.trimmingCharacters(in: .whitespaces).isEmpty ? Color.gray.opacity(0.4) : Color.blue)) }
+                                Button { let name = newGuideName.trimmingCharacters(in: .whitespaces); if !name.isEmpty { let places = selectedPlace.map { [encodePlace($0)] } ?? []; saveCustomGuide(customGuides.count, name: name, places: places); addToSelections.insert(10 + customGuides.count - 1); showToast(zh ? "指南已创建" : "Guide created") }; showNewGuide = false; newGuideFocused = false } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(newGuideName.trimmingCharacters(in: .whitespaces).isEmpty ? Color.gray.opacity(0.4) : Color.blue)) }
                             }
                         }
                         HStack(spacing: 14) {
@@ -1653,7 +1653,7 @@ struct MapPageView: View {
                             .background(Capsule().fill(Color.gray.opacity(0.16)))
                         HStack(spacing: 14) {
                             Button { showNameDialog = false; nameFocused = false } label: { Text(zh ? "取消" : "Cancel").font(.headline).foregroundColor(.black).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.22))) }
-                            Button { confirmNameDialog() } label: { Text(zh ? "保存" : "Save").font(.headline.bold()).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
+                            Button { confirmNameDialog() } label: { Text(zh ? "保存" : "Save").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
                         }
                     }
                     .padding(22)
@@ -1670,7 +1670,7 @@ struct MapPageView: View {
                     VStack(spacing: 18) {
                         Text(zh ? "确定要删除指南“\(customGuideName(deleteGuideIndex))”吗？" : "Delete guide “\(customGuideName(deleteGuideIndex))”?").font(.headline).foregroundColor(.black).multilineTextAlignment(.center)
                         HStack(spacing: 14) {
-                            Button { showDeleteGuide = false } label: { Text(zh ? "取消" : "Cancel").font(.headline.bold()).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
+                            Button { showDeleteGuide = false } label: { Text(zh ? "取消" : "Cancel").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
                             Button { if customGuides.indices.contains(deleteGuideIndex) { customGuides.remove(at: deleteGuideIndex); UserDefaults.standard.set(customGuides, forKey: "mapCustomGuides") }; showDeleteGuide = false; showGuideDetail = false; showToast(zh ? "指南已删除" : "Guide deleted") } label: { Text(zh ? "删除" : "Delete").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.18))) }
                         }
                     }
@@ -1684,7 +1684,7 @@ struct MapPageView: View {
             if !toastText.isEmpty {
                 HStack(spacing: 10) {
                     Image(systemName: "star.fill").foregroundColor(.black)
-                    Text(toastText).font(.subheadline.bold()).foregroundColor(.black)
+                    Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 13)
                 .background(Capsule().fill(Color.white.opacity(0.92)))
@@ -1700,7 +1700,7 @@ struct MapPageView: View {
                         Text(zh ? (addMode == 1 ? "设置家庭地址" : (addMode == 2 ? "设置工作地址" : "添加置顶")) : (addMode == 1 ? "Set home address" : (addMode == 2 ? "Set work address" : "Pin a Place"))).font(.headline).foregroundColor(.black)
                         HStack {
                             Spacer()
-                            Button { dictation.stop(finish: false); showAddPlace = false; addFocused = false } label: { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
+                            Button { dictation.stop(finish: false); showAddPlace = false; addFocused = false } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
                             .accessibilityLabel(zh ? "完成" : "Done")
                         }
                     }
@@ -1780,7 +1780,7 @@ struct MapPageView: View {
                             Button { selectedAddResult = nil } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
                             .accessibilityLabel(zh ? "取消" : "Cancel")
                             Spacer()
-                            Button { confirmPlaceDetail(item) } label: { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
+                            Button { confirmPlaceDetail(item) } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
                             .accessibilityLabel(zh ? "完成" : "Done")
                         }
                     }
@@ -1808,7 +1808,7 @@ struct MapPageView: View {
                                         Image(systemName: ["mappin.circle.fill", "house.fill", "briefcase.fill", "graduationcap.fill"][i]).font(.system(size: 32)).foregroundColor([Color.red, Color(red: 0.05, green: 0.65, blue: 0.85), Color.brown, Color.brown][i])
                                         Text([zh ? "地点" : "Place", zh ? "我的家" : "My home", zh ? "我的工作地点" : "My work", zh ? "我的学校" : "My school"][i]).font(.headline).foregroundColor(.primary)
                                         Spacer()
-                                        if detailType == i { Image(systemName: "checkmark").font(.headline.bold()).foregroundColor(.blue) }
+                                        if detailType == i { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.blue) }
                                     }
                                     .padding(.vertical, 13)
                                 }
@@ -1860,7 +1860,7 @@ struct MapPageView: View {
                     Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { showModes = false }
                     VStack(spacing: 20) {
                         ZStack {
-                            Text(zh ? "地图模式" : "Map Mode").font(.title3.bold()).foregroundColor(.black)
+                            Text(zh ? "地图模式" : "Map Mode").font(.system(size:20, weight:.bold)).foregroundColor(.black)
                             HStack {
                                 Spacer()
                                 Button { showModes = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) }
@@ -1901,9 +1901,9 @@ struct MapPageView: View {
                             Spacer()
                         }
                         Image(systemName: "mic.fill").font(.system(size: mapLandscape ? 28 : 54, weight: .semibold)).foregroundColor(.blue).frame(maxWidth: .infinity, alignment: .center)
-                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2.bold()).foregroundColor(.black)
+                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2).foregroundColor(.black)
                         Text(dictation.errorText.isEmpty ? (dictation.starting ? (zh ? "正在打开听写…" : "Starting dictation…") : (zh ? "正在听，说出地点名称。" : "Listening. Say a place name.")) : dictation.errorText).font(mapLandscape ? .subheadline : .headline).foregroundColor(.gray)
-                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.title3.bold()).foregroundColor(dictation.transcript.isEmpty ? .gray : .black).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
+                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.system(size:20, weight:.bold)).foregroundColor(dictation.transcript.isEmpty ? .gray : .black).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
                         Text(zh ? "需要时，“听写”会将语音输入发送给 Apple 以处理你的请求。" : "When needed, dictation sends your voice input to Apple to process your request.").font(mapLandscape ? .caption2 : .caption).foregroundColor(.gray)
                         Button {
                             if dictation.errorText.isEmpty { dictation.stop(finish: true) } else { dictation.clearError() }
@@ -1938,14 +1938,14 @@ struct MapPageView: View {
                         }
                         VStack(alignment: .leading, spacing: 5) {
                             Text(navManager.instruction).font(.system(size: navCompact ? 20 : 24, weight: .bold)).foregroundColor(.white).lineLimit(2)
-                            if !navManager.cameraText.isEmpty { HStack(spacing: 8) { Text(navManager.cameraText).font(.headline.bold()).foregroundColor(.yellow); if !navManager.speedLimitText.isEmpty { Text(navManager.speedLimitText).font(.system(size: 20, weight: .heavy)).foregroundColor(.black).frame(width: 40, height: 40).background(Circle().fill(Color.white)).overlay(Circle().stroke(Color.red, lineWidth: 5)) } } }
-                            if !navManager.weatherText.isEmpty { Text(navManager.weatherText).font(.subheadline.bold()).foregroundColor(Color(red: 0.55, green: 0.80, blue: 1.0)) }
+                            if !navManager.cameraText.isEmpty { HStack(spacing: 8) { Text(navManager.cameraText).font(.system(size:20, weight:.bold)).foregroundColor(.yellow); if !navManager.speedLimitText.isEmpty { Text(navManager.speedLimitText).font(.system(size: 20, weight: .heavy)).foregroundColor(.black).frame(width: 40, height: 40).background(Circle().fill(Color.white)).overlay(Circle().stroke(Color.red, lineWidth: 5)) } } }
+                            if !navManager.weatherText.isEmpty { Text(navManager.weatherText).font(.system(size:20, weight:.bold)).foregroundColor(Color(red: 0.55, green: 0.80, blue: 1.0)) }
                             if !navManager.arrived && navManager.distanceToTurn > 0 {
                                 Text(navManager.distanceToTurn < 1000 ? (zh ? "前方 \(Int(navManager.distanceToTurn)) 米" : "In \(Int(navManager.distanceToTurn)) m") : String(format: zh ? "前方 %.1f 公里" : "In %.1f km", navManager.distanceToTurn / 1000)).font(.subheadline).foregroundColor(Color.white.opacity(0.75))
                             }
                         }
                         Spacer()
-                        if !navManager.gpsText.isEmpty { Text(navManager.gpsText).font(.caption.bold()).foregroundColor(navManager.gpsText.contains("弱") ? .red : .green) }
+                        if !navManager.gpsText.isEmpty { Text(navManager.gpsText).font(.system(size:20, weight:.bold)).foregroundColor(navManager.gpsText.contains("弱") ? .red : .green) }
                     }
                     .padding(.horizontal, navCompact ? 16 : 22).padding(.vertical, navCompact ? 10 : 20)
                     .background(RoundedRectangle(cornerRadius: navCompact ? 24 : 32).fill(Color.black.opacity(0.92)))
@@ -1986,7 +1986,7 @@ struct MapPageView: View {
                         }
                         Spacer()
                         VStack(spacing: navCompact ? 6 : 10) {
-                            Button { navOverviewID += 1 } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.title3.bold()).foregroundColor(.white).frame(width: navCompact ? 44 : 54, height: navCompact ? 44 : 54).background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88))) }
+                            Button { navOverviewID += 1 } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: navCompact ? 44 : 54, height: navCompact ? 44 : 54).background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88))) }
                             .accessibilityLabel(zh ? "路线预览" : "Route overview")
                             Button { navManager.toggleVoice() } label: { Image(systemName: navManager.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.title3).foregroundColor(.white).frame(width: navCompact ? 44 : 54, height: navCompact ? 44 : 54).background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88))) }
                             .accessibilityLabel(zh ? "语音播报" : "Voice guidance")
@@ -2063,7 +2063,7 @@ struct MapPageView: View {
                         HStack(alignment: .top, spacing: 14) {
                             Image(systemName: navManager.arrived ? "checkmark.circle.fill" : "arrow.turn.up.right").font(.system(size: 34, weight: .bold)).foregroundColor(navManager.arrived ? .green : .blue)
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(navManager.instruction).font(.title3.bold()).foregroundColor(.black)
+                                Text(navManager.instruction).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                                 if !navManager.arrived {
                                     Text(String(format: zh ? "前方 %@ · 还剩 %@ · 约 %d 分钟" : "In %@ · %@ left · about %d min", navManager.distanceToTurn < 1000 ? "\(Int(navManager.distanceToTurn)) \(zh ? "米" : "m")" : String(format: "%.1f %@", navManager.distanceToTurn / 1000, zh ? "公里" : "km"), navManager.remainingDistance < 1000 ? "\(Int(navManager.remainingDistance)) \(zh ? "米" : "m")" : String(format: "%.1f %@", navManager.remainingDistance / 1000, zh ? "公里" : "km"), max(1, Int((navManager.remainingTime / 60).rounded())))).font(.subheadline).foregroundColor(.gray)
                                 }
@@ -2086,7 +2086,7 @@ struct MapPageView: View {
                         Button { navManager.stop(); showNavigation = false } label: { Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束导航" : "End navigation")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 27).fill(navManager.arrived ? Color.green : Color.red)) }
                     } else {
                         ZStack {
-                            Text(zh ? "导航" : "Navigation").font(.title3.bold()).foregroundColor(.black)
+                            Text(zh ? "导航" : "Navigation").font(.system(size:20, weight:.bold)).foregroundColor(.black)
                             HStack {
                                 Spacer()
                                 Button { showNavigation = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) }
@@ -2352,7 +2352,7 @@ struct MapPageView: View {
                 .padding(16).frame(width: 168, height: 205, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 26).fill(bg))
             }
-            Button { message = guideDisplayName(key) + "\n" + guidePlaces(key).map { savedPlaceName($0) }.joined(separator: "\n"); showShare = true } label: { Image(systemName: "ellipsis").font(.caption.bold()).foregroundColor(.white).frame(width: 30, height: 30).background(Circle().fill(Color.gray.opacity(0.75))) }
+            Button { message = guideDisplayName(key) + "\n" + guidePlaces(key).map { savedPlaceName($0) }.joined(separator: "\n"); showShare = true } label: { Image(systemName: "ellipsis").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 30, height: 30).background(Circle().fill(Color.gray.opacity(0.75))) }
             .padding(10)
         }
     }
@@ -2552,6 +2552,7 @@ struct MapPageView: View {
     }
     func clearPin() { if pin != nil { pin = nil; pinPlace = ""; message = "" } }
     func locateMe() {
+        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); return }
         if let loc = locationManager.location {
             moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03))
         }
@@ -7493,14 +7494,14 @@ struct IQ7: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(t(.ipSectionTitle)).font(.subheadline.bold()).foregroundColor(.black)
+                    Text(t(.ipSectionTitle)).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                     HStack {
                         TextField(t(.ipInputHint), text: $input)
                             .keyboardType(.numbersAndPunctuation)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .font(.system(.body, design: .monospaced))
-                        Button { Task { await lookup() } } label: { Text(querying ? t(.querying) : t(.query)).foregroundColor(.black).font(.body.bold()) }
+                        Button { Task { await lookup() } } label: { Text(querying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
                         .disabled(querying || input.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     .padding()
@@ -7523,13 +7524,13 @@ struct IQ7: View {
                         .padding()
                         .liquidGlassWhite(corner: 16)
                     }
-                    Text(t(.phoneQueryTitle)).font(.subheadline.bold()).foregroundColor(.black)
+                    Text(t(.phoneQueryTitle)).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                     HStack {
                         TextField(t(.phoneInputHint), text: $phoneInput)
                             .keyboardType(.phonePad)
                             .autocorrectionDisabled()
                             .font(.system(.body, design: .monospaced))
-                        Button { Task { await lq8() } } label: { Text(phoneQuerying ? t(.querying) : t(.query)).foregroundColor(.black).font(.body.bold()) }
+                        Button { Task { await lq8() } } label: { Text(phoneQuerying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
                         .disabled(phoneQuerying || phoneInput.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     .padding()
@@ -7567,10 +7568,10 @@ struct IQ7: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationViewStyle(.stack)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) { Button { dismiss() } label: { Text(t(.done)).foregroundColor(.black).font(.body.bold()) } }
+            ToolbarItem(placement: .navigationBarTrailing) { Button { dismiss() } label: { Text(t(.done)).foregroundColor(.black).font(.system(size:20, weight:.bold)) } }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } label: { Text(t(.done)).foregroundColor(.black).font(.body.bold()) }
+                Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } label: { Text(t(.done)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
             }
         }
         }
@@ -8126,7 +8127,7 @@ struct UpdatePageView: View {
     var body: some View {
         VStack(spacing: 16) {
             Text((zh ? "发现新版本 " : "New version ") + version)
-                .font(.title2.bold())
+                .font(.system(size:20, weight:.bold))
                 .padding(.top, 24)
             Text((zh ? "当前版本 " : "Current version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3"))
                 .foregroundColor(.gray)
@@ -8307,7 +8308,7 @@ struct CV7: View {
         let idx = Int((age / synodic * 8).rounded()) % 8
         return (fmt(rise), fmt(rise + 745), lang.lang == .zh ? namesZh[idx] : namesEn[idx])
     }
-    func fq7() { guard let url = URL(string: NCVault.s(16316)) else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var items: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { quakeItems = items; if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111; let dLon = (lo - compass.longitude) * 96; let dist = Int((dLat*dLat + dLon*dLon).squareRoot()); if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop(); quakeCountdown = max(0, Int(Double(dist) / 3.5)); quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; postQuakeNotification(quakeAlertText, quakeCountdown); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake() } } }; if let u2 = URL(string: NCVault.s(16317)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return }; var extra: [String] = []; for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } }; DispatchQueue.main.async { quakeItems = items + extra;  } }.resume() } }.resume() }
+    func fq7() { guard let url = URL(string: NCVault.s(16316)) else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var items: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { quakeItems = items; if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let dLat = (la - compass.latitude) * 111; let dLon = (lo - compass.longitude) * 96; let dist = Int((dLat*dLat + dLon*dLon).squareRoot()); if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop(); quakeCountdown = max(0, Int(Double(dist) / 3.5)); quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); showQuakeAlert = true; postQuakeNotification(quakeAlertText, quakeCountdown); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.stopSpeakingForQuake() } } }; if let u2 = URL(string: NCVault.s(16317)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return }; var extra: [String] = []; for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } }; DispatchQueue.main.async { quakeItems = items + extra;  } }.resume() } }.resume() }
     private var wt7: String { lang.lang == .zh ? compass.weatherText : compass.weatherText.replacingOccurrences(of: "多云", with: "Cloudy") }
     private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
     private var direction: String {
@@ -8322,7 +8323,7 @@ struct CV7: View {
             ScrollView {
             VStack(spacing: 10) {
                 HStack(alignment: .top, spacing: 10) {
-                    Text(lang.lang == .zh ? "指南针" : "Compass").font(.largeTitle.bold()).foregroundColor(.white)
+                    Text(lang.lang == .zh ? "指南针" : "Compass").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                     Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
@@ -8434,42 +8435,42 @@ struct CV7: View {
                 }.padding().liquidGlass(corner: 20).padding(.top, targetHeading != nil ? -42 : -34)
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "真北" : "True North").foregroundColor(.white); Text(compass.trueHeading >= 0 ? "\(Int(compass.trueHeading))°" : "—").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "磁北" : "Magnetic").foregroundColor(.white); Text("\(Int(compass.magneticHeading))°").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "磁偏角" : "Declination").foregroundColor(.white); Text(compass.trueHeading >= 0 ? String(format: "%.1f°", compass.trueHeading - compass.magneticHeading > 180 ? compass.trueHeading - compass.magneticHeading - 360 : compass.trueHeading - compass.magneticHeading < -180 ? compass.trueHeading - compass.magneticHeading + 360 : compass.trueHeading - compass.magneticHeading) : "—").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "真北" : "True North").foregroundColor(.white); Text(compass.trueHeading >= 0 ? "\(Int(compass.trueHeading))°" : "—").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "磁北" : "Magnetic").foregroundColor(.white); Text("\(Int(compass.magneticHeading))°").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "磁偏角" : "Declination").foregroundColor(.white); Text(compass.trueHeading >= 0 ? String(format: "%.1f°", compass.trueHeading - compass.magneticHeading > 180 ? compass.trueHeading - compass.magneticHeading - 360 : compass.trueHeading - compass.magneticHeading < -180 ? compass.trueHeading - compass.magneticHeading + 360 : compass.trueHeading - compass.magneticHeading) : "—").foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
                 if let sun = sun {
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "日出" : "Sunrise").foregroundColor(.white); Text(sun.rise).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "日落" : "Sunset").foregroundColor(.white); Text(sun.set).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "黄金时刻" : "Golden Hour").foregroundColor(.white); Text(sun.golden).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "日出" : "Sunrise").foregroundColor(.white); Text(sun.rise).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "日落" : "Sunset").foregroundColor(.white); Text(sun.set).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "黄金时刻" : "Golden Hour").foregroundColor(.white); Text(sun.golden).foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
                 if let moon = moon {
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "月出" : "Moonrise").foregroundColor(.white); Text(moon.rise).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "月落" : "Moonset").foregroundColor(.white); Text(moon.set).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "月相" : "Phase").foregroundColor(.white); Text(moon.phase).bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "月出" : "Moonrise").foregroundColor(.white); Text(moon.rise).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "月落" : "Moonset").foregroundColor(.white); Text(moon.set).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "月相" : "Phase").foregroundColor(.white); Text(moon.phase).foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
                 }
                 }
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "海拔" : "Altitude").foregroundColor(.white); Text("\(Int(compass.altitude)) \(lang.lang == .zh ? "米" : "m")").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "气压" : "Pressure").foregroundColor(.white); Text("\(Int(compass.pressure)) hPa").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "定位精度" : "Accuracy").foregroundColor(.white); Text("\(Int(max(compass.accuracy,0))) \(lang.lang == .zh ? "米" : "m")").bold().foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "海拔" : "Altitude").foregroundColor(.white); Text("\(Int(compass.altitude)) \(lang.lang == .zh ? "米" : "m")").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "气压" : "Pressure").foregroundColor(.white); Text("\(Int(compass.pressure)) hPa").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "定位精度" : "Accuracy").foregroundColor(.white); Text("\(Int(max(compass.accuracy,0))) \(lang.lang == .zh ? "米" : "m")").foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
                 MetricTapBounce(shrink: 0.98) {
                 VStack(spacing: 4) {
                     Text(copiedCoords ? (lang.lang == .zh ? "已复制" : "Copied") : (lang.lang == .zh ? "经纬度坐标（点按复制）" : "Coordinates (tap to copy)")).foregroundColor(.white)
                     HStack {
-                        VStack { Text(compass.latitude >= 0 ? (lang.lang == .zh ? "北纬" : "N") : (lang.lang == .zh ? "南纬" : "S")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).latitude))).bold().lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
-                        VStack { Text(compass.longitude >= 0 ? (lang.lang == .zh ? "东经" : "E") : (lang.lang == .zh ? "西经" : "W")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).longitude))).bold().lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                        VStack { Text(compass.latitude >= 0 ? (lang.lang == .zh ? "北纬" : "N") : (lang.lang == .zh ? "南纬" : "S")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).latitude))).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                        VStack { Text(compass.longitude >= 0 ? (lang.lang == .zh ? "东经" : "E") : (lang.lang == .zh ? "西经" : "W")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).longitude))).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
                     }
                 }.padding().liquidGlass(corner: 20)
                 .contentShape(Rectangle())
@@ -8480,7 +8481,7 @@ struct CV7: View {
                 }
                 }
                 MetricTapBounce(shrink: 0.98) {
-                HStack { VStack(alignment: .leading) { Text(copiedPlace ? (lang.lang == .zh ? "已复制" : "Copied") : (lang.lang == .zh ? "位置（点按复制）" : "Place (tap to copy)")).foregroundColor(.white); Text(placeText != "—" ? placeText : compass.place).bold().foregroundColor(.white) }; Spacer() }.padding().liquidGlass(corner: 20)
+                HStack { VStack(alignment: .leading) { Text(copiedPlace ? (lang.lang == .zh ? "已复制" : "Copied") : (lang.lang == .zh ? "位置（点按复制）" : "Place (tap to copy)")).foregroundColor(.white); Text(placeText != "—" ? placeText : compass.place).foregroundColor(.white) }; Spacer() }.padding().liquidGlass(corner: 20)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     UIPasteboard.general.string = placeText != "—" ? placeText : compass.place
@@ -8494,11 +8495,11 @@ struct CV7: View {
         }
         .onAppear { updateInterfaceCorrection(); compass.start(); Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in if quakeAlert { fq7() } }; if quakeItems.isEmpty { quakeItems = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? [] }; if quakeAlert { fq7() } }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { updateInterfaceCorrection() } }
-        .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.title2.bold()).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
-        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown"); if quakeCountdown == 0 { QuakeSound.shared.play() } else { AudioServicesPlaySystemSound(1057) }; AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); UINotificationFeedbackGenerator().notificationOccurred(.error) } }; LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white); Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white); Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size: 24, weight: .bold)).foregroundColor(.white); if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) }; Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding(); Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.title3.bold()).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green)); Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false; QuakeSound.shared.stop(); UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests(); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") }; var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []; let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达"; if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0); UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") }; UserDefaults.standard.set("", forKey: "quake.island"); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.title3.bold()).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
-        .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.title.bold()).foregroundColor(.white); Spacer(); Text("\(emergencyContacts.count)").font(.headline).foregroundColor(.white) }.padding(.horizontal).padding(.top, 8); Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "When the quake wave arrives, one tap texts everyone below. Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal); ScrollView { VStack(spacing: 10) { if emergencyContacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No emergency contacts yet").foregroundColor(.white).padding(.top, 30) }; ForEach(Array(emergencyContacts.enumerated()), id: \.offset) { pair in HStack(spacing: 12) { Image(systemName: "person.circle.fill").font(.system(size: 36)).foregroundColor(.white); VStack(alignment: .leading, spacing: 2) { Text(pair.element.split(separator: "|").first.map(String.init) ?? pair.element).font(.headline).foregroundColor(.white); Text(pair.element.split(separator: "|").last.map(String.init) ?? "").font(.subheadline).foregroundColor(.white.opacity(0.8)) }; Spacer(); Button { emergencyContacts.remove(at: pair.offset); saveEmergencyContacts() } label: { Image(systemName: "trash").foregroundColor(.white).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; VStack(spacing: 10) { HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $newContactName).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $newContactPhone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)) }; HStack(spacing: 10) { Button { showContactPicker = true } label: { Text(lang.lang == .zh ? "从通讯录选择" : "Pick from Contacts").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) }; Button { let phone = newContactPhone.trimmingCharacters(in: .whitespaces); if !phone.isEmpty { emergencyContacts.append("\(newContactName.isEmpty ? phone : newContactName)|\(phone)"); saveEmergencyContacts(); newContactName = ""; newContactPhone = "" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.green)) } } }.padding(.horizontal); Button { showEmergencyContacts = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.bottom, 16) } }.sheet(isPresented: $showContactPicker) { EmergencyContactPicker { name, phone in emergencyContacts.append("\(name)|\(phone)"); saveEmergencyContacts() } } }
-        .fullScreenCover(isPresented: $showQuakeDistance) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 12) { Text("提醒距离").font(.title.bold()).foregroundColor(.white); Text(verbatim: "当前 \(Int(quakeRadius))公里").font(.title3.bold()).foregroundColor(.yellow); ForEach([100,300,500,1000], id: \.self) { r in Button { quakeRadius = Double(r); UserDefaults.standard.set(Double(r), forKey: "quake.radius"); showQuakeDistance = false } label: { HStack { Text(verbatim: "\(r)公里").font(.title3.bold()).foregroundColor(.white); Spacer(); if Int(quakeRadius) == r { Image(systemName: "checkmark").foregroundColor(.red) } }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }; HStack { TextField("输入公里数", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white)); Button { if let v = Double(quakeCustom), v > 0 { quakeRadius = v; UserDefaults.standard.set(v, forKey: "quake.radius"); showQuakeDistance = false } } label: { Text("确定").font(.title3.bold()).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } }; Text("建议：推荐默认500公里提醒距离！").font(.footnote).foregroundColor(.white.opacity(0.8)); Button("关闭") { showQuakeDistance = false }.font(.title3.bold()).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) }.padding() } } }
-        .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.title.bold()).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
+        .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.system(size:20, weight:.bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
+        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown"); if quakeCountdown == 0 { QuakeSound.shared.play() } else { AudioServicesPlaySystemSound(1057) }; AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); UINotificationFeedbackGenerator().notificationOccurred(.error) } }; LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white); Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white); Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size: 24, weight: .bold)).foregroundColor(.white); if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) }; Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding(); Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green)); Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false; QuakeSound.shared.stop(); UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests(); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") }; var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []; let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达"; if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0); UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") }; UserDefaults.standard.set("", forKey: "quake.island"); CM7.shared.pushIsland(force: true); MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+        .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Text("\(emergencyContacts.count)").font(.headline).foregroundColor(.white) }.padding(.horizontal).padding(.top, 8); Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "When the quake wave arrives, one tap texts everyone below. Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal); ScrollView { VStack(spacing: 10) { if emergencyContacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No emergency contacts yet").foregroundColor(.white).padding(.top, 30) }; ForEach(Array(emergencyContacts.enumerated()), id: \.offset) { pair in HStack(spacing: 12) { Image(systemName: "person.circle.fill").font(.system(size: 36)).foregroundColor(.white); VStack(alignment: .leading, spacing: 2) { Text(pair.element.split(separator: "|").first.map(String.init) ?? pair.element).font(.headline).foregroundColor(.white); Text(pair.element.split(separator: "|").last.map(String.init) ?? "").font(.subheadline).foregroundColor(.white.opacity(0.8)) }; Spacer(); Button { emergencyContacts.remove(at: pair.offset); saveEmergencyContacts() } label: { Image(systemName: "trash").foregroundColor(.white).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; VStack(spacing: 10) { HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $newContactName).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $newContactPhone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color.white)) }; HStack(spacing: 10) { Button { showContactPicker = true } label: { Text(lang.lang == .zh ? "从通讯录选择" : "Pick from Contacts").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) }; Button { let phone = newContactPhone.trimmingCharacters(in: .whitespaces); if !phone.isEmpty { emergencyContacts.append("\(newContactName.isEmpty ? phone : newContactName)|\(phone)"); saveEmergencyContacts(); newContactName = ""; newContactPhone = "" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(Color.green)) } } }.padding(.horizontal); Button { showEmergencyContacts = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.bottom, 16) } }.sheet(isPresented: $showContactPicker) { EmergencyContactPicker { name, phone in emergencyContacts.append("\(name)|\(phone)"); saveEmergencyContacts() } } }
+        .fullScreenCover(isPresented: $showQuakeDistance) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); ScrollView { VStack(spacing: 12) { Text("提醒距离").font(.system(size:20, weight:.bold)).foregroundColor(.white); Text(verbatim: "当前 \(Int(quakeRadius))公里").font(.system(size:20, weight:.bold)).foregroundColor(.yellow); ForEach([100,300,500,1000], id: \.self) { r in Button { quakeRadius = Double(r); UserDefaults.standard.set(Double(r), forKey: "quake.radius"); showQuakeDistance = false } label: { HStack { Text(verbatim: "\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); if Int(quakeRadius) == r { Image(systemName: "checkmark").foregroundColor(.red) } }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }; HStack { TextField("输入公里数", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white)); Button { if let v = Double(quakeCustom), v > 0 { quakeRadius = v; UserDefaults.standard.set(v, forKey: "quake.radius"); showQuakeDistance = false } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } }; Text("建议：推荐默认500公里提醒距离！").font(.footnote).foregroundColor(.white.opacity(0.8)); Button("关闭") { showQuakeDistance = false }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) }.padding() } } }
+        .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
     }
 }
 
@@ -8536,7 +8537,7 @@ struct MetricTapBounce<Content: View>: View {
 struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
 
 func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; c.body = text + "\n" + (countdown > 1 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯"; c.sound = .default; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
-struct QuakePageView: View { @ObservedObject var lang: LanguageManager; @AppStorage("feature.quakeNotify") private var notify = true; @State private var items: [String] = []; @State private var showAlert = false; @State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius"); @State private var custom = ""; @State private var countdown = 20; func load() { guard let url = URL(string: "https://api.wolfx"+".jp/cenc_eqlist.json") else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var list: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String { list.append("\(loc)  \(mag)级\n\(time)") } }; DispatchQueue.main.async { items = list } }.resume() }; var body: some View { ZStack { LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.35,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea(); ScrollView { VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").font(.largeTitle).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震预警" : "Earthquake").font(.largeTitle.bold()).foregroundColor(.white); Spacer() }; VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震预警开关" : "Notifications").font(.headline); Spacer(); Toggle("", isOn: Binding(get:{notify}, set:{ v in notify=v; if v { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } })).labelsHidden().tint(.red) }; EmptyView() }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "提醒距离" : "Alert distance").font(.headline); Text(verbatim: "当前 \(Int(radius))公里").foregroundColor(.red).bold(); HStack { ForEach([100,300,500,1000], id:\.self) { r in Button { radius = Double(r); UserDefaults.standard.set(Double(r), forKey:"quake.radius") } label: { Text(verbatim:"\(r)公里").font(.subheadline.bold()).foregroundColor(Int(radius)==r ? .white : .red).padding(.horizontal,10).padding(.vertical,8).background(Capsule().fill(Int(radius)==r ? Color.red : Color.red.opacity(0.12))) } } }; HStack { TextField("输入公里数", text:$custom).keyboardType(.numberPad).padding(10).background(RoundedRectangle(cornerRadius:12).fill(Color.gray.opacity(0.12))); Button("确定") { if let v = Double(custom), v > 0 { radius = v; UserDefaults.standard.set(v, forKey:"quake.radius") } }.foregroundColor(.red).bold() }; Text("建议：推荐默认500公里提醒距离！").font(.footnote).foregroundColor(.gray) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); Button(lang.lang == .zh ? "模拟地震" : "Simulate") { countdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); postQuakeNotification("四川雅安 5.3级 距你320公里", 20); CM7.shared.pushIsland(force: true); showAlert = true }.font(.title3.bold()).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.yellow)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.headline).foregroundColor(.red); Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.title3.bold()) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震波已到达记录" : "Arrived records").font(.headline).foregroundColor(.red); ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0) }; if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.headline); ForEach(items, id:\.self) { Text($0) }; if items.isEmpty { Text(lang.lang == .zh ? "加载中…" : "Loading…").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) }.padding() } }.onAppear { load() }.fullScreenCover(isPresented: $showAlert) {
+struct QuakePageView: View { @ObservedObject var lang: LanguageManager; @AppStorage("feature.quakeNotify") private var notify = true; @State private var items: [String] = []; @State private var showAlert = false; @State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius"); @State private var custom = ""; @State private var countdown = 20; @State private var showContacts = false; func load() { guard let url = URL(string: "https://api.wolfx"+".jp/cenc_eqlist.json") else { return }; URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; var list: [String] = []; for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里  北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } }; DispatchQueue.main.async { items = list } }.resume() }; var body: some View { ZStack { LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.35,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea(); ScrollView { VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").font(.largeTitle).foregroundColor(.yellow); Text(lang.lang == .zh ? "地震预警" : "Earthquake").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer() }; VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震预警开关" : "Notifications").font(.headline); Spacer(); Toggle("", isOn: Binding(get:{notify}, set:{ v in notify=v; if v { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } })).labelsHidden().tint(.red) }; EmptyView() }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); Button { showContacts = true } label: { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.headline).foregroundColor(.black); Spacer(); Text("\((UserDefaults.standard.stringArray(forKey:"quake.emergencyContacts") ?? []).count)").foregroundColor(.red); Image(systemName:"chevron.right").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) }; VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "提醒距离" : "Alert distance").font(.headline); Text(verbatim: "当前 \(Int(radius))公里").foregroundColor(.red); HStack { ForEach([100,300,500,1000], id:\.self) { r in Button { radius = Double(r); UserDefaults.standard.set(Double(r), forKey:"quake.radius") } label: { Text(verbatim:"\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(Int(radius)==r ? .white : .red).padding(.horizontal,10).padding(.vertical,8).background(Capsule().fill(Int(radius)==r ? Color.red : Color.red.opacity(0.12))) } } }; HStack { TextField("输入公里数", text:$custom).keyboardType(.numberPad).padding(10).background(RoundedRectangle(cornerRadius:12).fill(Color.gray.opacity(0.12))); Button("确定") { if let v = Double(custom), v > 0 { radius = v; UserDefaults.standard.set(v, forKey:"quake.radius") } }.foregroundColor(.red) }; Text("建议：推荐默认500公里提醒距离！").font(.footnote).foregroundColor(.gray) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); Button(lang.lang == .zh ? "模拟地震" : "Simulate") { countdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified"); postQuakeNotification("四川雅安 5.3级 距你320公里", 20); CM7.shared.pushIsland(force: true); showAlert = true }.font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.yellow)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.headline).foregroundColor(.red); Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size:20, weight:.bold)) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地震波已到达记录" : "Arrived records").font(.headline).foregroundColor(.red); Spacer(); Button(lang.lang == .zh ? "清空" : "Clear") { UserDefaults.standard.set([String](), forKey:"quakeRecords"); items = items } }; ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0) }; if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)); VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.headline); ForEach(items, id:\.self) { item in Button { let parts = item.split(separator:"|"); if parts.count >= 3 { UserDefaults.standard.set(Double(parts[1]) ?? 0, forKey:"quake.mapLat"); UserDefaults.standard.set(Double(parts[2]) ?? 0, forKey:"quake.mapLon"); NotificationCenter.default.post(name: Notification.Name("quakeShowMap"), object: nil) } } label: { Text(item.split(separator:"|").first.map(String.init) ?? item).foregroundColor(.black).frame(maxWidth:.infinity, alignment:.leading) } }; if items.isEmpty { Text(lang.lang == .zh ? "加载中…" : "Loading…").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white)) }.padding() } }.onAppear { load() }.fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
             QuakeAlertPage(countdown: $countdown, showAlert: $showAlert)
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
@@ -8556,9 +8557,9 @@ struct QuakeAlertPage: View {
             VStack(spacing: 16) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white)
                 Text("地震预警").font(.system(size: 44, weight: .bold)).foregroundColor(.white)
-                Text("四川雅安 5.3级 距你320公里").font(.title3.bold()).foregroundColor(.white)
+                Text("四川雅安 5.3级 距你320公里").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                 Text(countdown > 1 ? "\(countdown)秒后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
-                Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.title3.bold()).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
+                Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button("知道了") {
                     showAlert = false
                     QuakeSound.shared.stop()
@@ -8567,9 +8568,40 @@ struct QuakeAlertPage: View {
                     UserDefaults.standard.set("", forKey: "quake.island")
                     CM7.shared.pushIsland(force: true)
                 }
-                .font(.title3.bold()).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white))
+                .font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white))
             }
         }
+    }
+}
+
+struct EmergencyContactsPage: View {
+    @ObservedObject var lang: LanguageManager
+    @Binding var show: Bool
+    @State private var contacts: [String] = UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []
+    @State private var name = ""
+    @State private var phone = ""
+    @State private var showPicker = false
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.45,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea()
+            VStack(spacing: 14) {
+                HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "关闭" : "Close") { show = false }.foregroundColor(.white) }.padding(.horizontal)
+                Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
+                ScrollView { VStack(spacing: 10) {
+                    if contacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No contacts yet").foregroundColor(.white).padding(.top, 30) }
+                    ForEach(Array(contacts.enumerated()), id: \.offset) { pair in
+                        HStack { Image(systemName:"person.circle.fill").font(.system(size:36)).foregroundColor(.white); VStack(alignment:.leading) { Text(pair.element.split(separator:"|").first.map(String.init) ?? pair.element).font(.headline).foregroundColor(.white); Text(pair.element.split(separator:"|").last.map(String.init) ?? "").foregroundColor(.white.opacity(0.8)) }; Spacer(); Button { contacts.remove(at: pair.offset); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts") } label: { Image(systemName:"trash").foregroundColor(.white) } }
+                        .padding().background(RoundedRectangle(cornerRadius:18).fill(Color.white.opacity(0.16)))
+                    }
+                }.padding(.horizontal) }
+                HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $name).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $phone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)) }.padding(.horizontal)
+                HStack(spacing: 10) {
+                    Button(lang.lang == .zh ? "添加" : "Add") { if !phone.isEmpty { contacts.append("\(name.isEmpty ? phone : name)|\(phone)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts"); name=""; phone="" } }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white))
+                    Button(lang.lang == .zh ? "从通讯录选择" : "Contacts") { showPicker = true }.font(.headline).foregroundColor(.white).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white.opacity(0.25)))
+                }.padding(.horizontal).padding(.bottom, 20)
+            }.padding(.top, 20)
+        }
+        .sheet(isPresented: $showPicker) { EmergencyContactPicker { n, ph in contacts.append("\(n)|\(ph)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts") } }
     }
 }
 struct ContentView: View {
@@ -8667,6 +8699,7 @@ struct ContentView: View {
             aboutSheet.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach([(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3 }
         .onChange(of: selectedTab) { t in AppDelegate.mask = (t == 1 || t == 2) ? .portrait : .allButUpsideDown; if t == 1 || t == 2 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() } }
         .alert(isPresented: $showLatest) {
@@ -8719,7 +8752,7 @@ struct ContentView: View {
             ScrollView {
                 LazyVStack(spacing: 10) {
                     HStack {
-                        Text(lang.lang == .zh ? "网络测速" : "Speed Test").font(.largeTitle.bold()).foregroundColor(.white)
+                        Text(lang.lang == .zh ? "网络测速" : "Speed Test").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                         Spacer()
                         Button { info.refresh() } label: {
                             ZStack {
@@ -8756,8 +8789,8 @@ struct ContentView: View {
             ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             ScrollView(showsIndicators: true) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack { Button { showLanguage = false } label: { Image(systemName: "chevron.left").font(.title2.bold()).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
-                Text(lang.lang == .zh ? "语言" : "Language").font(.largeTitle.bold())
+                HStack { Button { showLanguage = false } label: { Image(systemName: "chevron.left").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
+                Text(lang.lang == .zh ? "语言" : "Language").font(.system(size:20, weight:.bold))
                 Button { lang.setting = .system; showLanguage = false } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
                 VStack(spacing: 0) {
                     Button { lang.setting = .zh; showLanguage = false } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding() }
@@ -8894,7 +8927,6 @@ struct ContentView: View {
                         Divider()
                         Button { showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
-                        Button { showNotify = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.red).frame(width: 36, height: 36); Image(systemName: "bell.fill").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "通知" : "Notifications") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
@@ -8912,7 +8944,7 @@ struct ContentView: View {
                         HStack(spacing: 12) {
                             Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack { Text(t(.title)).bold(); Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3").foregroundColor(.gray) }
+                                HStack { Text(t(.title)); Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3").foregroundColor(.gray) }
                             }
                         }
                         Divider()
@@ -8937,7 +8969,6 @@ struct ContentView: View {
         }
         .background(Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea())
         .fullScreenCover(isPresented: $showLockScreen) { lockScreenSheet }
-        .fullScreenCover(isPresented: $showNotify) { ZStack { Color(red:0.96,green:0.96,blue:0.97).ignoresSafeArea(); VStack(spacing:16) { HStack { Button { showNotify = false } label: { Image(systemName:"chevron.left").font(.title2.bold()).foregroundColor(.black).frame(width:44,height:44).background(Circle().fill(Color.white)) }; Spacer(); Text(lang.lang == .zh ? "通知" : "Notifications").font(.headline); Spacer(); Color.clear.frame(width:44,height:44) }; VStack(alignment:.leading, spacing:8) { HStack { Text(lang.lang == .zh ? "地震预警开关" : "Notifications"); Spacer(); Toggle("", isOn: Binding(get:{quakeNotify}, set:{ v in quakeNotify=v; if v { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } })).labelsHidden().tint(.black) }; EmptyView() }.padding().background(RoundedRectangle(cornerRadius:20).fill(Color.white)); Spacer() }.padding() } }
         .fullScreenCover(isPresented: $showDisclaimer) { disclaimerSheet }
         .fullScreenCover(isPresented: $showIntro) { introSheet }
         .fullScreenCover(isPresented: $showLicense) { NavigationView { ScrollView { Text(lang.lang == .zh ? "GeoPulse 使用 GNU 通用公共许可证第 3 版（GPL-3.0）。\n\n你可以自由使用、复制、修改和发布本软件，但修改后发布时必须公开源代码，并继续使用 GPL-3.0 许可证。\n\n本软件按原样提供，不提供任何担保。\n\n完整许可证文本见项目仓库的 LICENSE 文件。" : "GeoPulse is licensed under the GNU General Public License v3.0 (GPL-3.0).\n\nYou may use, copy, modify and distribute this software, but modified versions must be released with source code under GPL-3.0.\n\nThis software is provided as-is, without warranty.\n\nSee the LICENSE file in the project repository for the full text.").padding() }.navigationTitle(lang.lang == .zh ? "许可证" : "License") } .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { Divider(); Button { showLicense = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.red.opacity(0.12))) }.padding(.horizontal, 24).padding(.vertical, 16) }.background(Color.white) } }
@@ -8962,8 +8993,8 @@ struct ContentView: View {
     private var lockScreenSheet: some View {
         ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) {
-                HStack { Button { showLockScreen = false } label: { Image(systemName: "chevron.left").font(.title2.bold()).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
-                Text(lang.lang == .zh ? "显示" : "Display").font(.largeTitle.bold())
+                HStack { Button { showLockScreen = false } label: { Image(systemName: "chevron.left").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
+                Text(lang.lang == .zh ? "显示" : "Display").font(.system(size:20, weight:.bold))
                 VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "灵动岛和锁屏显示" : "Lock Screen Content").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
@@ -8976,7 +9007,7 @@ struct ContentView: View {
                     HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
-                VStack(alignment: .leading, spacing: 8) { Button { smallMode = 0 } label: { HStack { Text(lang.lang == .zh ? "指南针显示" : "Show Compass").foregroundColor(.black); Spacer(); if smallMode == 0 { Image(systemName: "checkmark").font(.body.bold()).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland); Divider(); Button { smallMode = 1 } label: { HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed").foregroundColor(.black); Spacer(); if smallMode == 1 { Image(systemName: "checkmark").font(.body.bold()).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland); Divider(); Button { smallMode = 2 } label: { HStack { Text(lang.lang == .zh ? "指南针 / 速度显示" : "Compass / Speed").foregroundColor(.black); Spacer(); if smallMode == 2 { Image(systemName: "checkmark").font(.body.bold()).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                VStack(alignment: .leading, spacing: 8) { Button { smallMode = 0 } label: { HStack { Text(lang.lang == .zh ? "指南针显示" : "Show Compass").foregroundColor(.black); Spacer(); if smallMode == 0 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland); Divider(); Button { smallMode = 1 } label: { HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed").foregroundColor(.black); Spacer(); if smallMode == 1 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland); Divider(); Button { smallMode = 2 } label: { HStack { Text(lang.lang == .zh ? "指南针 / 速度显示" : "Compass / Speed").foregroundColor(.black); Spacer(); if smallMode == 2 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }.disabled(!dynamicIsland) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
             }.padding(.horizontal).padding(.top, 8).padding(.bottom, 110)
             } }
         }
@@ -8999,7 +9030,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()).resizable().frame(width: 72, height: 72).clipShape(RoundedRectangle(cornerRadius: 18))
-                    Text(lang.lang == .zh ? "详细介绍" : "Introduction").font(.largeTitle.bold())
+                    Text(lang.lang == .zh ? "详细介绍" : "Introduction").font(.system(size:20, weight:.bold))
                     ForEach(sections.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(sections[i].0).font(.headline)
@@ -9043,7 +9074,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Image(systemName: "exclamationmark.shield").font(.largeTitle).foregroundColor(.red)
-                    Text(lang.lang == .zh ? "免责声明" : "Disclaimer").font(.largeTitle.bold())
+                    Text(lang.lang == .zh ? "免责声明" : "Disclaimer").font(.system(size:20, weight:.bold))
                     Text(lang.lang == .zh ? "使用 GeoPulse 前请阅读以下条款，点按“同意并继续”即表示接受。" : "Please read the following terms before using GeoPulse. Tapping \"Agree and Continue\" means you accept them.").foregroundColor(.gray)
                     ForEach(sections.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 6) {
@@ -9098,7 +9129,7 @@ struct ContentView: View {
     private func infoRow(_ icon: String, _ label: String, _ value: String) -> some View {
         HStack {
             Image(systemName: icon).frame(width: 24).foregroundColor(.blue)
-            Text(label).font(.subheadline.bold()).foregroundColor(.black)
+            Text(label).font(.system(size:20, weight:.bold)).foregroundColor(.black)
             Spacer()
             Text(value)
                 .font(.system(.body, design: .monospaced))
@@ -9241,7 +9272,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(r.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened)
                                 .locale(lang.locale)))
-                            .font(.subheadline.bold())
+                            .font(.system(size:20, weight:.bold))
                         HStack(alignment: .top, spacing: 0) {
                             VStack(alignment: .center, spacing: 1) {
                                 Label(formatSpeed(unit.convert(r.download)), systemImage: "arrow.down")
@@ -9416,7 +9447,6 @@ struct CompassAttributes: ActivityAttributes {
         var navDestination: String = ""
         var mileSpeed: Bool = false
         var navSpeed: Double = 0
-        var mileSpeed: Bool = false
         var navIcon: String = "arrow.up"
     }
 }
