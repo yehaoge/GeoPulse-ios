@@ -5417,7 +5417,7 @@ final class ByteCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var _bytes: Int64 = 0
     private var _stopped = false
-    private var _packetSize = n
+    private var _packetSize = 1_000_000
     var packetSize: Int { lock.lock(); defer { lock.unlock() }; return _packetSize }
     func setPacketSize(_ n: Int) { lock.lock(); _packetSize = n; lock.unlock() }
     func add(_ n: Int64) { lock.lock(); _bytes += n; lock.unlock() }
