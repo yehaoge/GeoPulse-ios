@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct SearchBar: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
 struct PinActions: View { let zh: Bool; let route: ()->Void; let nav: ()->Void; let save: ()->Void; let share: ()->Void; let nearby: ()->Void; var body: some View { HStack(spacing: 8) { Button { route() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nav() } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { save() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { share() } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nearby() } label: { Text(zh ? "附近" : "Nearby").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) } } } }
 struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
@@ -908,16 +909,7 @@ struct MapPageView: View {
                 VStack(spacing: 14) {
                     VStack(spacing: 10) {
                         Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).frame(maxWidth: .infinity, alignment: .center)
-                        HStack(spacing: 10) {
-                            SearchIcon()
-                            SearchField(zh: zh, query: $query, focused: $searchFocused) { search(); searchFocused = false; sheetLevel = 1 }
-                            MicButton(active: dictation.listening && dictationTarget == 0) { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } }
-                            .accessibilityLabel(zh ? "听写搜索" : "Dictate search")
-                            if searchFocused || !query.isEmpty {
-                                CloseSearchButton { dictation.stop(finish: false); query = ""; searchResults = []; searchFocused = false; sheetLevel = 1 }
-                                .accessibilityLabel(zh ? "关闭搜索" : "Close search")
-                            }
-                        }
+                        SearchBar(zh: zh, query: $query, focused: $searchFocused, micActive: dictation.listening && dictationTarget == 0, onSearch: { search(); searchFocused = false; sheetLevel = 1 }, onMic: { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } }, onClose: { dictation.stop(finish: false); query = ""; searchResults = []; searchFocused = false; sheetLevel = 1 })
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(Capsule().fill(Color.white.opacity(0.78)))
