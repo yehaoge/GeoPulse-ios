@@ -1,3 +1,4 @@
+struct FavoriteRow: View { let item: String; var body: some View { HStack(spacing: 12) { Image(systemName: "star.circle.fill").font(.system(size: 30)).foregroundColor(.orange); Text(item).font(.headline).foregroundColor(.primary); Spacer() } } }
 //
 //  SpeedTestApp.swift
 //  网络测速 / Speed Test（单文件版，iOS 15+，中文 / English）
@@ -1195,7 +1196,7 @@ struct MapPageView: View {
                                                 ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in
                                                     HStack(spacing: 12) {
                                                         Button { query = item; sheetLevel = 1; search() } label: {
-                                                            HStack(spacing: 12) { Image(systemName: "star.circle.fill").font(.system(size: 30)).foregroundColor(.orange); Text(item).font(.headline).foregroundColor(.primary); Spacer() }
+                                                            FavoriteRow(item: item)
                                                         }
                                                         Button { favorites.removeAll { $0 == item }; UserDefaults.standard.set(favorites, forKey: "mapFavorites"); setGuidePlaces("common", guidePlaces("common").filter { savedPlaceName($0) != item }); showToast(zh ? "已删除" : "Deleted") } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }
                                                         Image(systemName: "chevron.right").foregroundColor(.gray)
