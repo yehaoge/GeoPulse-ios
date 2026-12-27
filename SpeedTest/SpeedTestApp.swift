@@ -8592,7 +8592,7 @@ struct EmergencyContactsPage: View {
         ZStack {
             LinearGradient(colors: [Color(red:0.85,green:0.08,blue:0.10), Color(red:0.45,green:0.02,blue:0.05)], startPoint:.top, endPoint:.bottom).ignoresSafeArea()
             VStack(spacing: 14) {
-                HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "关闭" : "Close") { show = false }.foregroundColor(.white) }.padding(.horizontal)
+                HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer() }.padding(.horizontal)
                 Text(lang.lang == .zh ? "地震预警时，点「发送短信给家人」会同时发给下面所有人。只保存在本机。" : "Stored on this phone only.").font(.subheadline).foregroundColor(.white.opacity(0.85)).frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
                 ScrollView { VStack(spacing: 10) {
                     if contacts.isEmpty { Text(lang.lang == .zh ? "还没有紧急联系人，先添加家人" : "No contacts yet").foregroundColor(.white).padding(.top, 30) }
@@ -8603,10 +8603,10 @@ struct EmergencyContactsPage: View {
                 }.padding(.horizontal) }
                 HStack(spacing: 10) { TextField(lang.lang == .zh ? "名字" : "Name", text: $name).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)); TextField(lang.lang == .zh ? "手机号" : "Phone", text: $phone).keyboardType(.phonePad).padding(12).background(RoundedRectangle(cornerRadius:14).fill(Color.white)) }.padding(.horizontal)
                 HStack(spacing: 10) {
-                    Button(lang.lang == .zh ? "从通讯录选择" : "Contacts") { showPicker = true }.font(.headline).foregroundColor(.white).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.green))
-                    Button(lang.lang == .zh ? "添加" : "Add") { if !phone.isEmpty { contacts.append("\(name.isEmpty ? phone : name)|\(phone)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts"); name=""; phone="" } }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white))
+                    Button(lang.lang == .zh ? "从通讯录选择" : "Contacts") { showPicker = true }.font(.headline).foregroundColor(.white).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.green)).contentShape(Capsule())
+                    Button(lang.lang == .zh ? "添加" : "Add") { if !phone.isEmpty { contacts.append("\(name.isEmpty ? phone : name)|\(phone)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts"); name=""; phone="" } }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.white)).contentShape(Capsule())
                 }.padding(.horizontal)
-                Button(lang.lang == .zh ? "关闭" : "Close") { show = false }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.red.opacity(0.15))).padding(.horizontal).padding(.bottom, 20)
+                Button(lang.lang == .zh ? "关闭" : "Close") { show = false }.font(.headline).foregroundColor(.red).frame(maxWidth:.infinity).padding(.vertical,14).background(Capsule().fill(Color.red.opacity(0.15))).contentShape(Capsule()).padding(.horizontal).padding(.bottom, 20)
             }.padding(.top, 20)
         }
         .sheet(isPresented: $showPicker) { EmergencyContactPicker { n, ph in contacts.append("\(n)|\(ph)"); UserDefaults.standard.set(contacts, forKey:"quake.emergencyContacts") } }
@@ -8724,6 +8724,7 @@ struct ContentView: View {
                 }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Spacer()
             }.padding() }
+            }
         }
             .sheet(isPresented: $showAbout) {
                 aboutSheet
