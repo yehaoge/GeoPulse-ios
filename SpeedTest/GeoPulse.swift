@@ -1,3 +1,4 @@
+struct SearchField: View { let zh: Bool; @Binding var query: String; @Binding var focused: Bool; let onCommit: ()->Void; var body: some View { TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: onCommit).focused($focused).autocapitalization(.none).disableAutocorrection(true) } }
 struct SearchIcon: View { var body: some View { Image(systemName: "magnifyingglass").foregroundColor(.gray) } }
 struct CloseSearchButton: View { let action: ()->Void; var body: some View { Button(action: action) { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 38, height: 38).background(Circle().fill(Color.gray.opacity(0.14))) } } }
 struct FavoritesList: View { let favorites: [String]; let zh: Bool; let onTap: (String)->Void; let onDelete: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in HStack(spacing: 12) { Button { onTap(item) } label: { FavoriteRow(item: item) }; Button { onDelete(item) } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }; Image(systemName: "chevron.right").foregroundColor(.gray) }.padding(.vertical, 10); if item != favorites.last { Divider().padding(.leading, 42) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
@@ -901,9 +902,7 @@ struct MapPageView: View {
                         Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).frame(maxWidth: .infinity, alignment: .center)
                         HStack(spacing: 10) {
                             SearchIcon()
-                            TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: { search(); searchFocused = false; sheetLevel = 1 })
-                                .focused($searchFocused)
-                                .autocapitalization(.none).disableAutocorrection(true)
+                            SearchField(zh: zh, query: $query, focused: $searchFocused) { search(); searchFocused = false; sheetLevel = 1 }
                             MicButton(active: dictation.listening && dictationTarget == 0) { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } }
                             .accessibilityLabel(zh ? "听写搜索" : "Dictate search")
                             if searchFocused || !query.isEmpty {
