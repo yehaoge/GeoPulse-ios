@@ -21,6 +21,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Button { del() } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
 struct SearchBar: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
@@ -1091,14 +1092,7 @@ struct MapPageView: View {
                                     if searchHistory.isEmpty {
                                         Text(zh ? "暂无记录，搜索后会显示在这里" : "No history yet").foregroundColor(.gray)
                                     } else {
-                                        VStack(spacing: 0) {
-                                            ForEach(Array(searchHistory.prefix(sheetLevel == 2 ? 6 : 3).enumerated()), id: \.offset) { _, item in
-                                                RecentSearchRow(item: item, tap: { query = item; search() }, del: { searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") })
-                                                if item != searchHistory.prefix(sheetLevel == 2 ? 6 : 3).last { Divider().padding(.leading, 44) }
-                                            }
-                                        }
-                                        .padding(.horizontal, 14).padding(.vertical, 6)
-                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                        RecentSearchList(items: Array(searchHistory.prefix(sheetLevel == 2 ? 6 : 3)), tap: { item in query = item; search() }, del: { item in searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") })
                                     }
                                     if sheetLevel == 2 {
                                         HStack { Text(zh ? "你的指南" : "Your guides").font(.system(size:20, weight:.bold)); Image(systemName: "chevron.right").font(.system(size:20, weight:.bold)).foregroundColor(.gray); Spacer() }
