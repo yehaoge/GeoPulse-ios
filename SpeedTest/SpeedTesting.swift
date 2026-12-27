@@ -4062,12 +4062,6 @@ final class NetworkInfo: ObservableObject {
     }
 
     func fetchPublicInfo() {
-        if connection == .none {
-            publicIP = "—"; ipv6 = "—"; region = "—"; node = "—"
-            location = "—"; locationEn = "—"; isp = "—"; ispEn = "—"; countryCode = ""
-            isRefreshing = false
-            return
-        }
 
         let d = UserDefaults.standard
         if publicIP == "—", let v = d.string(forKey: "cache.ip") { publicIP = v }
