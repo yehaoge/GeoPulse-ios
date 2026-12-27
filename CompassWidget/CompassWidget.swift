@@ -80,7 +80,7 @@ struct CompassLiveActivity: Widget {
                             Circle().fill(abs(context.state.tilt) < 0.5 ? Color.green : Color.white).frame(width: 20, height: 20).offset(x: CGFloat(max(-14, min(14, context.state.tiltX * 40))), y: CGFloat(max(-14, min(14, -context.state.tiltY * 40))))
                         }; Text("牛眼水平仪").font(.system(size: 12)).foregroundColor(.white) }.offset(y: 20)
                     } else if context.state.lockCompass {
-                        VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 36)).foregroundColor(.blue); Text("指南针").font(.system(size: 12)).foregroundColor(.white) }.offset(x: 14, y: 28)
+                        VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 56)).foregroundColor(.blue); Text("指南针").font(.system(size: 16)).foregroundColor(.white) }.offset(x: 14, y: 28)
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
