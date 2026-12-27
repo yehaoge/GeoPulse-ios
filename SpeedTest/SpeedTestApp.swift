@@ -1,3 +1,4 @@
+struct FavoritesList: View { let favorites: [String]; let zh: Bool; let onTap: (String)->Void; let onDelete: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in HStack(spacing: 12) { Button { onTap(item) } label: { FavoriteRow(item: item) }; Button { onDelete(item) } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }; Image(systemName: "chevron.right").foregroundColor(.gray) }.padding(.vertical, 10); if item != favorites.last { Divider().padding(.leading, 42) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct FavoriteRow: View { let item: String; var body: some View { HStack(spacing: 12) { Image(systemName: "star.circle.fill").font(.system(size: 30)).foregroundColor(.orange); Text(item).font(.headline).foregroundColor(.primary); Spacer() } } }
 //
 //  SpeedTestApp.swift
@@ -1191,23 +1192,7 @@ struct MapPageView: View {
                                             }
                                             .padding(.vertical, 2)
                                         }
-                                        if !favorites.isEmpty {
-                                            VStack(spacing: 0) {
-                                                ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in
-                                                    HStack(spacing: 12) {
-                                                        Button { query = item; sheetLevel = 1; search() } label: {
-                                                            FavoriteRow(item: item)
-                                                        }
-                                                        Button { favorites.removeAll { $0 == item }; UserDefaults.standard.set(favorites, forKey: "mapFavorites"); setGuidePlaces("common", guidePlaces("common").filter { savedPlaceName($0) != item }); showToast(zh ? "已删除" : "Deleted") } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }
-                                                        Image(systemName: "chevron.right").foregroundColor(.gray)
-                                                    }
-                                                    .padding(.vertical, 10)
-                                                    if item != favorites.last { Divider().padding(.leading, 42) }
-                                                }
-                                            }
-                                            .padding(.horizontal, 14).padding(.vertical, 6)
-                                            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                        }
+                                        if !favorites.isEmpty { FavoritesList(favorites: favorites, zh: zh, onTap: { item in query = item; sheetLevel = 1; search() }, onDelete: { item in favorites.removeAll { $0 == item }; UserDefaults.standard.set(favorites, forKey: "mapFavorites"); setGuidePlaces("common", guidePlaces("common").filter { savedPlaceName($0) != item }); showToast(zh ? "已删除" : "Deleted") }) }
                                         Button { shareMyLocation() } label: { Label(zh ? "共享我的位置" : "Share my location", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
                                         Button { markMyLocation() } label: { Label(zh ? "标记我的位置" : "Mark my location", systemImage: "mappin.and.ellipse").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
                                         Button { clearPin(); sheetLevel = 0 } label: { Label(zh ? "清除标记" : "Clear mark", systemImage: "exclamationmark.bubble").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
