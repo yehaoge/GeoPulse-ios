@@ -1181,7 +1181,7 @@ struct MapPageView: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [104, 420, 560][sheetLevel])) + 150))
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [104, 420, 560][sheetLevel])) + 260))
             }
             if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
                 ZStack(alignment: .bottom) {
@@ -2014,7 +2014,7 @@ struct MapPageView: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0 } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
     }
     @ViewBuilder func mapModeThumbnail(_ mode: Int) -> some View {

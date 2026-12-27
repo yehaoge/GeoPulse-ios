@@ -648,7 +648,7 @@ Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(si
 if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow) };
 Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow);
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
-Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal, 40).padding(.vertical, 14).background(Capsule().fill(Color.green)).contentShape(Capsule());
+Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
 Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false;
 QuakeSound.shared.stop();
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
@@ -661,7 +661,7 @@ if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四�
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
-MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+MapNavigationManager.shared.resumeSpeakingAfterQuake() }.font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
         .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
 Spacer();
@@ -698,7 +698,7 @@ UserDefaults.standard.set(v, forKey: "quake.radius");
 quakeCustom = "";
 showQuakeDistance = false } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } };
 Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8));
-Button("关闭") { showQuakeDistance = false }.font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white)) }.padding() } } }
+Button("关闭") { showQuakeDistance = false }.font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.padding() } } }
         .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
     }
 }
@@ -760,7 +760,7 @@ VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地�
 Spacer();
 Toggle("", isOn: Binding(get:{notify}, set:{ v in if v { notify=true;
 UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } else { showOffWarning=true } })).labelsHidden().tint(.red) };
-Text("提醒：GeoPulse的通知权限和实时活动一定要打开否则无地震预警通知！").font(.footnote).foregroundColor(.red) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
+Text("提醒：GeoPulse的通知权限和实时活动一定要打开否则无地震预警通知！").font(.system(size:18, weight:.semibold)).foregroundColor(.red) }.padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
 Button { showContacts = true } label: { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.headline).foregroundColor(.black);
 Spacer();
 Text("\((UserDefaults.standard.stringArray(forKey:"quake.emergencyContacts") ?? []).count)").foregroundColor(.red);
@@ -831,7 +831,7 @@ struct QuakeAlertPage: View {
                 Text("地震经纬度：北纬29.98 东经103.01").foregroundColor(.white)
                 Text(countdown > 1 ? "\(countdown)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
                 Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
-                Button("发送短信给家人") { showSMS = true }.font(.system(size:20, weight:.bold)).foregroundColor(.white).padding(.horizontal,32).padding(.vertical,14).background(Capsule().fill(Color.green))
+                Button("发送短信给家人") { showSMS = true }.font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 Button("知道了") {
                     showAlert = false
                     QuakeSound.shared.stop()
@@ -840,9 +840,9 @@ struct QuakeAlertPage: View {
                     UserDefaults.standard.set("", forKey: "quake.island")
                     CM7.shared.pushIsland(force: true)
                 }
-                .font(.system(size:20, weight:.bold)).foregroundColor(.red).padding(.horizontal, 50).padding(.vertical, 14).background(Capsule().fill(Color.white))
+                .font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule())
             }
-        }.onReceive(timer) { _ in if countdown > 0 { countdown -= 1; AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: "四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n位置：\(CM7.shared.place)\n北纬\(String(format: "%.5f", CM7.shared.latitude)) 东经\(String(format: "%.5f", CM7.shared.longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 阵风\(Int(CM7.shared.windGust.rounded()))公里/时 方向\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") }
+        }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: "四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n位置：\(CM7.shared.place)\n北纬\(String(format: "%.5f", CM7.shared.latitude)) 东经\(String(format: "%.5f", CM7.shared.longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 阵风\(Int(CM7.shared.windGust.rounded()))公里/时 方向\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") }
     }
 }
 struct EmergencyContactsPage: View {
