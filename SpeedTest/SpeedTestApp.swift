@@ -2642,8 +2642,8 @@ enum K: Hashable {
     case statsMax, statsMin, statsAvg, stability, stableGood, stableOk, stableBad
     case liveCurve, loss, node, nodeChinaAuto, nodeMobile, nodeUnicom, nodeTelecom, nodeBroadnet, nodeEducation
     case nodeGlobal, nodeGlobalCloudflare, nodeGlobalTokyo, nodeGlobalSeoul
-    case nodeGlobalSingapore nodeGlobalSydney, nodeGlobalLosAngeles
-    case nodeGlobalHongKong nodeGlobalMacau, nodeGlobalTaiwan, nodeGlobalCanada
+    case nodeGlobalSingapore, nodeGlobalSydney, nodeGlobalLosAngeles
+    case nodeGlobalHongKong, nodeGlobalMacau, nodeGlobalTaiwan, nodeGlobalCanada
     case nodeGlobalGermany
     case nodeGlobalNetherlands
     case nodeGlobalSweden
