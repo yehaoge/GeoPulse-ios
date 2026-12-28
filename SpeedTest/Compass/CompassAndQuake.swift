@@ -72,7 +72,7 @@ if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, 
 if c == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
 if !(UserDefaults.standard.bool(forKey: "quake.arrivedNotified")) { UserDefaults.standard.set(true, forKey: "quake.arrivedNotified");
 postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", 0) } };
-if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []);
+if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []); AudioServicesPlaySystemSound(1304);
 try? AVAudioSession.sharedInstance().setActive(true);
 UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown");
 postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", c);

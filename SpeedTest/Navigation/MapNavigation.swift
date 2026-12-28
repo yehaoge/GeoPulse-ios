@@ -907,7 +907,7 @@ struct MapPageView: View {
         ZStack(alignment: .top) {
             MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } }, tripPreview: tripPreview, navigating: navManager.navigating, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints)
             .ignoresSafeArea()
-            if !quakeInfo.isEmpty { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.red.opacity(0.85))).padding(.horizontal,16).padding(.bottom,120) } }
+            if trackRecorder.recording { VStack{Text("记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 起点").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.red.opacity(0.85))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating && !navManager.arrived && selectedPlace == nil {
             VStack(spacing: 12) {
                 VStack(spacing: 14) {
@@ -1081,7 +1081,7 @@ struct MapPageView: View {
                                         }
                                         .padding(16)
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                    HStack { Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold)); Spacer(); if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) }; if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tripRecords = []; tripPreview = []; UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; if saved != tripRecords { tripRecords = saved } }
+                                    VStack(alignment:.leading){Text(zh ? "轨迹记录" : "Track record").font(.headline);Text(trackRecorder.points.isEmpty ? "暂无轨迹" : "轨迹已记录").foregroundColor(.gray)}.padding().frame(maxWidth:.infinity,alignment:.leading).background(RoundedRectangle(cornerRadius:16).fill(Color.white));HStack { Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold)); Spacer(); if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) }; if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tripRecords = []; tripPreview = []; UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; if saved != tripRecords { tripRecords = saved } }
                                     if tripRecords.isEmpty {
                                         Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
                                     } else {
@@ -1778,8 +1778,8 @@ struct MapPageView: View {
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34))
                     .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                     .frame(maxWidth: mapLandscape ? 560 : nil)
-                    .frame(maxWidth: .infinity, alignment: mapLandscape ? .leading : .center)
-                    .padding(.leading, 12).padding(.trailing, mapLandscape ? 96 : 12).padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, 12).padding(.bottom, 12)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -2014,7 +2014,7 @@ struct MapPageView: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
     }
     @ViewBuilder func mapModeThumbnail(_ mode: Int) -> some View {
@@ -2475,7 +2475,7 @@ struct MapPageView: View {
     }
     func clearPin() { if 标记 != nil { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = "" } }
     func locateMe() {
-        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.5)); return }
+        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)); return }
         if let loc = locationManager.location {
             moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03))
         }

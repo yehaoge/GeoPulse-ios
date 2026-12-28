@@ -97,7 +97,7 @@ struct ContentView: View {
         }
         .padding(2)
         .frame(width: 132)
-        .liquidGlass(corner: 9)
+        .background(RoundedRectangle(cornerRadius:9).fill(Color.white.opacity(0.5)))
     }
     var body: some View {
         ZStack(alignment:.bottom) { TabView(selection: $selectedTab) {
@@ -114,7 +114,7 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach([(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
-        .onChange(of: selectedTab) { t in AppDelegate.mask = (t == 0 || t == 1 || t == 2) ? .portrait : .allButUpsideDown; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t == 0 || t == 1 || t == 2 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
+        .onChange(of: selectedTab) { t in AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t != 3 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() } }
             .fullScreenCover(isPresented: $showLanguage) {
             ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
@@ -187,7 +187,7 @@ struct ContentView: View {
                         Spacer()
                         Button { info.refresh() } label: {
                             ZStack {
-                                RefreshCircleBackground().frame(width: 44, height: 44)
+                                RefreshCircleBackground().frame(width: 44, height: 44).allowsHitTesting(false)
                                 Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .bold)).foregroundColor(.black).rotationEffect(.degrees(info.isRefreshing ? 360 : 0)).animation(info.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: info.isRefreshing)
                             }.frame(width: 44, height: 44)
                         }.buttonStyle(.plain)
@@ -312,7 +312,7 @@ struct ContentView: View {
                     }
                     .frame(width: 300, height: nodePickerLevel == 0 ? 120 : (nodeGroupChina ? 380 : 430), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: 20).fill(.ultraThinMaterial))
-                    .liquidGlass(corner: 20)
+                    
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
                     .transition(.identity)
                     .animation(nil, value: nodePickerLevel)
@@ -579,7 +579,7 @@ struct ContentView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 9)
                 .background(Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.50), Color.white.opacity(0.28), Color(red: 0.55, green: 0.75, blue: 1.0).opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3))
+                .overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3).allowsHitTesting(false))
             }
             .disabled(engine.isRunning)
         }
