@@ -1181,7 +1181,7 @@ struct MapPageView: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [364, 520, 640][sheetLevel]))))
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 520, 640][sheetLevel]))))
             }
             if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
                 ZStack(alignment: .bottom) {
@@ -1937,7 +1937,7 @@ struct MapPageView: View {
                         }
                         .padding(.horizontal, 16)
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.08)))
-                        Button { navManager.stop(); showNavigation = false; showNavPanel = false } label: {
+                        Button { navManager.stop(); route = nil; routeOptions = []; showNavigation = false; showNavPanel = false } label: {
                             Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束路线" : "End route")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, navCompact ? 11 : 17).background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 1, green: 0.32, blue: 0.36)))
                         }
                     }
@@ -1975,7 +1975,7 @@ struct MapPageView: View {
                                 .accessibilityLabel(zh ? "当前速度 \(Int(navManager.currentSpeedKmh.rounded())) 公里每小时" : "Current speed \(Int(navManager.currentSpeedKmh.rounded())) kilometers per hour")
                             }
                         }
-                        Button { navManager.stop(); showNavigation = false } label: { Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束导航" : "End navigation")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 27).fill(navManager.arrived ? Color.green : Color.red)) }
+                        Button { navManager.stop(); route = nil; routeOptions = []; showNavigation = false } label: { Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束导航" : "End navigation")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 27).fill(navManager.arrived ? Color.green : Color.red)) }
                     } else {
                         ZStack {
                             Text(zh ? "导航" : "Navigation").font(.system(size:20, weight:.bold)).foregroundColor(.black)

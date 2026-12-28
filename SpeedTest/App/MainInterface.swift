@@ -585,7 +585,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical)
-        .liquidGlass(corner: 16).allowsHitTesting(true)
+        .background(RoundedRectangle(cornerRadius:16).fill(Color.white.opacity(0.25)))
     }
     // 四项指标
     private var metricsRow: some View {
