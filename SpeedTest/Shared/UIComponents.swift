@@ -319,7 +319,6 @@ struct IQ7: View {
             }
         }
         }
-        }
         .modifier(FrostedSheetBackground())
     }
     private func lookup() async {
