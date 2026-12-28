@@ -131,7 +131,7 @@ struct GaugeView: View {
             }
             .offset(y: 88)
         }
-        .frame(width: 250, height: 250)
+        .frame(width: 250, height: 250).allowsHitTesting(false)
     }
 }
 

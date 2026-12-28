@@ -141,11 +141,11 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showUpdate) {
             UpdatePageView(zh: lang.lang == .zh, version: updateVersion, notes: updateNotes,
-                           link: updateURL.isEmpty ? "https://github.com/yehaoge/Netcompass-ios/releases/latest" : updateURL)
+                           link: updateURL.isEmpty ? NCVault.s(16232) : updateURL)
         }
     }
     private func checkUpdate(manual: Bool = false) {
-        guard let url = URL(string: "https://api.github.com/repos/yehaoge/Netcompass-ios/releases/latest") else { return }
+        guard let url = URL(string: NCVault.s(16233)) else { return }
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.setValue("Netcompass", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -170,7 +170,7 @@ struct ContentView: View {
                 DispatchQueue.main.async {
                     updateVersion = latest
                     updateNotes = obj["body"] as? String ?? ""
-                    updateURL = obj["html_url"] as? String ?? "https://github.com/yehaoge/Netcompass-ios/releases/latest"
+                    updateURL = obj["html_url"] as? String ?? NCVault.s(16232)
                     showUpdate = true
                 }
             } else if manual {
@@ -339,9 +339,9 @@ struct ContentView: View {
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                     Text(lang.lang == .zh ? "开发者" : "Developer").foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 12) {
-                        Link(destination: URL(string: "https://v.douyin.com/dgeK6hlODU0/")!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: NCVault.s(16229))!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                         Divider()
-                        Link(destination: URL(string: "https://qr.alipay.com/fkx10167tqtuschqxs28u57")!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: NCVault.s(16230))!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -359,7 +359,7 @@ struct ContentView: View {
                         Divider()
                         HStack { Text(lang.lang == .zh ? "自动检查更新" : "Auto Check Updates"); Spacer(); Toggle("", isOn: $autoCheckUpdate).labelsHidden().tint(.black) }
                         Divider()
-                        Link(destination: URL(string: "https://github.com/yehaoge/Netcompass-ios")!) { HStack { Text(lang.lang == .zh ? "项目与更新" : "Project & Updates").foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: NCVault.s(16234))!) { HStack { Text(lang.lang == .zh ? "项目与更新" : "Project & Updates").foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
                         Button { showIntro = true } label: { HStack { Text(lang.lang == .zh ? "查看详细介绍" : "View Detailed Introduction").foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
@@ -585,7 +585,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical)
-        .liquidGlass(corner: 16)
+        .liquidGlass(corner: 16).allowsHitTesting(true)
     }
     // 四项指标
     private var metricsRow: some View {

@@ -705,7 +705,7 @@ Button("关闭") { showQuakeDistance = false }.buttonStyle(.plain).font(.system(
 struct RefreshCircleBackground: View {
     var body: some View {
         if #available(iOS 26.0, *) {
-            Circle().fill(Color.clear).glassEffect(.regular, in: Circle())
+            Circle().fill(Color.white.opacity(0.9))
         } else {
             Circle().fill(Color.white)
         }
@@ -747,7 +747,7 @@ struct QuakePageView: View { @ObservedObject var lang: LanguageManager;
 @State private var showContacts = false;
 @State private var showOffWarning = false;
 @State private var showInfo = false;
-func load() { guard let url = URL(string: "https://api.wolfx"+".jp/cenc_eqlist.json") else { return };
+func load() { guard let url = URL(string: NCVault.s(16231)) else { return };
 URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return };
 var list: [String] = [];
 for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } };
@@ -829,7 +829,7 @@ struct QuakeAlertPage: View {
                 Text("四川雅安 5.3级 距你320公里").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                 Text("地震震源深度：10公里").foregroundColor(.white)
                 Text("地震经纬度：北纬29.98 东经103.01").foregroundColor(.white)
-                Text(countdown > 1 ? "\(countdown)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
+                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 1 ? "\(c)秒\n后到达" : "地震波已到达") }.font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
                 Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button { showSMS = true } label: { Text("发送短信给家人").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 Button {
