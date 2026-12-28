@@ -24,7 +24,7 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
-class AppDelegate: NSObject, UIApplicationDelegate { static var mask: UIInterfaceOrientationMask = .portrait; func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.mask } }
+class AppDelegate: NSObject, UIApplicationDelegate { static var mask: UIInterfaceOrientationMask = .allButUpsideDown; func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.mask } }
 @main
 struct GeoPulseApp: App { @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     init() {
