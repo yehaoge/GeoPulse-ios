@@ -62,6 +62,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     @Published var feelsLike: Double = -999
     @Published var visibilityKm: Double = -1
     var lastWeatherFetch = Date.distantPast
+    var lastQuakePoll = Date.distantPast
     var lastWindFetch = Date.distantPast
     private let altimeter = CMAltimeter()
     private let motion = CMMotionManager()
@@ -81,7 +82,7 @@ AudioServicesPlaySystemSound(1520);
 
 if c - 1 <= 1 { self?.pushIsland(force: true) } } };
 self?.pushIsland() } };
-if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") { manager.requestAlwaysAuthorization();
+if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") || UserDefaults.standard.object(forKey: "compass.quakeAlert") == nil || UserDefaults.standard.bool(forKey: "compass.quakeAlert") { manager.requestAlwaysAuthorization();
 manager.allowsBackgroundLocationUpdates = true;
 manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenInUseAuthorization() };
 manager.startUpdatingLocation();
@@ -187,9 +188,10 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
             if !placeOnline && (place == "—" || abs(loc.coordinate.latitude - lastPlaceLat) > 0.05 || abs(loc.coordinate.longitude - lastPlaceLon) > 0.05) {
                 if let offline = GN7.nearest(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, zh: true) { place = offline; lastPlaceLat = loc.coordinate.latitude; lastPlaceLon = loc.coordinate.longitude }
             }
-            fw7(loc.coordinate); pushIsland(); CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] marks, err in if err == nil, let m = marks?.first { let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: " "); if !t.isEmpty { self?.place = t; self?.placeOnline = true; self?.fw7(loc.coordinate) } } else { self?.placeOnline = false } }
+            fw7(loc.coordinate); pushIsland(); pollQuakeBackground(); CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] marks, err in if err == nil, let m = marks?.first { let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: " "); if !t.isEmpty { self?.place = t; self?.placeOnline = true; self?.fw7(loc.coordinate) } } else { self?.placeOnline = false } }
         }
     }
+    func pollQuakeBackground() { if Date().timeIntervalSince(lastQuakePoll) < 5 { return }; lastQuakePoll = Date(); if UserDefaults.standard.object(forKey: "compass.quakeAlert") != nil && !UserDefaults.standard.bool(forKey: "compass.quakeAlert") { return }; guard latitude != 0, let url = URL(string: NCVault.s(16227)) else { return }; URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let self = self, let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String else { return }; let p1 = self.latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - self.latitude) * Double.pi / 180; let dl = (lo - self.longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(1-a))); let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey: "quake.radius"); if Double(dist) < radius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { let qdf = DateFormatter(); qdf.dateFormat = "yyyy-MM-dd HH:mm:ss"; let qage = qdf.date(from: first["time"] as? String ?? "").map { max(0, Date().timeIntervalSince($0)) } ?? 0; let cd = max(0, Int(Double(dist) / 3.5 - qage)); let text = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(text, forKey: "quake.island"); UserDefaults.standard.set(first["depth"] as? String ?? "", forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon"); UserDefaults.standard.set(cd, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(cd), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false, forKey: "quake.arrivedPosted"); UserDefaults.standard.set(false, forKey: "quake.arrivedNotified"); DispatchQueue.main.async { postQuakeNotification(text, cd); self.pushIsland(force: true) } } }.resume() }
     func pushIsland(force: Bool = false) {
         if #available(iOS 16.2, *), Activity<CompassAttributes>.activities.isEmpty { lastIslandUpdate = Date.distantPast; lastIslandHeading = -999 }
         let now = Date(); let dh = abs(heading - lastIslandHeading); let wrapped = min(dh, 360 - dh)
@@ -403,7 +405,7 @@ for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["loc
 DispatchQueue.main.async { quakeItems = items;
 if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let p1 = compass.latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - compass.latitude) * Double.pi / 180; let dl = (lo - compass.longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(1-a)));
 if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop();
-quakeCountdown = max(0, Int(Double(dist) / 3.5));
+let qdf = DateFormatter(); qdf.dateFormat = "yyyy-MM-dd HH:mm:ss"; let qage = qdf.date(from: first["time"] as? String ?? "").map { max(0, Date().timeIntervalSince($0)) } ?? 0; quakeCountdown = max(0, Int(Double(dist) / 3.5 - qage));
 quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里";
 UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(first["depth"] as? String ?? "", forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon");
 UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown");
@@ -630,12 +632,13 @@ UINotificationFeedbackGenerator().notificationOccurred(.error) } };
 LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white);
 Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white);
-Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size: 24, weight: .bold)).foregroundColor(.white);
-if quakeCountdown > 1 { Text(Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "quake.end")), style: .timer).font(.system(size: 80, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center) };
-Text(quakeCountdown > 1 ? (lang.lang == .zh ? "秒后到达" : "seconds") : (lang.lang == .zh ? "地震波已到达" : "Arrived")).font(.system(size: quakeCountdown > 1 ? 28 : 32, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).frame(maxWidth: .infinity, alignment: .center);
-Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size: 22, weight: .bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
-Button(lang.lang == .zh ? "发送短信给家人" : "Text family") { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } }.font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
-Button(lang.lang == .zh ? "知道了" : "OK") { showQuakeAlert = false;
+Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal,16);
+Text("地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里").foregroundColor(.white);
+Text("地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
+TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? "\(c)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
+Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
+Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
+Button { showQuakeAlert = false;
 QuakeSound.shared.stop();
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
 UNUserNotificationCenter.current().removeAllPendingNotificationRequests();
@@ -648,7 +651,7 @@ if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四�
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
-MN7.shared.resumeSpeakingAfterQuake() }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+MN7.shared.resumeSpeakingAfterQuake() } label: { Text(lang.lang == .zh ? "知道了" : "OK").frame(width:240,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
         .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
 Spacer();
