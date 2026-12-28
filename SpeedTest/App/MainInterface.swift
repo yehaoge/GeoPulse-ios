@@ -657,6 +657,8 @@ struct ContentView: View {
                         Link(destination: URL(string: ax7(16229, 47261))!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                         Divider()
                         Link(destination: URL(string: ax7(16230, 92343))!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Divider()
+                        Link(destination: URL(string: "mailto:" + ["17498","24662"].joined() + "@" + ["qq","com"].joined(separator: "."))!) { HStack { Label(lang.lang == .zh ? "联系邮件" : "Contact Email", systemImage: "envelope").foregroundColor(.blue); Spacer(); Text(["17498","24662"].joined() + "@" + ["qq","com"].joined(separator: ".")).foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -666,7 +668,7 @@ struct ContentView: View {
                         HStack(spacing: 12) {
                             Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack { Text(t(.title)); Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3").foregroundColor(.gray) }
+                                Text(t(.title)); Text((lang.lang == .zh ? "版本号：" : "Version: ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.gray)
                             }
                         }
                         Divider()
@@ -733,12 +735,23 @@ struct ContentView: View {
     // 详细介绍页面
     private var introSheet: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
-            ("地震预警", "中国地震台网和 USGS 地震信息，提醒距离可选择和自定义，倒计时、声音、震动、灵动岛、锁屏实时活动和通知提醒，地震避险要点，紧急联系人短信，记录只保存在本机。"),
-            ("网络测速", "最高支持 10000 Mbps（10 Gbps），支持下载、上传、延迟、抖动与丢包检测，国内自动、移动、联通、电信、广电、教育网和全球 190 个国家/地区、14794 条节点路线，优先最快路线，下载 HTTP 多线程、上传 HTTP 多线程 POST，并发 48 线程 GET，采样 100 ms，测试时长 15 秒，延迟 TCP 独立测试，Mbps / MB/s 单位切换，IP 信息（连接类型、本地 IP、子网掩码、公网 IPv4/IPv6、出口地区、运营商），历史记录和趋势图。"),
-            ("指南针", "苹果风格刻度盘、十六方位、锁定目标方向、牛眼/管式水平仪、日出日落方向和时间、太阳当前位置、月出月落月相、黄金时刻、真北磁北磁偏角、海拔、气压、定位精度、GPS 经纬度、位置（在线优先，离线可用），点按复制经纬度和位置，GPS 速度（公里/英里切换），天气（中国中央气象台，国外 Open-Meteo，含湿度、风向、降水量，国内空气质量用国家环境空气质量监测网，国外用 Open-Meteo，风盘、紫外线指数和体感温度用 Open-Meteo）。"),
-            ("地图", "苹果风格地图，搜索地点或经纬度、语音听写搜索、Siri 建议、最近搜索，家/工作/添加置顶地点，标记位置，地点详情，探索/驾车/公共交通/卫星模式，驾车和步行路线选择与导航、偏离自动重新规划、语音播报、超速提醒、夜间深色、停车和服务区图标、共享到达时间，测速摄像头和红绿灯提醒、限速、路况拥堵颜色（红堵黄慢绿通畅）、目的地天气（下雨提前提醒），行动轨迹记录、出行记录，指南/常用/我的地点收藏，指南针和速度图标，横屏左侧面板，内地坐标 GCJ-02、港澳台和国外 WGS-84 自动切换。"),
-            ("查询", "IP 和手机号码归属地查询，支持离线查询，国际手机号也能查，带区号可识别国家。"),
-            ("其他", "地震 / 指南针 / 测速 / 地图 / 设置五个页面，钴蓝液态玻璃风格界面，中英文切换，灵动岛显示（大岛方向、水平仪、速度、海拔、气压、经纬度、位置可开关，经纬度和位置默认关闭；小岛指南针、速度、指南针/速度打勾选择；自动检测手机是否支持灵动岛），支持 iOS 15 及以上。")
+            ("1. 软件性质", "GeoPulse（地脉）是第三方工具，本身不提供网络、地图、天气或地震监测服务。"),
+            ("2. 数据来源", "测速节点、地图、天气、地震等数据来自第三方公开来源，仅供参考，准确性和及时性不作保证。软件将联网完成测速、查询、导航和地震信息获取。"),
+            ("3. 地震预警", "地震预警受网络、定位、系统权限和数据源延迟影响，可能延迟、漏报或误报，不能代替官方预警和应急信息，请以官方发布为准。"),
+            ("4. 导航安全", "导航与轨迹仅供参考。驾驶时请遵守交通法规，注意安全，不要操作手机。"),
+            ("5. 版权与用途", "本项目使用 GPL-3.0 许可证，修改后发布必须公开源代码。请遵守当地法律法规，禁止违规使用。"),
+            ("6. 隐私", "开发者不会主动收集用户数据；定位、IP 查询等信息仅在设备本地或请求过程中临时使用，紧急联系人只保存在本机。"),
+            ("7. 免责", "本软件按“现状”提供，在法律允许范围内，开发者不对使用本软件带来的任何损失负责。"),
+            ("8. 其他", "如内容涉及侵权，请联系我，核实后及时删除。")
+        ] : [
+            ("1. Nature of the App", "GeoPulse is a third-party tool and does not itself provide network, map, weather or earthquake monitoring services."),
+            ("2. Data Sources", "Speed test nodes, map, weather, earthquake and other data come from third-party public sources and are for reference only; accuracy and timeliness are not guaranteed. The app connects to the network for speed tests, lookups, navigation and earthquake information."),
+            ("3. Earthquake Alerts", "Earthquake alerts may be delayed, missed or false due to network, location, system permissions and data-source latency, and cannot replace official warnings or emergency information."),
+            ("4. Navigation Safety", "Navigation and tracks are for reference only. Obey traffic laws, drive safely and do not operate your phone while driving."),
+            ("5. Copyright & Use", "This project is licensed under GPL-3.0. Modified versions must be released with source code. Please comply with local laws and regulations; unlawful use is prohibited."),
+            ("6. Privacy", "The developer does not actively collect user data. Location, IP lookup and related information are used only on the device or temporarily during requests. Emergency contacts are stored only on this device."),
+            ("7. Disclaimer", "This app is provided \"as is\". To the extent permitted by law, the developer is not liable for any loss arising from its use."),
+            ("8. Other", "If any content infringes your rights, please contact me and it will be removed promptly after verification.")
         ] : [
             ("Earthquake", "China Earthquake Networks Center and USGS data, selectable and custom alert distance, countdown, sound, vibration, Dynamic Island, lock-screen Live Activity and notifications, safety tips, emergency-contact SMS, records stored only on device."),
             ("Speed Test", "Up to 10000 Mbps (10 Gbps), download, upload, latency, jitter and packet loss tests, domestic and global nodes in 190 countries/regions and 14794 lines with fastest-route selection, 48 download and 48 upload connections, Mbps / MB/s switching, history and trend chart."),

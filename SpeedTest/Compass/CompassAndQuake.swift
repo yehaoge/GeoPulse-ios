@@ -228,35 +228,21 @@ struct UpdatePageView: View {
     let link: String
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        VStack(spacing: 16) {
-            Text((zh ? "发现新版本 " : "New version ") + version)
-                .font(.system(size:20, weight:.bold))
-                .padding(.top, 24)
-            Text((zh ? "当前版本 " : "Current version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3"))
-                .foregroundColor(.gray)
-            Divider()
-            ScrollView {
-                Text(notes)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.0, green: 0.45, blue: 1.0), Color(red: 0.05, green: 0.65, blue: 1.0), Color(red: 0.45, green: 0.85, blue: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            Circle().fill(Color.white.opacity(0.14)).frame(width: 280, height: 280).offset(x: 150, y: -320)
+            Circle().fill(Color.cyan.opacity(0.18)).frame(width: 220, height: 220).offset(x: -160, y: 300)
+            VStack(spacing: 16) {
+                ZStack { Circle().fill(Color.white.opacity(0.18)).frame(width: 84, height: 84); Circle().stroke(Color.white.opacity(0.45), lineWidth: 1).frame(width: 84, height: 84); Image(systemName: "arrow.down.circle.fill").font(.system(size: 44)).foregroundColor(.white) }
+                Text((zh ? "发现新版本 " : "New version ") + version).font(.system(size: 26, weight: .bold)).foregroundColor(.white)
+                Text((zh ? "当前版本 " : "Current version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.white.opacity(0.8))
+                ScrollView { Text(notes).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading) }
+                    .padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.16))).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.4), lineWidth: 1))
+                Link(destination: URL(string: link)!) { Text(zh ? "更新" : "Update").font(.headline).foregroundColor(Color(red: 0.0, green: 0.3, blue: 0.9)).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.92))) }
+                Button { dismiss() } label: { Text(zh ? "关闭" : "Close").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.18))).overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1)) }
             }
-            Link(destination: URL(string: link)!) {
-                Text(zh ? "更新" : "Update")
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Capsule().fill(Color.blue))
-            }
-            Button { dismiss() } label: {
-                Text(zh ? "关闭" : "Close")
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Capsule().fill(Color(red: 0.92, green: 0.93, blue: 0.96)))
-            }
+            .padding(24)
         }
-        .padding(24)
     }
 }
 struct QuakeSMSView: UIViewControllerRepresentable {
