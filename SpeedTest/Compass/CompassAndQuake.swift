@@ -654,6 +654,7 @@ QuakeSound.shared.stop();
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
 UNUserNotificationCenter.current().removeAllPendingNotificationRequests();
 UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
+UserDefaults.standard.removeObject(forKey: "quake.arrivedPosted");
 if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") };
 var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? [];
 let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达";

@@ -3944,10 +3944,7 @@ final class NetworkInfo: ObservableObject {
             }
         }
         monitor.start(queue: DispatchQueue(label: "net.monitor"))
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.applyPath(self.monitor.currentPath)
-        }
+        refresh()
         let delegate = LocationDelegate { [weak self] loc in
             DispatchQueue.main.async {
                 self?.coordinates = String(format: "%.6f, %.6f", loc.coordinate.latitude, loc.coordinate.longitude)
@@ -3987,6 +3984,10 @@ final class NetworkInfo: ObservableObject {
         localIP = Self.wifiIPAddress() ?? "—"
         subnetMask = Self.wifiSubnetMask() ?? "—"
         cellularTech = Self.currentCellularTech()
+        if connection == .none || connection == .checking {
+            if localIP != "—" { connection = .wifi }
+            else if cellularTech != "—" { connection = .cellular }
+        }
     }
     func fetchPlaceAndWeather(_ loc: CLLocation) {
         CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] placemarks, _ in
