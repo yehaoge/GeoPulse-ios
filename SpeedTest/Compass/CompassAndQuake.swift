@@ -657,7 +657,7 @@ UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
 UserDefaults.standard.removeObject(forKey: "quake.arrivedPosted");
 if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") };
 var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? [];
-let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short) + "        地震波已到达";
+let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n震源深度" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里\n北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) + "\n地震波已到达\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short);
 if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0);
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
