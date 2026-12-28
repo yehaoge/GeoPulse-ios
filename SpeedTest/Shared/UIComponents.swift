@@ -244,7 +244,7 @@ struct IQ7: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .font(.system(.body, design: .monospaced))
-                        Button { Task { await lookup() } } label: { Text(querying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
+                        Button { Task { await lookup() } } label: { Text(querying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)).padding(.vertical, 12).padding(.leading, 24).contentShape(Rectangle()) }
                         .disabled(querying || input.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     .padding()
@@ -273,7 +273,7 @@ struct IQ7: View {
                             .keyboardType(.phonePad)
                             .autocorrectionDisabled()
                             .font(.system(.body, design: .monospaced))
-                        Button { Task { await lq8() } } label: { Text(phoneQuerying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
+                        Button { Task { await lq8() } } label: { Text(phoneQuerying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)).padding(.vertical, 12).padding(.leading, 24).contentShape(Rectangle()) }
                         .disabled(phoneQuerying || phoneInput.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     .padding()
@@ -299,6 +299,8 @@ struct IQ7: View {
                 }
                 .padding()
             }
+            Button { dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.system(size: 20, weight: .bold)).foregroundColor(.white).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 18).fill(Color.blue)).padding(.horizontal).padding(.bottom, 24)
+            }
             .onAppear {
                 Task { await Self.lp7() }
                 Task { await IPR7.load() }
@@ -311,7 +313,6 @@ struct IQ7: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationViewStyle(.stack)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) { Button { dismiss() } label: { Text(t(.done)).foregroundColor(.black).font(.system(size:20, weight:.bold)) } }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } label: { Text(t(.done)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }

@@ -801,12 +801,12 @@ private func infoRowView(_ item: String) -> some View {
     let main = item.split(separator: "|").first.map(String.init) ?? item
     let lines = main.split(separator: "\n").map(String.init)
     let title = lines.first ?? main
-    let mag = title.split(separator: " ").last.map(String.init) ?? ""
+    let magParts = title.components(separatedBy: "级"); let mag = magParts.count > 1 ? (magParts[0].split(separator: " ").last.map(String.init) ?? "") + "级" : (title.split(separator: " ").last.map(String.init) ?? "")
     return HStack(alignment: .top, spacing: 12) {
         ZStack { Circle().fill(LinearGradient(colors: [Color.red, Color(red: 0.65, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)).frame(width: 56, height: 56); Text(mag).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7) }
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 19, weight: .bold)).foregroundColor(.black)
-            ForEach(Array(lines.dropFirst()), id: \.self) { line in Text(line).font(.system(size: 16)).foregroundColor(Color.black.opacity(0.75)).frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center) }
+            Text(title).font(.system(size: 18, weight: .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true).foregroundColor(.black)
+            ForEach(Array(lines.dropFirst()), id: \.self) { line in Text(line).font(.system(size: 16)).foregroundColor(Color.black.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading) }
         }
         Spacer()
         Image(systemName: "chevron.right").foregroundColor(.gray)

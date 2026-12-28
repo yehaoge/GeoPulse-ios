@@ -221,7 +221,7 @@ struct SpeedPageView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sheet(isPresented: $showIPQuery) { IQ7(lang: lang, initialIP: info.publicIP == "—" ? "" : info.publicIP) }
+            .fullScreenCover(isPresented: $showIPQuery) { IQ7(lang: lang, initialIP: info.publicIP == "—" ? "" : info.publicIP) }
             infoRow("antenna.radiowaves.left.and.right", t(.isp), lang.lang == .zh ? info.isp : info.ispEn)
         }
         .padding()
