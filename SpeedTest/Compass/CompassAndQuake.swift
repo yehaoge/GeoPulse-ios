@@ -450,7 +450,7 @@ DispatchQueue.main.async { quakeItems = items + extra;
                     Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Button { showQuakeDistance = true } label: { Image(systemName: "gearshape.fill").foregroundColor(.yellow).frame(width: 34) }
+                        Button { showQuakeDistance = true } label: { Image(systemName: "gearshape.fill").foregroundColor(.yellow).multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).frame(width: 34) }
                         Text(lang.lang == .zh ? "地震预警" : "Quake Alert").font(.system(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1).fixedSize(horizontal: true, vertical: false).offset(x: 0)
                         Spacer()
                         Toggle("", isOn: Binding(get: { quakeAlert }, set: { value in if value { quakeAlert = true } else { showQuakeOffWarning = true } })).labelsHidden().tint(.red).scaleEffect(1.0)
@@ -736,7 +736,7 @@ struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String
 struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
-func postQuakeNotification(_ text: String, _ countdown: Int) { guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 1 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=1 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") } guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
 struct QuakePageView: View { @ObservedObject var lang: LanguageManager;
 @AppStorage("feature.quakeNotify") private var notify = true;
 @State private var items: [String] = [];
@@ -788,14 +788,14 @@ VStack(alignment:.leading, spacing:10) { HStack { Text(lang.lang == .zh ? "地�
 Spacer();
 Button(lang.lang == .zh ? "清空" : "Clear") { UserDefaults.standard.set([String](), forKey:"quakeRecords");
 items = items }.foregroundColor(.black) };
-ScrollView { VStack(spacing:10) { ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0).foregroundColor(.black).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color(red:1,green:0.92,blue:0.92))) } } }.frame(height:220);
+ScrollView { VStack(spacing:10) { ForEach(UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? [], id:\.self) { Text($0).foregroundColor(.black).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:14).fill(Color(red:1,green:0.95,blue:0.95))) } } }.frame(height:220);
 if (UserDefaults.standard.stringArray(forKey:"quakeRecords") ?? []).isEmpty { Text(lang.lang == .zh ? "暂无记录" : "No records").foregroundColor(.gray) } }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white));
 VStack(alignment:.leading, spacing:10) { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.headline).foregroundColor(.black);
 ScrollView { VStack(spacing:10) { ForEach(items, id:\.self) { item in Button { let parts = item.split(separator:"|");
 if parts.count >= 3 { UserDefaults.standard.set(Double(parts[1]) ?? 0, forKey:"quake.mapLat");
 UserDefaults.standard.set(Double(parts[2]) ?? 0, forKey:"quake.mapLon");
 UserDefaults.standard.set(String(parts[0]), forKey:"quake.mapInfo");
-NotificationCenter.default.post(name: Notification.Name("quakeShowMap"), object: nil) } } label: { Text(item.split(separator:"|").first.map(String.init) ?? item).foregroundColor(.black).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:20).fill(Color(red:1,green:0.92,blue:0.92))) } };
+NotificationCenter.default.post(name: Notification.Name("quakeShowMap"), object: nil) } } label: { Text(item.split(separator:"|").first.map(String.init) ?? item).foregroundColor(.black).frame(maxWidth:.infinity, alignment:.leading).padding(10).background(RoundedRectangle(cornerRadius:20).fill(Color(red:1,green:0.95,blue:0.95))) } };
 if items.isEmpty { Text(lang.lang == .zh ? "加载中…" : "Loading…").foregroundColor(.gray) } } }.frame(height:320) }.frame(maxWidth:.infinity, alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(Color.white))}.padding() } }.onAppear { load();
 if notify { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } }.overlay(Group { if showOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea();
 VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").foregroundColor(.yellow);
