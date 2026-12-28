@@ -1,4 +1,4 @@
-# GeoPulse
+# 地脉/GeoPulse
 
 <p align="center">
   <img src="preview%20image/icon.png" width="320" alt="netcompass 预览图">
