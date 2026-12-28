@@ -24,6 +24,7 @@ targets:
         UIBackgroundModes: [location, audio]
         NSLocationWhenInUseUsageDescription: 用于显示 GPS 经纬度、地图定位、导航和记录行动轨迹
         NSMotionUsageDescription: 用于指南针水平仪和气压
+        NSCameraUsageDescription: 用于轨迹拍照打点
         NSMicrophoneUsageDescription: 用于地图听写搜索地点
         NSSpeechRecognitionUsageDescription: 用于把你说出的地点转成搜索文字
         NSLocationAlwaysAndWhenInUseUsageDescription: 用于后台更新指南针灵动岛、导航和记录行动轨迹

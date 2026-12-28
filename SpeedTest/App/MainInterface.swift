@@ -111,17 +111,6 @@ struct SpeedPageView: View {
             if showNodePicker {
                 ZStack {
                     VStack(spacing: 0) {
-                        HStack {
-                            Spacer()
-                            Button { showNodePicker = false } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.title3)
-                                    .foregroundColor(.secondary)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
                         if nodePickerLevel == 0 {
                             Button {
                                 nodeGroupChina = true
@@ -273,9 +262,13 @@ struct SpeedPageView: View {
             compactSegmented(options: SpeedUnit.allCases.map { ($0.rawValue, $0.label) },
                              selection: $unitRaw)
             Button {
-                nodeGroupChina = node.isChina
-                nodePickerLevel = 0
-                showNodePicker = true
+                if showNodePicker {
+                    showNodePicker = false
+                } else {
+                    nodeGroupChina = node.isChina
+                    nodePickerLevel = 0
+                    showNodePicker = true
+                }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "server.rack")
@@ -562,6 +555,10 @@ struct ContentView: View {
             aboutSheet.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach([(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
+        .onChange(of: navMgr.navigating) { navigating in
+            func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
+            DispatchQueue.main.async { UIApplication.shared.windows.forEach { hideTabBars($0) } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
         .onChange(of: selectedTab) { t in AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t != 3 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() } }
@@ -733,14 +730,16 @@ struct ContentView: View {
             ("地震预警", "中国地震台网和 USGS 地震信息，提醒距离可选择和自定义，倒计时、声音、震动、灵动岛、锁屏实时活动和通知提醒，地震避险要点，紧急联系人短信，记录只保存在本机。"),
             ("网络测速", "最高支持 10000 Mbps（10 Gbps），支持下载、上传、延迟、抖动与丢包检测，国内自动、移动、联通、电信、广电、教育网和全球 190 个国家/地区、14794 条节点路线，优先最快路线，下载 HTTP 多线程、上传 HTTP 多线程 POST，并发 48 线程 GET，采样 100 ms，测试时长 15 秒，延迟 TCP 独立测试，Mbps / MB/s 单位切换，IP 信息（连接类型、本地 IP、子网掩码、公网 IPv4/IPv6、出口地区、运营商），历史记录和趋势图。"),
             ("指南针", "苹果风格刻度盘、十六方位、锁定目标方向、牛眼/管式水平仪、日出日落方向和时间、太阳当前位置、月出月落月相、黄金时刻、真北磁北磁偏角、海拔、气压、定位精度、GPS 经纬度、位置（在线优先，离线可用），点按复制经纬度和位置，GPS 速度（公里/英里切换），天气（中国中央气象台，国外 Open-Meteo，含湿度、风向、降水量，国内空气质量用国家环境空气质量监测网，国外用 Open-Meteo，风盘、紫外线指数和体感温度用 Open-Meteo）。"),
+            ("地图", "苹果风格地图，搜索地点或经纬度、语音听写搜索、Siri 建议、最近搜索，家/工作/添加置顶地点，标记位置，地点详情，探索/驾车/公共交通/卫星模式，驾车和步行路线选择与导航、偏离自动重新规划、语音播报、超速提醒、夜间深色、停车和服务区图标、共享到达时间，测速摄像头和红绿灯提醒、限速、路况拥堵颜色（红堵黄慢绿通畅）、目的地天气（下雨提前提醒），行动轨迹记录、出行记录，指南/常用/我的地点收藏，指南针和速度图标，横屏左侧面板，内地坐标 GCJ-02、港澳台和国外 WGS-84 自动切换。"),
             ("查询", "IP 和手机号码归属地查询，支持离线查询，国际手机号也能查，带区号可识别国家。"),
-            ("其他", "首页 / 指南针 / 设置三个页面，钴蓝液态玻璃风格界面，中英文切换，灵动岛显示（大岛方向、水平仪、速度、海拔、气压、经纬度、位置可开关，经纬度和位置默认关闭；小岛指南针、速度、指南针/速度打勾选择；自动检测手机是否支持灵动岛），支持 iOS 15 及以上。")
+            ("其他", "地震 / 指南针 / 测速 / 地图 / 设置五个页面，钴蓝液态玻璃风格界面，中英文切换，灵动岛显示（大岛方向、水平仪、速度、海拔、气压、经纬度、位置可开关，经纬度和位置默认关闭；小岛指南针、速度、指南针/速度打勾选择；自动检测手机是否支持灵动岛），支持 iOS 15 及以上。")
         ] : [
             ("Earthquake", "China Earthquake Networks Center and USGS data, selectable and custom alert distance, countdown, sound, vibration, Dynamic Island, lock-screen Live Activity and notifications, safety tips, emergency-contact SMS, records stored only on device."),
             ("Speed Test", "Up to 10000 Mbps (10 Gbps), download, upload, latency, jitter and packet loss tests, domestic and global nodes in 190 countries/regions and 14794 lines with fastest-route selection, 48 download and 48 upload connections, Mbps / MB/s switching, history and trend chart."),
             ("Compass", "Apple-style dial, sixteen-point direction, target-direction lock, bullseye/tube level, sunrise/sunset direction and times, current sun position, moonrise/moonset and phase, golden hour, true/magnetic north and declination, altitude, pressure, location accuracy, GPS coordinates, place (online first, offline available), tap to copy coordinates and place, GPS speed (km/mi switching), weather (NMC in China, Open-Meteo abroad, with humidity, wind and rainfall, air quality from China national monitoring stations, UV index and feels-like temperature from Open-Meteo)."),
+            ("Map", "Apple-style map with place and coordinate search, voice dictation, Siri Suggestions, recent searches, pinned home/work places, marked locations, place details, Explore/Driving/Transit/Satellite modes, driving and walking route choices and navigation with automatic rerouting, voice guidance, overspeed alerts, night mode, parking and service-area icons, share ETA, speed-camera and traffic-light reminders, speed limit, traffic and destination weather with rain alerts, track recording, trip records, guides/favourites, compass and speed badges, landscape side panel, GCJ-02 coordinates in mainland China and WGS-84 in Hong Kong, Macau, Taiwan and abroad."),
             ("Lookup", "IP and phone number lookup with offline support and international country-code recognition."),
-            ("More", "Home / Compass / Settings tabs, cobalt liquid-glass interface, Chinese/English switching, Dynamic Island display (expanded toggles for direction, level, speed, altitude, pressure, coordinates and place, coordinates and place off by default; compact compass, speed or compass/speed checkmark modes; automatic support detection), iOS 15 and above.")
+            ("More", "Earthquake / Compass / Speed / Map / Settings tabs, cobalt liquid-glass interface, Chinese/English switching, Dynamic Island display (expanded toggles for direction, level, speed, altitude, pressure, coordinates and place, coordinates and place off by default; compact compass, speed or compass/speed checkmark modes; automatic support detection), iOS 15 and above.")
         ]
         return VStack(spacing: 0) {
             ScrollView {
