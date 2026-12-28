@@ -354,6 +354,7 @@ struct CV7: View {
     }
     private func tt7(_ t: Double) -> String { let dev: Double = hd7; let aligned: Bool = abs(dev) < 3; if lang.lang == .zh { return aligned ? "目标 \(Int(t))° · 已对准" : "目标 \(Int(t))° · 偏离 \(Int(abs(dev)))°，向\(dev > 0 ? "右" : "左")转" }; return aligned ? "Target \(Int(t))° · Aligned" : "Target \(Int(t))° · Off by \(Int(abs(dev)))°, turn \(dev > 0 ? "right" : "left")" }
     var placeText: String = "—"
+    private func dirName(_ az: Double) -> String { let zh = ["北","北偏东","东北","东偏北","东","东偏南","东南","南偏东","南","南偏西","西南","西偏南","西","西偏北","西北","北偏西"]; let en = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"]; let idx = Int((az + 45.0 / 4.0) / (45.0 / 2.0)) % 16; return lang.lang == .zh ? zh[idx] : en[idx] }
     private var sun: (rise: String, set: String, length: String, riseAz: Double, setAz: Double, golden: String, curAz: Double, curAlt: Double)? {
         let lat = compass.latitude, lon = compass.longitude
         if lat == 0 && lon == 0 { return nil }
@@ -384,7 +385,7 @@ struct CV7: View {
         if curAz >= 360 { curAz -= 360 }
         return (fmt(riseMin), fmt(setMin), String(format: "%d:%02d", len / 60, len % 60), az, 360 - az, fmt(setMin - 46), curAz, curAlt)
     }
-    private var moon: (rise: String, set: String, phase: String)? {
+    private var moon: (rise: String, set: String, phase: String, riseDir: String, setDir: String)? {
         if compass.latitude == 0 && compass.longitude == 0 { return nil }
         let synodic = 29.530588853
         let known = Date(timeIntervalSince1970: 947182440)
@@ -396,7 +397,38 @@ struct CV7: View {
         let namesZh = ["新月", "娥眉月", "上弦月", "盈凸月", "满月", "亏凸月", "下弦月", "残月"]
         let namesEn = ["New", "Crescent", "First Quarter", "Gibbous", "Full", "Gibbous", "Last Quarter", "Crescent"]
         let idx = Int((age / synodic * 8).rounded()) % 8
-        return (fmt(rise), fmt(rise + 745), lang.lang == .zh ? namesZh[idx] : namesEn[idx])
+        let cal = Calendar.current; let doy = Double(cal.ordinality(of: .day, in: .year, for: Date()) ?? 1)
+        let sunLon = (280.46 + 0.9856474 * doy).truncatingRemainder(dividingBy: 360)
+        let moonLon = (sunLon + age * 360 / synodic) * Double.pi / 180
+        let moonDec = asin(sin(23.44 * Double.pi / 180) * sin(moonLon))
+        let latRad = compass.latitude * Double.pi / 180
+        let cosAz = sin(moonDec) / cos(latRad)
+        let riseAz = acos(min(1, max(-1, cosAz))) * 180 / Double.pi
+        return (fmt(rise), fmt(rise + 745), lang.lang == .zh ? namesZh[idx] : namesEn[idx], dirName(riseAz), dirName(360 - riseAz))
+    }
+
+    private var galaxy: (dir: String, az: Double, best: String, alt: Double)? {
+        let lat = compass.latitude, lon = compass.longitude
+        if lat == 0 && lon == 0 { return nil }
+        let now = Date()
+        let jd = now.timeIntervalSince1970 / 86400 + 2440587.5
+        let t = (jd - 2451545.0) / 36525
+        var gmst = 280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * t * t
+        gmst = gmst.truncatingRemainder(dividingBy: 360); if gmst < 0 { gmst += 360 }
+        var lst = gmst + lon; lst = lst.truncatingRemainder(dividingBy: 360); if lst < 0 { lst += 360 }
+        let ra = 266.405, dec = -28.936
+        var ha = lst - ra; while ha > 180 { ha -= 360 }; while ha < -180 { ha += 360 }
+        let latRad = lat * Double.pi / 180, decRad = dec * Double.pi / 180, haRad = ha * Double.pi / 180
+        let alt = asin(sin(decRad) * sin(latRad) + cos(decRad) * cos(latRad) * cos(haRad)) * 180 / Double.pi
+        var az = atan2(sin(haRad), cos(haRad) * sin(latRad) - tan(decRad) * cos(latRad)) * 180 / Double.pi + 180
+        if az >= 360 { az -= 360 }; if az < 0 { az += 360 }
+        var diff = ra - lst; while diff < 0 { diff += 360 }
+        let bestDate = now.addingTimeInterval(diff / 15 * 3600)
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        let dirsZh = ["北","北偏东","东北","东偏北","东","东偏南","东南","南偏东","南","南偏西","西南","西偏南","西","西偏北","西北","北偏西"]
+        let dirsEn = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"]
+        let idx = Int((az + 45.0 / 4.0) / (45.0 / 2.0)) % 16
+        return (lang.lang == .zh ? dirsZh[idx] : dirsEn[idx], az, f.string(from: bestDate), alt)
     }
     func fq7() { guard let url = URL(string: NCVault.s(16227)) else { return };
 URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return };
@@ -511,6 +543,9 @@ DispatchQueue.main.async { quakeItems = items + extra;
                             Image(systemName: "moon.fill").font(.system(size: 24)).foregroundColor(.white).rotationEffect(.degrees(compass.heading - (sun.curAz + 180).truncatingRemainder(dividingBy: 360))).offset(y: -118).rotationEffect(.degrees((sun.curAz + 180).truncatingRemainder(dividingBy: 360)))
                             Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(.yellow).offset(y: -118).rotationEffect(.degrees(sun.curAz))
                         }
+                        if let galaxy = galaxy {
+                            Image(systemName: "sparkles").font(.system(size: 24)).foregroundColor(Color(red: 0.75, green: 0.9, blue: 1.0)).offset(y: -118).rotationEffect(.degrees(galaxy.az))
+                        }
                     }.rotationEffect(.degrees(-compass.heading)).animation(nil, value: compass.heading)
                     if targetHeading != nil && abs(hd7) > 0.5 {
                         Path { p in
@@ -572,19 +607,28 @@ EmptyView() }
                 if let sun = sun {
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "日出" : "Sunrise").foregroundColor(.white); Text(sun.rise).foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "日落" : "Sunset").foregroundColor(.white); Text(sun.set).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "日出" : "Sunrise").foregroundColor(.white); Text("\(sun.rise) \(dirName(sun.riseAz))").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "日落" : "Sunset").foregroundColor(.white); Text("\(sun.set) \(dirName(sun.setAz))").foregroundColor(.white) }.frame(maxWidth: .infinity)
                     VStack { Text(lang.lang == .zh ? "黄金时刻" : "Golden Hour").foregroundColor(.white); Text(sun.golden).foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
                 if let moon = moon {
                 MetricTapBounce(shrink: 0.98) {
                 HStack {
-                    VStack { Text(lang.lang == .zh ? "月出" : "Moonrise").foregroundColor(.white); Text(moon.rise).foregroundColor(.white) }.frame(maxWidth: .infinity)
-                    VStack { Text(lang.lang == .zh ? "月落" : "Moonset").foregroundColor(.white); Text(moon.set).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "月出" : "Moonrise").foregroundColor(.white); Text("\(moon.rise) \(moon.riseDir)").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "月落" : "Moonset").foregroundColor(.white); Text("\(moon.set) \(moon.setDir)").foregroundColor(.white) }.frame(maxWidth: .infinity)
                     VStack { Text(lang.lang == .zh ? "月相" : "Phase").foregroundColor(.white); Text(moon.phase).foregroundColor(.white) }.frame(maxWidth: .infinity)
                 }.padding().liquidGlass(corner: 20)
                 }
+                }
+                }
+                if let galaxy = galaxy {
+                MetricTapBounce(shrink: 0.98) {
+                HStack {
+                    VStack { Text(lang.lang == .zh ? "银河方向" : "Milky Way").foregroundColor(.white); Text("\(galaxy.dir) \(Int(galaxy.az.rounded()))°").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "最佳时间" : "Best Time").foregroundColor(.white); Text(galaxy.best).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                    VStack { Text(lang.lang == .zh ? "银河高度" : "Altitude").foregroundColor(.white); Text("\(Int(galaxy.alt.rounded()))°").foregroundColor(.white) }.frame(maxWidth: .infinity)
+                }.padding().liquidGlass(corner: 20)
                 }
                 }
                 MetricTapBounce(shrink: 0.98) {
