@@ -775,6 +775,7 @@ struct QP7: View { @ObservedObject var lang: LanguageManager;
 @AppStorage("feature.quakeNotify") private var notify = true;
 @State private var items: [String] = [];
 @State private var showAlert = false;
+@State private var showSOS = false;
 @State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius");
 @State private var custom = "";
 @State private var showSafetyDetail = false;
@@ -918,6 +919,13 @@ var body: some View {
                         .background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 1, green: 0.25, blue: 0.25), Color(red: 0.85, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)))
                         .contentShape(RoundedRectangle(cornerRadius: 28))
                 }.buttonStyle(.plain)
+                Button { showSOS = true } label: {
+                    HStack { Spacer(); Text(lang.lang == .zh ? "SOS 紧急求救" : "SOS Emergency").font(.system(size: 24, weight: .bold)); Spacer(); Image(systemName: "chevron.right") }
+                        .foregroundColor(.red).padding(.vertical, 18).padding(.horizontal, 20)
+                        .background(RoundedRectangle(cornerRadius: 28).fill(Color.white))
+                        .contentShape(RoundedRectangle(cornerRadius: 28))
+                }.buttonStyle(.plain)
+                .sheet(isPresented: $showSOS) { SOSPage(lang: lang) }
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) { ZStack { Image(systemName: "shield.fill").font(.system(size: 30)).foregroundColor(.red); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Spacer(); Button { showSafetyDetail.toggle() } label: { HStack(spacing: 4) { Text(lang.lang == .zh ? "查看详情" : "Details"); Image(systemName: "chevron.right") }.font(.system(size: 17)).foregroundColor(.gray).contentShape(Rectangle()) }.buttonStyle(.plain) }
                     HStack(spacing: 8) {
@@ -973,6 +981,16 @@ Button { showOffWarning=false } label: { Text("否").font(.system(size:20,weight
             }
         }
     }
+}
+struct SOSPage: View { @ObservedObject var lang: LanguageManager; @Environment(\.presentationMode) var presentationMode; @State private var showSMS = false
+    var body: some View { ZStack { Color(red: 0.75, green: 0, blue: 0).ignoresSafeArea(); VStack(spacing: 24) {
+        Text(lang.lang == .zh ? "紧急求救" : "Emergency").font(.system(size: 36, weight: .bold)).foregroundColor(.white)
+        ZStack { Circle().fill(Color.white).frame(width: 200, height: 200); Text("SOS").font(.system(size: 64, weight: .bold)).foregroundColor(.red) }
+        Text(lang.lang == .zh ? "点下面发位置给家人" : "Send your location to family").font(.system(size: 20)).foregroundColor(.white)
+        Text(CM7.shared.place).foregroundColor(.white)
+        Button { if MFMessageComposeViewController.canSendText() { showSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(maxWidth: .infinity).padding(.vertical, 18).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size: 20, weight: .bold)).foregroundColor(.white).background(Capsule().fill(Color.green)).contentShape(Capsule()).padding(.horizontal, 30)
+        Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.buttonStyle(.plain).padding(.horizontal, 30)
+    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: "紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") } }
 }
 struct QuakeAlertPage: View {
     @Binding var countdown: Int

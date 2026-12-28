@@ -1019,13 +1019,7 @@ struct MP7: View {
                                     } else {
                                         VStack(spacing: 0) {
                                             ForEach(Array(searchHistory.enumerated()), id: \.offset) { _, item in
-                                                HStack(spacing: 12) {
-                                                    SearchIcon().frame(width: 34, height: 34).background(Circle().fill(Color.gray.opacity(0.12)))
-                                                    Button { query = item; searchFocused = false; sheetLevel = 1; search() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }
-                                                    Button { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed"); showToast(zh ? "已删除" : "Removed") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                                                }
-                                                .padding(.vertical, 8)
-                                                if item != searchHistory.last { Divider().padding(.leading, 46) }
+                                                recentSearchRow(item)
                                             }
                                         }
                                         .padding(.horizontal, 14).padding(.vertical, 6)
@@ -2223,6 +2217,15 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    @ViewBuilder func recentSearchRow(_ item: String) -> some View {
+        HStack(spacing: 12) {
+            SearchIcon().frame(width: 34, height: 34).background(Circle().fill(Color.gray.opacity(0.12)))
+            Button { query = item; searchFocused = false; sheetLevel = 1; search() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }
+            Button { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed"); showToast(zh ? "已删除" : "Removed") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
+        }
+        .padding(.vertical, 8)
+        if item != searchHistory.last { Divider().padding(.leading, 46) }
     }
     @ViewBuilder func trackHistoryRow(_ index: Int, _ element: String) -> some View {
         let parts: [String] = element.split(separator: "|", maxSplits: 8).map(String.init)
