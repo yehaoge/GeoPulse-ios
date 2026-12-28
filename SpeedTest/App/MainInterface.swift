@@ -91,13 +91,14 @@ struct ContentView: View {
                         .background(RoundedRectangle(cornerRadius: 7).fill(selection.wrappedValue == opt.0
                                     ? Color.white.opacity(0.75) : Color.clear))
                         .foregroundColor(Color.primary)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(2)
         .frame(width: 132)
-        .background(RoundedRectangle(cornerRadius:9).fill(Color.white.opacity(0.5)))
+        .liquidGlass(corner: 9)
     }
     var body: some View {
         ZStack(alignment:.bottom) { TabView(selection: $selectedTab) {
@@ -181,7 +182,7 @@ struct ContentView: View {
     private var speedBody: some View {
         Group {
             ScrollView {
-                LazyVStack(spacing: 10) {
+                VStack(spacing: 10) {
                     HStack {
                         Text(lang.lang == .zh ? "网络测速" : "Speed Test").font(.system(size:28, weight:.bold)).foregroundColor(.white)
                         Spacer()
@@ -189,7 +190,7 @@ struct ContentView: View {
                             ZStack {
                                 RefreshCircleBackground().frame(width: 44, height: 44).allowsHitTesting(false)
                                 Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .bold)).foregroundColor(.black).rotationEffect(.degrees(info.isRefreshing ? 360 : 0)).animation(info.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: info.isRefreshing)
-                            }.frame(width: 44, height: 44)
+                            }.frame(width: 44, height: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
                     gaugeSection
@@ -213,7 +214,7 @@ struct ContentView: View {
                     Circle().fill(RadialGradient(colors: [Color(red: 0.45, green: 0.70, blue: 1.0).opacity(0.55), Color(red: 0.45, green: 0.70, blue: 1.0).opacity(0.0)], center: .center, startRadius: 0, endRadius: 260)).frame(width: 520, height: 520).offset(x: 220, y: -420)
                     Circle().fill(RadialGradient(colors: [Color(red: 0.60, green: 0.82, blue: 1.0).opacity(0.50), Color(red: 0.60, green: 0.82, blue: 1.0).opacity(0.0)], center: .center, startRadius: 0, endRadius: 280)).frame(width: 560, height: 560).offset(x: -240, y: 480)
                     Circle().fill(RadialGradient(colors: [Color.white.opacity(0.65), Color.white.opacity(0.0)], center: .center, startRadius: 0, endRadius: 210)).frame(width: 420, height: 420).offset(x: -180, y: -80)
-                }.ignoresSafeArea()
+                }.ignoresSafeArea().allowsHitTesting(false)
             )
             .navigationBarHidden(true)
         }
@@ -226,13 +227,18 @@ struct ContentView: View {
         .overlay {
             if showNodePicker {
                 ZStack {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.001))
-                        .ignoresSafeArea()
-                        .onTapGesture {
-                            showNodePicker = false
-                        }
                     VStack(spacing: 0) {
+                        HStack {
+                            Spacer()
+                            Button { showNodePicker = false } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.title3)
+                                    .foregroundColor(.secondary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                         if nodePickerLevel == 0 {
                             Button {
                                 nodeGroupChina = true
@@ -310,7 +316,7 @@ struct ContentView: View {
                             .frame(height: 340)
                         }
                     }
-                    .frame(width: 300, height: nodePickerLevel == 0 ? 120 : (nodeGroupChina ? 380 : 430), alignment: .top)
+                    .frame(width: 300, height: nodePickerLevel == 0 ? 164 : (nodeGroupChina ? 424 : 474), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: 20).fill(.ultraThinMaterial))
                     
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
@@ -519,6 +525,7 @@ struct ContentView: View {
                         .font(.caption2)
                         .foregroundColor(Color.secondary.opacity(0.6))
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $showIPQuery) { IQ7(lang: lang, initialIP: info.publicIP == "—" ? "" : info.publicIP) }
@@ -536,7 +543,6 @@ struct ContentView: View {
                 .font(.system(.body, design: .monospaced))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .textSelection(.enabled)
         }
         .font(.subheadline)
     }
@@ -580,12 +586,14 @@ struct ContentView: View {
                 .padding(.vertical, 9)
                 .background(Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.50), Color.white.opacity(0.28), Color(red: 0.55, green: 0.75, blue: 1.0).opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.85), Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.45), Color.white.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3).allowsHitTesting(false))
+                .contentShape(Capsule())
             }
+            .buttonStyle(.plain)
             .disabled(engine.isRunning)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical)
-        .background(RoundedRectangle(cornerRadius:16).fill(Color.white.opacity(0.25)))
+        .liquidGlass(corner: 16)
     }
     // 四项指标
     private var metricsRow: some View {
@@ -629,13 +637,14 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: engine.isRunning ? [Color.red.opacity(0.75), Color.red] : [Color(red: 0.35, green: 0.65, blue: 1.0), Color(red: 0.0, green: 0.35, blue: 0.95)], startPoint: .top, endPoint: .bottom)))
+                .contentShape(RoundedRectangle(cornerRadius: 28))
                 .shadow(color: Color.blue.opacity(0.25), radius: 10, x: 0, y: 5)
         }
         .buttonStyle(.plain)
     }
     // 历史记录
     private var historySection: some View {
-        LazyVStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(t(.history)).font(.headline)
                 Spacer()

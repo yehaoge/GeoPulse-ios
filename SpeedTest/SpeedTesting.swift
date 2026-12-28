@@ -2530,6 +2530,11 @@ final class SpeedTestEngine: ObservableObject {
         liveSpeed = 0; progress = 0; speedHistory = []
         autoDownloadURLs = []
         autoUploadURLs = []
+        guard NCVault.table.count >= 16235 else {
+            errorDetail = "数据未解密"
+            phase = .idle
+            return
+        }
         do {
             phase = .ping
             try await runPing(gen: gen)
@@ -3935,34 +3940,14 @@ final class NetworkInfo: ObservableObject {
     init() {
         monitor.pathUpdateHandler = { [weak self] path in
             DispatchQueue.main.async {
-                guard let self else { return }
-                if path.status != .satisfied {
-                    self.connection = .none
-
-                    self.publicIP = "—"
-                    self.ipv6 = "—"
-                    self.region = "—"
-                    self.node = "—"
-                    self.location = "—"
-                    self.locationEn = "—"
-                    self.isp = "—"
-                    self.ispEn = "—"
-                    self.countryCode = ""
-                } else if path.usesInterfaceType(.wifi) {
-                    self.connection = .wifi
-                } else if path.usesInterfaceType(.cellular) {
-                    self.connection = .cellular
-                } else if path.usesInterfaceType(.wiredEthernet) {
-                    self.connection = .wired
-                } else {
-                    self.connection = .other
-                }
-                self.localIP = Self.wifiIPAddress() ?? "—"
-                self.subnetMask = Self.wifiSubnetMask() ?? "—"
-                self.cellularTech = Self.currentCellularTech()
+                self?.applyPath(path)
             }
         }
         monitor.start(queue: DispatchQueue(label: "net.monitor"))
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.applyPath(self.monitor.currentPath)
+        }
         let delegate = LocationDelegate { [weak self] loc in
             DispatchQueue.main.async {
                 self?.coordinates = String(format: "%.6f, %.6f", loc.coordinate.latitude, loc.coordinate.longitude)
@@ -3978,6 +3963,31 @@ final class NetworkInfo: ObservableObject {
         fetchWiFiName()
     }
     func fetchWiFiName() {}
+    func applyPath(_ path: NWPath) {
+        if path.status != .satisfied {
+            connection = .none
+            publicIP = "—"
+            ipv6 = "—"
+            region = "—"
+            node = "—"
+            location = "—"
+            locationEn = "—"
+            isp = "—"
+            ispEn = "—"
+            countryCode = ""
+        } else if path.usesInterfaceType(.wifi) {
+            connection = .wifi
+        } else if path.usesInterfaceType(.cellular) {
+            connection = .cellular
+        } else if path.usesInterfaceType(.wiredEthernet) {
+            connection = .wired
+        } else {
+            connection = .other
+        }
+        localIP = Self.wifiIPAddress() ?? "—"
+        subnetMask = Self.wifiSubnetMask() ?? "—"
+        cellularTech = Self.currentCellularTech()
+    }
     func fetchPlaceAndWeather(_ loc: CLLocation) {
         CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] placemarks, _ in
             guard let pm = placemarks?.first else { return }
@@ -4023,6 +4033,7 @@ final class NetworkInfo: ObservableObject {
     }
     func refresh() {
         isRefreshing = true
+        applyPath(monitor.currentPath)
         locationManager.requestLocation()
         fetchWiFiName()
         localIP = Self.wifiIPAddress() ?? "—"
@@ -4058,7 +4069,13 @@ final class NetworkInfo: ObservableObject {
         var req = URLRequest(url: url)
         req.timeoutInterval = timeout
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        return try? await URLSession.shared.data(for: req).0
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout
+        config.waitsForConnectivity = false
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        return try? await session.data(for: req).0
     }
 
     func fetchPublicInfo() {
