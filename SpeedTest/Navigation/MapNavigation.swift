@@ -1117,7 +1117,7 @@ sheetLevel = 0 } else { showToast(zh ? "还没保存停车位置" : "No parking 
 Button { showHUD = true } label: { Text("HUD").frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12)));
 Button { arrivalRemind.toggle();
 UserDefaults.standard.set(arrivalRemind, forKey: "mapArrivalRemind");
-showToast(arrivalRemind ? "到达提醒已开" : "到达提醒已关") } label: { Text((zh ? "到达提醒 " : "Arrival ") + (arrivalRemind ? "✓" : "")).frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12)));
+showToast(arrivalRemind ? "到达提醒已开" : "到达提醒已关") } label: { Text(arrivalReminderTitle).frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12)));
 Button { query = zh ? "加油站" : "gas station";
 search() } label: { Text(zh ? "沿途加油站" : "Gas stations").frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12)));
 Button { query = zh ? "充电桩" : "EV charging";
@@ -2205,6 +2205,7 @@ if saved != tripRecords { tripRecords = saved } }
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
     }
+    var arrivalReminderTitle: String { if zh { return arrivalRemind ? "到达提醒 ✓" : "到达提醒" } else { return arrivalRemind ? "Arrival ✓" : "Arrival" } }
     @ViewBuilder func siriRow(_ viewed: MapSearchResult) -> some View {
         Text(zh ? "Siri 建议" : "Siri Suggestions").font(.system(size:20, weight:.bold))
         HStack(spacing: 12) {
