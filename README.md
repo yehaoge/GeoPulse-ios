@@ -7,9 +7,9 @@
 <h1 align="center">GeoPulse</h1>
 
 ## 软件介绍/Description
-一款简洁的 iOS 网络测速工具，最高支持 10000 Mbps（10 Gbps）高速网络测试，支持下载、上传、延迟、抖动与丢包检测，带苹果风格指南针、牛眼/管状水平仪，可显示航向、天气、风盘、空气质量、地震预警与地震信息、GPS 速度、日出日落、太阳当前位置、月出月落月相、黄金时刻、真北磁北磁偏角、海拔、气压、经纬度和位置，支持 IP 和手机号码归属地查询及离线查询，支持灵动岛和锁屏实时活动，界面干净清爽，无多余干扰，支持在 iOS 15 及以上版本安装。
+GeoPulse（地脉）是一款集地震预警、指南针、网络测速与地图导航于一体的 iOS 工具，最高支持 10000 Mbps（10 Gbps）高速网络测试，支持下载、上传、延迟、抖动与丢包检测，带苹果风格指南针、牛眼/管状水平仪，可显示航向、天气、风盘、空气质量、地震预警与地震信息、GPS 速度、日出日落、太阳当前位置、月出月落月相、黄金时刻、真北磁北磁偏角、海拔、气压、经纬度和位置，支持 IP 和手机号码归属地查询及离线查询，带苹果风格地图：搜索、标记、收藏指南、驾车/步行导航、路况拥堵颜色（红堵黄慢绿通畅）、测速摄像头与红绿灯提示、限速与超速语音、夜间深色、停车位置找车、HUD 抬头显示、到达提醒、沿途加油站/充电桩搜索、行动轨迹与出行记录、轨迹回放、分享位置，支持灵动岛和锁屏实时活动，界面干净清爽，无多余干扰，支持在 iOS 15 及以上版本安装。
 
-A clean network speed test tool for iOS, supporting up to 10000 Mbps (10 Gbps). Measure download, upload, latency, jitter and packet loss, with an Apple-style compass and bullseye/tube level, showing heading, weather, wind dial, air quality, earthquake alerts and information, GPS speed, sunrise and sunset, current sun position, moonrise/moonset and phase, golden hour, true/magnetic north and declination, altitude, pressure, coordinates and place, plus online/offline IP and phone number lookup, with Dynamic Island and Lock Screen Live Activity support. Neat, clutter-free interface. Supports installation on iOS 15 and above.
+GeoPulse is an iOS app combining earthquake alerts, compass, network speed test and map navigation, supporting up to 10000 Mbps (10 Gbps). Measure download, upload, latency, jitter and packet loss, with an Apple-style compass and bullseye/tube level, showing heading, weather, wind dial, air quality, earthquake alerts and information, GPS speed, sunrise and sunset, current sun position, moonrise/moonset and phase, golden hour, true/magnetic north and declination, altitude, pressure, coordinates and place, plus online/offline IP and phone number lookup and an Apple-style map with search, pins, guides, driving/walking navigation, traffic colours, camera and traffic-light hints, speed-limit and overspeed voice, night mode, parking finder, HUD, arrival reminder, gas/charging search, track and trip records, track replay and location sharing, with Dynamic Island and Lock Screen Live Activity support. Neat, clutter-free interface. Supports installation on iOS 15 and above.
 ## 功能/Features
 - 下载速度测试：多线路并行下载，优先选择最快路线
 - 上传速度测试：多线路并行上传
@@ -221,9 +221,10 @@ A clean network speed test tool for iOS, supporting up to 10000 Mbps (10 Gbps). 
 - IP 地址和手机号码归属地查询，支持国际号码识别，国内 IP 和手机号码都可以离线查询
 - 历史记录、趋势图、最高 / 最低 / 平均对比
 - 下载、上传结束时短暂停留显示最终结果
-- 首页 / 指南针 / 设置三个页面，钴蓝液态玻璃风格界面
 - 天气：温度、湿度、降水量、空气质量、紫外线、体感温度、风盘（风速、阵风、风向）
-- 地震预警与地震信息：倒计时、声音、震动、灵动岛和锁屏提示
+- 地震预警与地震信息：提醒距离可选、倒计时、声音、震动、灵动岛和锁屏提示、紧急联系人短信、地震波已到达记录、点地震信息在地图查看震中
+- 地图导航：搜索、标记、收藏指南、驾车/步行导航、路线选择、路况拥堵颜色（红堵黄慢绿通畅）、测速摄像头与红绿灯提示、限速与超速语音、夜间深色、目的地天气、停车位置找车、HUD 抬头显示、到达提醒、沿途加油站/充电桩搜索、分享位置
+- 行动轨迹与出行记录：距离、时间、平均/最高速度、步数、爬升、每公里分段、轨迹回放、GPX 导入导出
 - GPS 速度：公里 / 英里切换
 - 灵动岛和锁屏实时活动：指南针、速度、海拔、气压、经纬度、位置、天气可显示
 - 设置：语言切换（跟随系统 / 中文 / 英文）、显示设置
@@ -455,14 +456,14 @@ Download the IPA and sign it for installation using AltStore or Sideloadly
 
 ## 免责声明/Disclaimer
 
-Netcompass 是第三方网络测速与指南针工具，本身不提供网络服务。测速节点取自公开第三方来源，节点可用性与测速准确性不作保证；天气预报、地震信息等数据来自第三方公开接口，仅供参考。
+GeoPulse（地脉）是第三方工具，本身不提供网络、地图、天气或地震监测服务。测速节点、地图、天气、地震等数据来自第三方公开来源，仅供参考，准确性、完整性和及时性不作保证。地震预警受网络、定位、系统权限和数据源延迟影响，可能延迟、漏报或误报，不能代替官方预警和应急信息，请以官方发布为准。导航与轨迹仅供参考，驾驶时请遵守交通法规，注意安全，不要操作手机。
 
-源代码使用 GPL-3.0 许可证开源，修改后发布必须公开源代码。节点、IP 查询与天气等接口数据经加密保护，不随仓库公开。
+源代码使用 GPL-3.0 许可证开源，修改后发布必须公开源代码。节点、接口等重要数据经加密保护，不随仓库公开。
 
-使用本软件产生的流量费用、数据损失或其他后果，由使用者自行承担，开发者不承担责任。请遵守当地法律法规，禁止违规使用。如节点链接涉及侵权，请联系作者，核实后及时删除。
+使用本软件产生的流量费用、数据损失或其他后果，由使用者自行承担，开发者不承担责任。请遵守当地法律法规，禁止违规使用。如内容涉及侵权，请联系作者，核实后及时删除。
 
-Netcompass is a third-party network speed test and compass tool and does not itself provide network services. Test nodes come from public third-party sources; node availability and test accuracy are not guaranteed. Weather, earthquake and other data come from third-party public APIs and are for reference only.
+GeoPulse is a third-party tool and does not itself provide network, map, weather or earthquake monitoring services. Speed test nodes, map, weather, earthquake and other data come from third-party public sources and are for reference only; accuracy, completeness and timeliness are not guaranteed. Earthquake alerts may be delayed, missed or false due to network, location, system permissions and data-source latency, and cannot replace official warnings or emergency information. Navigation and tracks are for reference only; obey traffic laws, drive safely and do not operate your phone while driving.
 
-The source code is open source under the GPL-3.0 license; modified versions must be released with source code. Node, IP lookup, weather and other API data are encrypted and are not published with this repository.
+The source code is open source under the GPL-3.0 license; modified versions must be released with source code. Nodes, APIs and other important data are encrypted and are not published with this repository.
 
-Any data charges, data loss or other consequences arising from use of this software are borne by the user; the developer accepts no liability. Please comply with local laws and regulations; unlawful use is prohibited. If any node link infringes your rights, please contact the author and it will be removed promptly after verification.
+Any data charges, data loss or other consequences arising from use of this software are borne by the user; the developer accepts no liability. Please comply with local laws and regulations; unlawful use is prohibited. If any content infringes your rights, please contact the author and it will be removed promptly after verification.
