@@ -78,7 +78,7 @@ UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown");
 postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", c);
 AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
 AudioServicesPlaySystemSound(1520);
-if c - 1 == 0 { QuakeSound.shared.play() };
+
 if c - 1 <= 1 { self?.pushIsland(force: true) } } };
 self?.pushIsland() } };
 if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") { manager.requestAlwaysAuthorization();
@@ -736,7 +736,7 @@ struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String
 struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
-func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=1 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") } guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=1 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") }; guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
 struct QuakePageView: View { @ObservedObject var lang: LanguageManager;
 @AppStorage("feature.quakeNotify") private var notify = true;
 @State private var items: [String] = [];
@@ -829,7 +829,7 @@ struct QuakeAlertPage: View {
                 Text("四川雅安 5.3级 距你320公里").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                 Text("地震震源深度：10公里").foregroundColor(.white)
                 Text("地震经纬度：北纬29.98 东经103.01").foregroundColor(.white)
-                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 1 ? "\(c)秒\n后到达" : "地震波已到达") }.font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
+                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? "\(c)秒\n后到达" : "地震波已到达") }.font(.system(size: 40, weight: .bold)).foregroundColor(.yellow)
                 Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button { showSMS = true } label: { Text("发送短信给家人").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 Button {
