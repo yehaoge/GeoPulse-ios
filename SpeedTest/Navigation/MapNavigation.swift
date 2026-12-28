@@ -1166,7 +1166,12 @@ if saved != tripRecords { tripRecords = saved } }
                                     ForEach(Array(trackRecorder.history.prefix(10).enumerated()), id: \.offset) { pair in
                                         let parts = pair.element.split(separator: "|", maxSplits: 8).map(String.init)
                                         HStack(spacing: 10) {
-                                            VStack(alignment: .leading, spacing: 2) { Text(parts.first ?? "").font(.headline).foregroundColor(.white); Text(parts.count > 8 ? "\(parts[2]) 公里 · 最快 \(parts[4]) km/h · 爬升 \(parts[5]) 米 · 步数 \(parts[6]) · 拍照 \(parts[7]) 张\n" + trackHistoryDetail(parts[8]) : "").font(.caption).foregroundColor(Color.white.opacity(0.85)) }
+                                            let histTitle: String = parts.first ?? ""
+                                            let histDetail: String = parts.count > 8 ? trackHistoryText(parts) : ""
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(histTitle).font(.headline).foregroundColor(.white)
+                                                Text(histDetail).font(.caption).foregroundColor(Color.white.opacity(0.85))
+                                            }
                                             Spacer()
                                             Menu {
                                                 Button { sheetLevel = 0; viewHistoryTrack(pair.offset) } label: { Label(zh ? "查看" : "View", systemImage: "map") }
@@ -2233,6 +2238,11 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    func trackHistoryText(_ parts: [String]) -> String {
+        let line1 = parts[2] + " 公里 · 最快 " + parts[4] + " km/h · 爬升 " + parts[5] + " 米"
+        let line2 = "步数 " + parts[6] + " · 拍照 " + parts[7] + " 张"
+        return line1 + " · " + line2 + "\n" + trackHistoryDetail(parts[8])
     }
     func trackHistoryDetail(_ pts: String) -> String { let rows = pts.split(separator: ";").map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count >= 2 && $0[0] != 0 }; guard let f = rows.first, let l = rows.last else { return "" }; let alts = rows.compactMap { $0.count > 3 ? $0[3] : nil }; let prs = rows.compactMap { $0.count > 4 && $0[4] > 0 ? $0[4] : nil }; return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f\n海拔 %d 米 · 最高 %d · 最低 %d · 气压 %.1f hPa", f[0], f[1], l[0], l[1], Int((l.count > 3 ? l[3] : 0).rounded()), Int((alts.max() ?? 0).rounded()), Int((alts.min() ?? 0).rounded()), prs.last ?? 0) }
     func viewHistoryTrack(_ index: Int) { guard trackRecorder.history.indices.contains(index) else { return }; let parts = trackRecorder.history[index].split(separator: "|", maxSplits: 8).map(String.init); guard parts.count == 9 else { return }; tripPreview = parts[8].split(separator: ";").compactMap { pt in let v = pt.split(separator: ",").compactMap { Double($0) }; return v.count >= 2 && v[0] != 0 ? gcj02Coordinate(CLLocationCoordinate2D(latitude: v[0], longitude: v[1])) : nil }; if let first = tripPreview.first { region = MKCoordinateRegion(center: first, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)); moveID += 1 } }
