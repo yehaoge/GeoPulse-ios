@@ -869,7 +869,7 @@ var body: some View {
                     }
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "megaphone.fill").foregroundColor(.red)
-                        Text("提醒：GeoPulse的通知权限和实时活动一定要打开始终允许否则无地震预警通知！").font(.system(size: 18, weight: .semibold)).foregroundColor(.red)
+                        Text("提醒：GeoPulse的通知权限和实时活动还有后台APP刷新一定要打开始终允许否则无地震预警通知！").font(.system(size: 18, weight: .semibold)).foregroundColor(.red)
                     }
                 }.padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.86, blue: 0.86).opacity(0.55))).liquidGlass(corner: 24)
                 VStack(spacing: 14) {
