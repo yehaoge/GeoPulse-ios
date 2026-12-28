@@ -2458,7 +2458,7 @@ final class UploadDelegate: NSObject, URLSessionTaskDelegate {
 }
 
 @MainActor
-final class SpeedTestEngine: ObservableObject {
+final class ST7: ObservableObject {
     enum Phase {
         case idle, ping, download, upload, done
         var titleKey: K {
@@ -3913,7 +3913,7 @@ enum ConnectionType {
         }
     }
 }
-final class NetworkInfo: ObservableObject {
+final class NI7: ObservableObject {
     @Published var connection: ConnectionType = .checking
     @Published var localIP = "—"
     @Published var subnetMask = "—"

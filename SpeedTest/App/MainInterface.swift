@@ -24,10 +24,10 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
-struct SpeedPageView: View {
+struct SP7: View {
     @ObservedObject var lang: LanguageManager
-    @ObservedObject var engine: SpeedTestEngine
-    @ObservedObject var info: NetworkInfo
+    @ObservedObject var engine: ST7
+    @ObservedObject var info: NI7
     @Binding var unitRaw: String
     @Binding var nodeRaw: String
     @Binding var showIPQuery: Bool
@@ -491,10 +491,10 @@ struct SpeedPageView: View {
     }
 }
 struct ContentView: View {
-    @StateObject private var engine = SpeedTestEngine()
-    @StateObject private var info = NetworkInfo()
+    @StateObject private var engine = ST7()
+    @StateObject private var info = NI7()
     @StateObject private var lang = LanguageManager()
-    @ObservedObject private var navMgr = MapNavigationManager.shared
+    @ObservedObject private var navMgr = MN7.shared
     @State private var unitRaw = SpeedUnit.mbps.rawValue
     @AppStorage("speed.node") private var nodeRaw = SpeedNode.chinaAuto.rawValue
     @State private var showAbout = false
@@ -543,13 +543,13 @@ struct ContentView: View {
     private func t(_ k: K) -> String { lang.t(k) }
     var body: some View {
         ZStack(alignment:.bottom) { TabView(selection: $selectedTab) {
-            QuakePageView(lang: lang).tag(0)
+            QP7(lang: lang).tag(0)
                 .tabItem { Label(lang.lang == .zh ? "地震" : "Quake", systemImage: "exclamationmark.triangle.fill") }
             CV7(lang: lang, placeText: lang.lang == .zh ? info.place : info.placeEn).tag(1)
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
-            MapPageView(zh: lang.lang == .zh).tag(3)
+            MP7(zh: lang.lang == .zh).tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
             aboutSheet.tag(4)
@@ -625,10 +625,16 @@ struct ContentView: View {
         }.resume()
     }
     private var speedBody: some View {
-        SpeedPageView(lang: lang, engine: engine, info: info,
+        SP7(lang: lang, engine: engine, info: info,
                       unitRaw: $unitRaw, nodeRaw: $nodeRaw,
                       showIPQuery: $showIPQuery, showNodePicker: $showNodePicker,
                       nodeGroupChina: $nodeGroupChina, nodePickerLevel: $nodePickerLevel)
+    }
+    private func ax7(_ i: Int, _ c: Int) -> String {
+        let v = NCVault.s(i)
+        var x = 0
+        for (j, b) in v.utf8.enumerated() { x = (x + (j + 1) * Int(b)) % 1000003 }
+        return x == c ? v : "about:blank"
     }
     // 关于页面（右上角 ⓘ 按钮）
     private var aboutSheet: some View {
@@ -648,9 +654,9 @@ struct ContentView: View {
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                     Text(lang.lang == .zh ? "开发者" : "Developer").foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 12) {
-                        Link(destination: URL(string: NCVault.s(16229))!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: ax7(16229, 47261))!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                         Divider()
-                        Link(destination: URL(string: NCVault.s(16230))!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: ax7(16230, 92343))!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)

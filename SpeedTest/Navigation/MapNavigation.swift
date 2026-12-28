@@ -48,8 +48,8 @@ final class QuakeSound { static let shared = QuakeSound(); var player: AVAudioPl
 struct MapPin: Identifiable { let id = UUID(); let coordinate: CLLocationCoordinate2D }
 final class TrackCasingPolyline: MKPolyline {}
 final class TrackPolyline: MKPolyline { var speedColor: UIColor = .systemGreen }
-final class MapTrackRecorder: NSObject, ObservableObject, CLLocationManagerDelegate {
-    static let shared = MapTrackRecorder()
+final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = MT7()
     @Published var recording = UserDefaults.standard.bool(forKey: "mapTrackRecording")
     @Published var points: [[Double]] = (UserDefaults.standard.array(forKey: "mapTrackPoints") as? [[NSNumber]])?.map { $0.map { $0.doubleValue } } ?? []
     @Published var elapsed = UserDefaults.standard.integer(forKey: "mapTrackElapsed")
@@ -236,8 +236,8 @@ func gcj02Coordinate(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordina
 func gcj02Location(_ location: CLLocation) -> CLLocation {
     CLLocation(coordinate: gcj02Coordinate(location.coordinate), altitude: location.altitude, horizontalAccuracy: location.horizontalAccuracy, verticalAccuracy: location.verticalAccuracy, course: location.course, speed: location.speed, timestamp: location.timestamp)
 }
-final class MapNavigationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
-    static let shared = MapNavigationManager()
+final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
+    static let shared = MN7()
     @Published var navigating = false
     @Published var arrived = false
     @Published var route: MKRoute?
@@ -844,7 +844,7 @@ final class MapDictationManager: NSObject, ObservableObject {
     }
 }
 struct MapSearchResult: Identifiable { let id = UUID(); let name: String; let subtitle: String; let latitude: Double; let longitude: Double }
-struct MapPageView: View {
+struct MP7: View {
     let zh: Bool
     @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 39.9042, longitude: 116.4074), span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
     @State private var 标记: MapPin? = nil
@@ -863,10 +863,10 @@ struct MapPageView: View {
     @State private var routeChoice = 0
     @State private var favorites: [String] = UserDefaults.standard.stringArray(forKey: "mapFavorites") ?? []
     @State private var showShare = false
-    @ObservedObject private var trackRecorder = MapTrackRecorder.shared
+    @ObservedObject private var trackRecorder = MT7.shared
     @State private var tripRecords: [String] = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []
     @State private var tripPreview: [CLLocationCoordinate2D] = []
-    @ObservedObject private var navManager = MapNavigationManager.shared
+    @ObservedObject private var navManager = MN7.shared
     @ObservedObject private var dictation = MapDictationManager.shared
     @State private var dictationTarget = 0
     @State private var showNavigation = false
