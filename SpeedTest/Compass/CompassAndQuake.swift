@@ -66,7 +66,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     private let altimeter = CMAltimeter()
     private let motion = CMMotionManager()
     private let manager = CLLocationManager()
-    override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.1; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
+    override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.5; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
     func start() { GN7.load();
 if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
 if c == 0 { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
@@ -87,7 +87,7 @@ manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenI
 manager.startUpdatingLocation();
 manager.startUpdatingHeading();
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
-if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 0.05;
+if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 0.1;
 motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
 let g = d.gravity;
 self.tiltX = g.x;
