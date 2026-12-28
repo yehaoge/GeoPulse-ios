@@ -1072,9 +1072,9 @@ struct MapPageView: View {
                                     .frame(height: 132)
                                         VStack(alignment: .leading, spacing: 10) {
                                             HStack(spacing: 10) {
-                                                Button { trackRecorder.toggle() } label: { Label(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track"), systemImage: trackRecorder.recording ? "stop.circle.fill" : "figure.walk").font(.headline).foregroundColor(trackRecorder.recording ? .red : .green) }
+                                                Button { sheetLevel = 0; trackRecorder.toggle() } label: { Label(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track"), systemImage: trackRecorder.recording ? "stop.circle.fill" : "figure.walk").font(.headline).foregroundColor(trackRecorder.recording ? .red : .green) }
                                                 Spacer()
-                                                Button(zh ? "查看轨迹" : "View track") { viewTrack() }.font(.headline).foregroundColor(.blue).disabled(trackRecorder.points.isEmpty)
+                                                Button(zh ? "查看轨迹" : "View track") { sheetLevel = 0; viewTrack() }.font(.headline).foregroundColor(.blue).disabled(trackRecorder.points.isEmpty)
                                                 Button(zh ? "清除轨迹" : "Clear track") { trackRecorder.clear() }.font(.headline).foregroundColor(.gray).disabled(trackRecorder.points.isEmpty)
                                             }
                                             Text(trackRecorder.points.isEmpty ? (zh ? "行动轨迹只保存在本机，点开始轨迹后走过的路线会画在地图上" : "Track stays on this device. Start it to draw your path on the map.") : (trackRecorder.recording && trackRecorder.points.count < 2 ? (zh ? "正在记录，移动几米后轨迹线就会出现" : "Recording. Move a few metres and the track line will appear.") : String(format: zh ? "轨迹 %.2f 公里 · %d:%02d · %d 个点" : "Track %.2f km · %d:%02d · %d points", trackRecorder.distance / 1000, trackRecorder.elapsed / 60, trackRecorder.elapsed % 60, trackRecorder.points.count))).font(.caption).foregroundColor(.gray)
