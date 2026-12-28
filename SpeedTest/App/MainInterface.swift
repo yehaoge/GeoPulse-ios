@@ -568,11 +568,11 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Button { showLanguage = false } label: { Image(systemName: "chevron.left").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
                 Text(lang.lang == .zh ? "语言" : "Language").font(.system(size:20, weight:.bold))
-                Button { lang.setting = .system } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
+                Button { lang.setting = .system } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()).background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
                 VStack(spacing: 0) {
-                    Button { lang.setting = .zh } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding() }
+                    Button { lang.setting = .zh } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
                     Divider()
-                    Button { lang.setting = .en } label: { HStack { Text("🇺🇸"); VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding() }
+                    Button { lang.setting = .en } label: { HStack { Text("🇺🇸"); VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
                 }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Spacer()
             }.padding() }
