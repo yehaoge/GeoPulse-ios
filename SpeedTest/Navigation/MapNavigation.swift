@@ -1164,22 +1164,7 @@ if saved != tripRecords { tripRecords = saved } }
                 Text(trackStatsText()).font(.caption).foregroundColor(.gray)
                 HStack(spacing: 14) { Button("导入GPX跟线") { showGPXImport = true }.font(.caption.weight(.semibold)); Button("热力图") { showHeatmap() }.font(.caption.weight(.semibold)); Button("分享轨迹图") { shareTrackImage() }.font(.caption.weight(.semibold)) }
                                     ForEach(Array(trackRecorder.history.prefix(10).enumerated()), id: \.offset) { pair in
-                                        let parts = pair.element.split(separator: "|", maxSplits: 8).map(String.init)
-                                        HStack(spacing: 10) {
-                                            let histTitle: String = parts.first ?? ""
-                                            let histDetail: String = parts.count > 8 ? trackHistoryText(parts) : ""
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(histTitle).font(.headline).foregroundColor(.white)
-                                                Text(histDetail).font(.caption).foregroundColor(Color.white.opacity(0.85))
-                                            }
-                                            Spacer()
-                                            Menu {
-                                                Button { sheetLevel = 0; viewHistoryTrack(pair.offset) } label: { Label(zh ? "查看" : "View", systemImage: "map") }
-                                                Button { nameText = parts.first ?? ""; trackRenameIndex = pair.offset; nameAction = 4; showNameDialog = true } label: { Label(zh ? "改名" : "Rename", systemImage: "pencil") }
-                                                Button { message = trackRecorder.gpx(pair.offset); showShare = true } label: { Label(zh ? "分享 GPX" : "Share GPX", systemImage: "square.and.arrow.up") }
-                                                Button(role: .destructive) { trackRecorder.deleteHistory(pair.offset) } label: { Label(zh ? "删除" : "Delete", systemImage: "trash") }
-                                            } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                                        }.padding(14).background(RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: [Color(red: 0, green: 0.35, blue: 0.24), Color(red: 0, green: 0.67, blue: 0.43)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                                        trackHistoryRow(pair.offset, pair.element)
                                     }
                                     if tripRecords.isEmpty {
                                         Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
@@ -2238,6 +2223,24 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    @ViewBuilder func trackHistoryRow(_ index: Int, _ element: String) -> some View {
+        let parts: [String] = element.split(separator: "|", maxSplits: 8).map(String.init)
+        let histTitle: String = parts.first ?? ""
+        let histDetail: String = parts.count > 8 ? trackHistoryText(parts) : ""
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(histTitle).font(.headline).foregroundColor(.white)
+                Text(histDetail).font(.caption).foregroundColor(Color.white.opacity(0.85))
+            }
+            Spacer()
+            Menu {
+                Button { sheetLevel = 0; viewHistoryTrack(index) } label: { Label(zh ? "查看" : "View", systemImage: "map") }
+                Button { nameText = histTitle; trackRenameIndex = index; nameAction = 4; showNameDialog = true } label: { Label(zh ? "改名" : "Rename", systemImage: "pencil") }
+                Button { message = trackRecorder.gpx(index); showShare = true } label: { Label(zh ? "分享 GPX" : "Share GPX", systemImage: "square.and.arrow.up") }
+                Button(role: .destructive) { trackRecorder.deleteHistory(index) } label: { Label(zh ? "删除" : "Delete", systemImage: "trash") }
+            } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
+        }.padding(14).background(RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: [Color(red: 0, green: 0.35, blue: 0.24), Color(red: 0, green: 0.67, blue: 0.43)], startPoint: .topLeading, endPoint: .bottomTrailing)))
     }
     func trackHistoryText(_ parts: [String]) -> String {
         let line1 = parts[2] + " 公里 · 最快 " + parts[4] + " km/h · 爬升 " + parts[5] + " 米"
