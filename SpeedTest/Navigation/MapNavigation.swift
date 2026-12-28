@@ -1041,20 +1041,7 @@ struct MP7: View {
                                         .padding(16)
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
-                                    if let viewed = decodePlace(lastViewed) {
-                                        Text(zh ? "Siri 建议" : "Siri Suggestions").font(.system(size:20, weight:.bold))
-                                        HStack(spacing: 12) {
-                                            Button { openPlace(viewed) } label: {
-                                                HStack(spacing: 12) {
-                                                    Image(systemName: "mappin.circle.fill").font(.system(size: 34)).foregroundColor(.red)
-                                                    VStack(alignment: .leading, spacing: 2) { Text(viewed.name).font(.headline).foregroundColor(.primary); Text(zh ? "最近查看" : "Recently viewed").font(.subheadline).foregroundColor(.gray) }
-                                                    Spacer()
-                                                }
-                                            }
-                                            Menu { Button { message = viewed.name + "\n" + String(format: "%.6f, %.6f", viewed.latitude, viewed.longitude); showShare = true } label: { Label(zh ? "共享" : "Share", systemImage: "square.and.arrow.up") }; Button(role: .destructive) { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Label(zh ? "清除" : "Clear", systemImage: "minus.circle") } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
-                                        }
-                                        .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                                    }
+                                    if let viewed = decodePlace(lastViewed) { siriRow(viewed) }
                                     Text(zh ? "地点" : "Places").font(.system(size:20, weight:.bold))
                                     ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(alignment: .top, spacing: 18) {
@@ -2217,6 +2204,20 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    @ViewBuilder func siriRow(_ viewed: MapSearchResult) -> some View {
+        Text(zh ? "Siri 建议" : "Siri Suggestions").font(.system(size:20, weight:.bold))
+        HStack(spacing: 12) {
+            Button { openPlace(viewed) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.circle.fill").font(.system(size: 34)).foregroundColor(.red)
+                    VStack(alignment: .leading, spacing: 2) { Text(viewed.name).font(.headline).foregroundColor(.primary); Text(zh ? "最近查看" : "Recently viewed").font(.subheadline).foregroundColor(.gray) }
+                    Spacer()
+                }
+            }
+            Menu { Button { message = viewed.name + "\n" + String(format: "%.6f, %.6f", viewed.latitude, viewed.longitude); showShare = true } label: { Label(zh ? "共享" : "Share", systemImage: "square.and.arrow.up") }; Button(role: .destructive) { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Label(zh ? "清除" : "Clear", systemImage: "minus.circle") } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
+        }
+        .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
     }
     @ViewBuilder func recentSearchRow(_ item: String) -> some View {
         HStack(spacing: 12) {
