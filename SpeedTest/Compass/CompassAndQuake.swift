@@ -744,6 +744,7 @@ struct QuakePageView: View { @ObservedObject var lang: LanguageManager;
 @State private var showAlert = false;
 @State private var radius = UserDefaults.standard.object(forKey:"quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey:"quake.radius");
 @State private var custom = "";
+@State private var showSafetyDetail = false;
 @State private var countdown = 20;
 @State private var showContacts = false;
 @State private var showOffWarning = false;
@@ -754,9 +755,45 @@ var list: [String] = [];
 for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } };
 DispatchQueue.main.async { items = list } }.resume() };
 private var cardBG: some View { RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.93, blue: 0.93).opacity(0.96)) }
+private struct SafetyGlyph: View {
+    let kind: String
+    var body: some View {
+        Canvas { ctx, size in
+            let c = Color(red: 0.62, green: 0.03, blue: 0.06)
+            func poly(_ pts: [(CGFloat, CGFloat)], _ color: Color) {
+                var p = Path(); p.move(to: CGPoint(x: pts[0].0, y: pts[0].1))
+                for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
+                p.closeSubpath(); ctx.fill(p, with: .color(color))
+            }
+            func circ(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: Color) { ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color)) }
+            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) { ctx.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(color)) }
+            if kind == "勿慌乱" {
+                circ(43, 15, 7, c)
+                poly([(38,20),(24,28),(16,44),(16,52),(28,52),(30,40),(38,34),(44,44),(44,52),(52,52),(52,36),(44,24)], c)
+                poly([(24,30),(12,42),(18,47),(30,36)], c)
+            } else if kind == "先躲避" {
+                rect(42, 8, 14, 46, c)
+                circ(24, 14, 6, c)
+                poly([(22,20),(14,34),(20,38),(26,28),(34,34),(40,30),(30,20)], c)
+                poly([(20,36),(8,50),(14,54),(26,42),(30,52),(38,52),(32,36)], c)
+            } else if kind == "后撤离" {
+                rect(14, 8, 10, 46, c); rect(14, 8, 34, 9, c); rect(40, 8, 8, 46, c)
+                circ(34, 26, 5, c)
+                poly([(32,31),(26,44),(30,47),(35,38),(38,48),(43,48),(38,31)], c)
+            } else {
+                var p = Path()
+                p.move(to: CGPoint(x: 31, y: 6)); p.addLine(to: CGPoint(x: 50, y: 13)); p.addLine(to: CGPoint(x: 50, y: 30))
+                p.addQuadCurve(to: CGPoint(x: 31, y: 56), control: CGPoint(x: 50, y: 48))
+                p.addQuadCurve(to: CGPoint(x: 12, y: 30), control: CGPoint(x: 12, y: 48))
+                p.addLine(to: CGPoint(x: 12, y: 13)); p.closeSubpath(); ctx.fill(p, with: .color(c))
+                rect(28, 20, 6, 20, .white); rect(21, 27, 20, 6, .white)
+            }
+        }.frame(width: 62, height: 62)
+    }
+}
 private func safetyIcon(_ icon: String, _ text: String) -> some View {
     VStack(spacing: 8) {
-        ZStack { Circle().fill(Color.red.opacity(0.12)).frame(width: 62, height: 62); Image(systemName: icon).font(.system(size: 28, weight: .semibold)).foregroundColor(Color(red: 0.75, green: 0.05, blue: 0.08)) }
+        Group { if let ui = SafetyIcons.image(text) { Image(uiImage: ui).resizable().scaledToFit() } else { SafetyGlyph(kind: text) } }.frame(width: 72, height: 72)
         Text(text).font(.system(size: 17, weight: .semibold)).foregroundColor(.black)
     }.frame(maxWidth: .infinity)
 }
@@ -769,7 +806,7 @@ private func infoRowView(_ item: String) -> some View {
         ZStack { Circle().fill(LinearGradient(colors: [Color.red, Color(red: 0.65, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)).frame(width: 56, height: 56); Text(mag).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7) }
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 19, weight: .bold)).foregroundColor(.black)
-            ForEach(Array(lines.dropFirst()), id: \.self) { line in Text(line).font(.system(size: 16)).foregroundColor(Color.black.opacity(0.75)) }
+            ForEach(Array(lines.dropFirst()), id: \.self) { line in Text(line).font(.system(size: 16)).foregroundColor(Color.black.opacity(0.75)).frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center) }
         }
         Spacer()
         Image(systemName: "chevron.right").foregroundColor(.gray)
@@ -849,14 +886,14 @@ var body: some View {
                         .contentShape(RoundedRectangle(cornerRadius: 28))
                 }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 8) { Image(systemName: "shield.fill").foregroundColor(.red); Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 20, weight: .bold)).foregroundColor(.red); Spacer() }
+                    HStack(spacing: 8) { ZStack { Image(systemName: "shield.fill").font(.system(size: 30)).foregroundColor(.red); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Spacer(); Button { showSafetyDetail.toggle() } label: { HStack(spacing: 4) { Text(lang.lang == .zh ? "查看详情" : "Details"); Image(systemName: "chevron.right") }.font(.system(size: 17)).foregroundColor(.gray).contentShape(Rectangle()) }.buttonStyle(.plain) }
                     HStack(spacing: 8) {
                         safetyIcon("person.fill", "勿慌乱")
                         safetyIcon("figure.walk", "先躲避")
-                        safetyIcon("arrow.right.square.fill", "后撤离")
+                        safetyIcon("rectangle.portrait.and.arrow.right", "后撤离")
                         safetyIcon("shield.fill", "保护头")
                     }
-                    Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size: 17, weight: .semibold)).foregroundColor(Color.black.opacity(0.75))
+                    if showSafetyDetail { Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size: 17, weight: .semibold)).foregroundColor(Color.black.opacity(0.75)) }
                 }.padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.86, blue: 0.86).opacity(0.55))).liquidGlass(corner: 24)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) { Image(systemName: "waveform.path.ecg").foregroundColor(.white).padding(7).background(Circle().fill(Color.red)); Text(lang.lang == .zh ? "地震波已到达记录" : "Arrived records").font(.system(size: 20, weight: .bold)).foregroundColor(.black); Spacer(); Button(lang.lang == .zh ? "清空" : "Clear") { UserDefaults.standard.set([String](), forKey: "quakeRecords"); items = items }.foregroundColor(.gray) }

@@ -3944,7 +3944,7 @@ final class NetworkInfo: ObservableObject {
             }
         }
         monitor.start(queue: DispatchQueue(label: "net.monitor"))
-        refresh()
+        DispatchQueue.main.async { [weak self] in self?.refresh() }
         let delegate = LocationDelegate { [weak self] loc in
             DispatchQueue.main.async {
                 self?.coordinates = String(format: "%.6f, %.6f", loc.coordinate.latitude, loc.coordinate.longitude)
