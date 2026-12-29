@@ -1593,6 +1593,7 @@ if saved != tripRecords { tripRecords = saved } }
                 Button(zh ? "取消置顶" : "Unpin", role: .destructive) { if unpinTarget == 1 { homePlace = ""; homeDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapHomePlace") } else if unpinTarget == 2 { workPlace = ""; workDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapWorkPlace") }; unpinTarget = 0; showToast(zh ? "已取消置顶" : "Unpinned") }
                 Button(zh ? "取消" : "Cancel", role: .cancel) { unpinTarget = 0 }
             }
+            }
         })
     }
     private var mapAddPlace: AnyView {
