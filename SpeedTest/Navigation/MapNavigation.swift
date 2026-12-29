@@ -1258,7 +1258,7 @@ if saved != tripRecords { tripRecords = saved } }
                             HStack(spacing: 12) {
                                 Button { navTransport = 0; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "car.fill").font(.headline); Text(placeDriveText.isEmpty ? (zh ? "驾车" : "Drive") : placeDriveText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue)) }
                                 if markedDetail {
-                                    Button { selectedPlace = nil; markedDetail = false; movePinMode = true; sheetLevel = 0; showToast(zh ? "点地图移动标记" : "Tap the map to move the 标记") } label: { VStack(spacing: 3) { Image(systemName: "mappin.and.ellipse").font(.headline); Text(zh ? "移动" : "Move").font(.system(size:20, weight:.bold)) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
+                                    moveMarkedPlaceButton
                                 } else {
                                     Button { navTransport = 1; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "figure.walk").font(.headline); Text(placeWalkText.isEmpty ? (zh ? "步行" : "Walk") : placeWalkText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
                                 }
@@ -2193,6 +2193,24 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    private var moveMarkedPlaceButton: some View {
+        Button {
+            selectedPlace = nil
+            markedDetail = false
+            movePinMode = true
+            sheetLevel = 0
+            showToast(zh ? "点地图移动标记" : "Tap the map to move the 标记")
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: "mappin.and.ellipse").font(.headline)
+                Text(zh ? "移动" : "Move").font(.system(size: 20, weight: .bold))
+            }
+            .foregroundColor(.blue)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12)))
+        }
     }
     private var closePlaceButton: some View {
         Button {
