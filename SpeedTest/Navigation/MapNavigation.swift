@@ -1116,7 +1116,7 @@ search() } label: { Text(zh ? "沿途充电桩" : "Charging").frame(maxWidth: .i
 Button { replayTrack() } label: { Text(zh ? "轨迹回放" : "Replay track").frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12)));
 Button { if let c = locationManager.location?.coordinate { message = (zh ? "我现在在这里：\n" : "I am here:\n") + String(format: "%.6f, %.6f", c.latitude, c.longitude);
 showShare = true } } label: { Text(zh ? "分享我的位置" : "Share location").frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 14).fill(Color.blue.opacity(0.12))) };
-Text((zh ? "路线爬升 " : "Route gain ") + "\(Int(trackRecorder.elevationGain.rounded())) 米").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white));
+Text(elevationGainText).foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white));
 HStack { Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold));
 Spacer();
 if !tripPreview.isEmpty { Button(zh ? "关闭预览" : "Close preview") { tripPreview = [] }.foregroundColor(.blue) };
@@ -1124,7 +1124,7 @@ if !tripRecords.isEmpty { Button(zh ? "清除出行记录" : "Clear trips") { tr
 tripPreview = [];
 UserDefaults.standard.removeObject(forKey: "mapTripRecords") }.foregroundColor(.red) } }.onAppear { let saved = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? [];
 if saved != tripRecords { tripRecords = saved } }
-                                    if let sp = trackRecorder.startPoint, let ep = trackRecorder.endPoint { Text(String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: sp[0], longitude: sp[1])).latitude, gcj02Coordinate(CLLocationCoordinate2D(latitude: sp[0], longitude: sp[1])).longitude, gcj02Coordinate(CLLocationCoordinate2D(latitude: ep[0], longitude: ep[1])).latitude, gcj02Coordinate(CLLocationCoordinate2D(latitude: ep[0], longitude: ep[1])).longitude)).font(.caption).foregroundColor(.gray); Text(String(format: "海拔 %d 米 · 最高 %d 米 · 最低 %d 米", Int((ep.count > 3 ? ep[3] : 0).rounded()), Int((trackRecorder.altitudes.max() ?? 0).rounded()), Int((trackRecorder.altitudes.min() ?? 0).rounded()))).font(.caption).foregroundColor(.gray); Text(String(format: "气压 %.1f hPa · 最高 %.1f · 最低 %.1f", trackRecorder.pressureHpa > 0 ? trackRecorder.pressureHpa : (trackRecorder.pressures.last ?? 0), trackRecorder.pressures.max() ?? 0, trackRecorder.pressures.min() ?? 0)).font(.caption).foregroundColor(.gray) }
+                                    if trackRecorder.startPoint != nil { Text(trackStartEndText).font(.caption).foregroundColor(.gray); Text(trackAltitudeText).font(.caption).foregroundColor(.gray); Text(trackPressureText).font(.caption).foregroundColor(.gray) }
                                     Text(String(format: "步数 %d · 热量 %d 千卡 · 配速 %@/公里%@", trackRecorder.steps, Int(trackRecorder.distance / 1000 * 60), trackRecorder.distance > 100 ? String(format: "%d:%02d", Int(Double(trackRecorder.elapsed) / (trackRecorder.distance / 1000)) / 60, Int(Double(trackRecorder.elapsed) / (trackRecorder.distance / 1000)) % 60) : "--:--", trackRecorder.autoPaused ? " · 已自动暂停" : "")).font(.caption).foregroundColor(.gray)
                     Text("下降 \(Int(trackRecorder.descent.rounded())) 米 · 坡度 \(String(format: "%.1f", trackRecorder.slopePercent))%").font(.caption).foregroundColor(Color.white.opacity(0.85))
                     if !trackRecorder.splits.isEmpty { Text(formatTrackSplits()).font(.caption).foregroundColor(Color.white.opacity(0.85)) }
@@ -2181,7 +2181,6 @@ if saved != tripRecords { tripRecords = saved } }
         return f.string(from: Date(timeIntervalSince1970: ts))
     }
     func viewTripRecord(_ record: String) {
-        let parts = tripRecordParts(record)
         let coords = tripRecordPointsText(record).split(separator: ";").compactMap { pair -> CLLocationCoordinate2D? in
             let xy = pair.split(separator: ",")
             guard xy.count == 2, let lat = Double(xy[0]), let lon = Double(xy[1]) else { return nil }
@@ -2196,6 +2195,10 @@ if saved != tripRecords { tripRecords = saved } }
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
     }
+    var elevationGainText: String { (zh ? "路线爬升 " : "Route gain ") + "\(Int(trackRecorder.elevationGain.rounded())) 米" }
+    var trackStartEndText: String { guard let sp = trackRecorder.startPoint, let ep = trackRecorder.endPoint else { return "" }; let a = gcj02Coordinate(CLLocationCoordinate2D(latitude: sp[0], longitude: sp[1])); let b = gcj02Coordinate(CLLocationCoordinate2D(latitude: ep[0], longitude: ep[1])); return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f", a.latitude, a.longitude, b.latitude, b.longitude) }
+    var trackAltitudeText: String { let ep = trackRecorder.endPoint ?? []; return String(format: "海拔 %d 米 · 最高 %d 米 · 最低 %d 米", Int((ep.count > 3 ? ep[3] : 0).rounded()), Int((trackRecorder.altitudes.max() ?? 0).rounded()), Int((trackRecorder.altitudes.min() ?? 0).rounded())) }
+    var trackPressureText: String { String(format: "气压 %.1f hPa · 最高 %.1f · 最低 %.1f", trackRecorder.pressureHpa > 0 ? trackRecorder.pressureHpa : (trackRecorder.pressures.last ?? 0), trackRecorder.pressures.max() ?? 0, trackRecorder.pressures.min() ?? 0) }
     @ViewBuilder func markedCard() -> some View {
                                         VStack(alignment: .leading, spacing: 10) {
                                             Text(zh ? "已标记位置" : "Marked place").font(.system(size:20, weight:.bold))
@@ -2256,7 +2259,7 @@ if saved != tripRecords { tripRecords = saved } }
         let line2 = "步数 " + parts[6] + " · 拍照 " + parts[7] + " 张"
         return line1 + " · " + line2 + "\n" + trackHistoryDetail(parts[8])
     }
-    func trackHistoryDetail(_ pts: String) -> String { let rows = pts.split(separator: ";").map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count >= 2 && $0[0] != 0 }; guard let f = rows.first, let l = rows.last else { return "" }; let alts = rows.compactMap { $0.count > 3 ? $0[3] : nil }; let prs = rows.compactMap { $0.count > 4 && $0[4] > 0 ? $0[4] : nil }; return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f\n海拔 %d 米 · 最高 %d · 最低 %d · 气压 %.1f hPa", f[0], f[1], l[0], l[1], Int((l.count > 3 ? l[3] : 0).rounded()), Int((alts.max() ?? 0).rounded()), Int((alts.min() ?? 0).rounded()), prs.last ?? 0) }
+                                    if trackRecorder.startPoint != nil { Text(trackStartEndText).font(.caption).foregroundColor(.gray); Text(trackAltitudeText).font(.caption).foregroundColor(.gray); Text(trackPressureText).font(.caption).foregroundColor(.gray) }
     func viewHistoryTrack(_ index: Int) { guard trackRecorder.history.indices.contains(index) else { return }; let parts = trackRecorder.history[index].split(separator: "|", maxSplits: 8).map(String.init); guard parts.count == 9 else { return }; tripPreview = parts[8].split(separator: ";").compactMap { pt in let v = pt.split(separator: ",").compactMap { Double($0) }; return v.count >= 2 && v[0] != 0 ? gcj02Coordinate(CLLocationCoordinate2D(latitude: v[0], longitude: v[1])) : nil }; if let first = tripPreview.first { region = MKCoordinateRegion(center: first, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)); moveID += 1 } }
     func trackStatsText() -> String { let cal = Calendar.current; var total = 0.0; var week = 0.0; var month = 0.0; var year = 0.0; var longest = 0.0; var days = Set<String>(); let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd HH:mm"; for hist in trackRecorder.history { let parts = hist.split(separator: "|", maxSplits: 8).map(String.init); guard parts.count > 2, let km = Double(parts[2]) else { continue }; total += km; longest = max(longest, km); if let d = df.date(from: parts[1]) { days.insert(String(parts[1].prefix(10))); if cal.isDate(d, equalTo: Date(), toGranularity: .weekOfYear) { week += km }; if cal.isDate(d, equalTo: Date(), toGranularity: .month) { month += km }; if cal.isDate(d, equalTo: Date(), toGranularity: .year) { year += km } } }; let bestSplit = trackRecorder.splits.min() ?? 0; return "总里程 \(String(format: "%.1f", total)) 公里 · 本周 \(String(format: "%.1f", week)) · 本月 \(String(format: "%.1f", month)) · 今年 \(String(format: "%.1f", year)) · 记录天数 \(days.count) · 最长 \(String(format: "%.2f", longest)) 公里" + (bestSplit > 0 ? " · 最快1公里 \(Int(bestSplit / 60)):\(String(format: "%02d", Int(bestSplit) % 60))" : "") }
     func showHeatmap() { var pts: [CLLocationCoordinate2D] = []; for hist in trackRecorder.history { let parts = hist.split(separator: "|", maxSplits: 8).map(String.init); if parts.count > 8 { for p in parts[8].split(separator: ";") { let vals = p.split(separator: ",").compactMap { Double($0) }; if vals.count > 1 && vals[0] != 0 { pts.append(gcj02Coordinate(CLLocationCoordinate2D(latitude: vals[0], longitude: vals[1]))) } } } }; tripPreview = pts; showToast("热力图：全部轨迹已显示") }
