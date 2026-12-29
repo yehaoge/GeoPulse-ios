@@ -1252,8 +1252,7 @@ if saved != tripRecords { tripRecords = saved } }
                                     Button { message = item.name + "\n" + item.subtitle + "\n" + String(format: "%.6f, %.6f", item.latitude, item.longitude); showShare = true } label: { Image(systemName: "square.and.arrow.up").font(.headline).foregroundColor(.black).frame(width: 48, height: 48).background(Circle().fill(Color.white.opacity(0.92))).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
                                     .accessibilityLabel(zh ? "共享" : "Share")
                                     Spacer()
-                                    Button { selectedPlace = nil; markedDetail = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 48, height: 48).background(Circle().fill(Color.white.opacity(0.92))).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
-                                    .accessibilityLabel(zh ? "关闭" : "Close")
+                                    closePlaceButton
                                 }
                             }
                             HStack(spacing: 12) {
@@ -2194,6 +2193,20 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    private var closePlaceButton: some View {
+        Button {
+            selectedPlace = nil
+            markedDetail = false
+        } label: {
+            Image(systemName: "xmark")
+                .font(.headline)
+                .foregroundColor(.black)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.white.opacity(0.92)))
+                .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
+        }
+        .accessibilityLabel(zh ? "关闭" : "Close")
     }
     var weatherDisplayText: String { let parts = compass.weatherText.split(separator: " "); guard let last = parts.last else { return compass.weatherText }; return String(last) }
     var elevationGainText: String { (zh ? "路线爬升 " : "Route gain ") + "\(Int(trackRecorder.elevationGain.rounded())) 米" }
