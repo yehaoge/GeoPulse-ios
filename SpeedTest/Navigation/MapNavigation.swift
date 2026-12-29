@@ -1264,9 +1264,9 @@ if saved != tripRecords { tripRecords = saved } }
                                 }
                             }
                             HStack(spacing: 10) {
-                                VStack(spacing: 3) { Text(zh ? "距离" : "Distance").font(.caption).foregroundColor(.gray); Text(placeDistanceText(encodePlace(item))).font(.headline).foregroundColor(.black).lineLimit(1) }.frame(maxWidth: .infinity)
-                                VStack(spacing: 3) { Text(zh ? "纬度" : "Latitude").font(.caption).foregroundColor(.gray); Text(String(format: "%.4f", item.latitude)).font(.headline).foregroundColor(.black) }.frame(maxWidth: .infinity)
-                                VStack(spacing: 3) { Text(zh ? "经度" : "Longitude").font(.caption).foregroundColor(.gray); Text(String(format: "%.4f", item.longitude)).font(.headline).foregroundColor(.black) }.frame(maxWidth: .infinity)
+                                placeMetricCard(title: zh ? "距离" : "Distance", value: placeDistanceText(encodePlace(item)))
+                                placeMetricCard(title: zh ? "纬度" : "Latitude", value: String(format: "%.4f", item.latitude))
+                                placeMetricCard(title: zh ? "经度" : "Longitude", value: String(format: "%.4f", item.longitude))
                             }
                             .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
                             if !markedDetail || markedNamed {
@@ -2193,6 +2193,12 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    private func placeMetricCard(title: String, value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(title).font(.caption).foregroundColor(.gray)
+            Text(value).font(.headline).foregroundColor(.black).lineLimit(1)
+        }.frame(maxWidth: .infinity)
     }
     private var moveMarkedPlaceButton: some View {
         Button {
