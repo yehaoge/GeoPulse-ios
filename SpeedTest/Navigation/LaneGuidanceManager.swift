@@ -2,7 +2,6 @@ import Foundation
 import Combine
 import CoreLocation
 
-@MainActor
 final class LaneGuidanceManager: ObservableObject {
     @Published private(set) var maneuvers: [LaneGuidanceManeuver] = []
     @Published private(set) var laneManeuvers: [LaneGuidanceManeuver] = []
@@ -13,10 +12,11 @@ final class LaneGuidanceManager: ObservableObject {
 
     private let service: ValhallaLaneService
 
-    nonisolated init(service: ValhallaLaneService = ValhallaLaneService()) {
+    init(service: ValhallaLaneService = ValhallaLaneService()) {
         self.service = service
     }
 
+    @MainActor
     func loadGuidance(
         from origin: CLLocationCoordinate2D,
         to destination: CLLocationCoordinate2D,
@@ -60,6 +60,7 @@ final class LaneGuidanceManager: ObservableObject {
         }
     }
 
+    @MainActor
     func updateCurrentManeuver(
         location: CLLocation,
         instruction: String,
@@ -104,27 +105,46 @@ final class LaneGuidanceManager: ObservableObject {
         instruction: String,
         maneuver: LaneGuidanceManeuver
     ) -> Bool {
+        let lanes = maneuver.lanes ?? []
         let directions = Set(
-            (maneuver.lanes ?? [])
-                .filter { $0.isRecommended }
+            lanes
+                .filter { $0.isRecommended && $0.isValid }
                 .flatMap { $0.directionValues }
         )
-        if instruction.contains("左") || instruction.lowercased().contains("left") {
+        guard !directions.isEmpty else {
+            return false
+        }
+        let text = instruction.lowercased()
+        if text.contains("掉头") || text.contains("u-turn") {
+            return directions.contains(.reverse)
+        }
+        if text.contains("合流") || text.contains("merge") {
+            return !directions.isDisjoint(
+                with: [.mergeToLeft, .mergeToRight, .through]
+            )
+        }
+        if text.contains("左") || text.contains("left") {
             return !directions.isDisjoint(
                 with: [.sharpLeft, .left, .slightLeft, .mergeToLeft]
             )
         }
-        if instruction.contains("右") || instruction.lowercased().contains("right") {
+        if text.contains("右") || text.contains("right") {
             return !directions.isDisjoint(
                 with: [.sharpRight, .right, .slightRight, .mergeToRight]
             )
         }
-        if instruction.contains("掉头") || instruction.lowercased().contains("u-turn") {
-            return directions.contains(.reverse)
+        if text.contains("直行")
+            || text.contains("继续")
+            || text.contains("保持")
+            || text.contains("straight")
+            || text.contains("continue")
+            || text.contains("keep") {
+            return directions.contains(.through)
         }
-        return true
+        return false
     }
 
+    @MainActor
     func clear() {
         loadGeneration += 1
         maneuvers = []

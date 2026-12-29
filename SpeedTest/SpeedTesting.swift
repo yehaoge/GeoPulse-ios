@@ -2508,8 +2508,16 @@ final class ST7: ObservableObject {
     private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
     private let connectionLock = NSLock()
     func stop() {
-        DispatchQueue.main.async { self.liveSpeed = 0; self.progress = 0; self.phase = .idle }
         runGeneration += 1
+        let stoppedGeneration = runGeneration
+        DispatchQueue.main.async {
+            guard self.runGeneration == stoppedGeneration else {
+                return
+            }
+            self.liveSpeed = 0
+            self.progress = 0
+            self.phase = .idle
+        }
         stopped = true
         activeSessions.forEach { $0.invalidateAndCancel() }
         activeSessions = []
@@ -2528,6 +2536,13 @@ final class ST7: ObservableObject {
 
     func start(ip: String, node: SpeedNode) async {
         guard !isRunning else { return }
+        activeSessions.forEach { $0.invalidateAndCancel() }
+        activeSessions = []
+        connectionLock.lock()
+        let oldConnections = Array(activeConnections.values)
+        activeConnections = [:]
+        connectionLock.unlock()
+        oldConnections.forEach { $0.cancel() }
         runGeneration += 1
         let gen = runGeneration
         stopped = false
@@ -3702,12 +3717,12 @@ final class ST7: ObservableObject {
                 }
                 if let ms = sample {
                     samples.append(ms)
-                    ping = samples.reduce(0, +) / Double(samples.count)
+                    if gen == runGeneration { ping = samples.reduce(0, +) / Double(samples.count) }
                 } else {
                     failures += 1
-                    loss = Double(failures) / Double(total) * 100
+                    if gen == runGeneration { loss = Double(failures) / Double(total) * 100 }
                 }
-                progress = Double(i + 1) / Double(total)
+                if gen == runGeneration { progress = Double(i + 1) / Double(total) }
                 try? await Task.sleep(nanoseconds: 60_000_000)
             }
             guard samples.count >= 2 else { throw URLError(.cannotConnectToHost) }
@@ -3715,11 +3730,11 @@ final class ST7: ObservableObject {
             let sortedSamples = samples.sorted()
             let trim = sortedSamples.count / 10
             let core = sortedSamples.dropFirst(trim).dropLast(trim)
-            ping = core.reduce(0, +) / Double(core.count)
+            if gen == runGeneration { ping = core.reduce(0, +) / Double(core.count) }
             var diffs: [Double] = []
             for i in 1..<samples.count { diffs.append(abs(samples[i] - samples[i - 1])) }
             let sortedDiffs = diffs.sorted()
-            jitter = sortedDiffs[sortedDiffs.count / 2]
+            if gen == runGeneration { jitter = sortedDiffs[sortedDiffs.count / 2] }
             return
         }
         let config = URLSessionConfiguration.ephemeral
@@ -3760,21 +3775,21 @@ final class ST7: ObservableObject {
             } catch {
                 if i == 0 { throw error }
                 failures += 1
-                loss = Double(failures) / Double(total - 1) * 100
+                if gen == runGeneration { loss = Double(failures) / Double(total - 1) * 100 }
                 continue
             }
             let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000
             if i > 0 {
                 samples.append(ms)
-                ping = samples.reduce(0, +) / Double(samples.count)
+                if gen == runGeneration { ping = samples.reduce(0, +) / Double(samples.count) }
             }
-            progress = Double(i + 1) / Double(total)
+            if gen == runGeneration { progress = Double(i + 1) / Double(total) }
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         guard samples.count >= 2 else { throw URLError(.cannotConnectToHost) }
         var diffs: [Double] = []
         for i in 1..<samples.count { diffs.append(abs(samples[i] - samples[i - 1])) }
-        jitter = diffs.reduce(0, +) / Double(diffs.count)
+        if gen == runGeneration { jitter = diffs.reduce(0, +) / Double(diffs.count) }
     }
 
     private func runThroughput(upload isUpload: Bool, gen: Int) async -> Double {
