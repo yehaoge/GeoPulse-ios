@@ -75,8 +75,23 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     func start() { GN7.load(); startQuakeWS(); startEEWWS();
 if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
 if c == 0 {
+if UserDefaults.standard.bool(forKey: "quake.arrivedNotified") && Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: "quake.end") > 60 {
+    UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done");
+    UserDefaults.standard.set("", forKey: "quake.island");
+    UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
+    self?.pushIsland(force: true)
+}
 if !(UserDefaults.standard.bool(forKey: "quake.arrivedNotified")) { AudioServicesPlayAlertSound(kSystemSoundID_Vibrate); UserDefaults.standard.set(true, forKey: "quake.arrivedNotified");
-postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", 0) } };
+postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", 0);
+let islandText = UserDefaults.standard.string(forKey: "quake.island") ?? "";
+if !islandText.isEmpty && !islandText.contains("四川雅安 5.3级") {
+    var records = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? [];
+    let recordText = islandText + "\n震源深度" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里\n北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) + "\n地震波已到达\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short);
+    if !records.contains(where: { $0.hasPrefix(islandText) }) {
+        records.insert(recordText, at: 0);
+        UserDefaults.standard.set(Array(records.prefix(50)), forKey: "quakeRecords")
+    }
+} } };
 if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: []); AudioServicesPlaySystemSound(1304);
 try? AVAudioSession.sharedInstance().setActive(true);
 UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown");
@@ -244,6 +259,12 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
         let countdown = max(0, Int(Double(quake.dist) / 3.5 - age))
         let text = "\(quake.loc) \(quake.mag)级 距你\(quake.dist)公里"
         UserDefaults.standard.set(text, forKey: "quake.island")
+        var history = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? []
+        let historyItem = "\(quake.loc)  \(quake.mag)级\n震源深度\(quake.depth)公里\n北纬\(String(format: "%.2f", quake.la)) 东经\(String(format: "%.2f", quake.lo))\n\(quake.time)|\(quake.la)|\(quake.lo)"
+        if !history.contains(where: { $0.hasPrefix("\(quake.loc)  \(quake.mag)级") }) {
+            history.insert(historyItem, at: 0)
+            UserDefaults.standard.set(Array(history.prefix(50)), forKey: "quakeHistory")
+        }
         UserDefaults.standard.set(quake.depth, forKey: "quake.depth")
         UserDefaults.standard.set(quake.la, forKey: "quake.lat")
         UserDefaults.standard.set(quake.lo, forKey: "quake.lon")
@@ -759,7 +780,7 @@ UserDefaults.standard.removeObject(forKey: "quake.arrivedPosted");
 if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安") { UserDefaults.standard.set(UserDefaults.standard.string(forKey: "quake.island") ?? "", forKey: "quake.done") };
 var qh = UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? [];
 let qt = (UserDefaults.standard.string(forKey: "quake.island") ?? "") + "\n震源深度" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里\n北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) + "\n地震波已到达\n" + DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short);
-if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(qt) { qh.insert(qt, at: 0);
+if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安 5.3级"), !qh.contains(where: { $0.hasPrefix(UserDefaults.standard.string(forKey: "quake.island") ?? "") }) { qh.insert(qt, at: 0);
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
