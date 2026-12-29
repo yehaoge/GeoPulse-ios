@@ -1281,9 +1281,6 @@ if saved != tripRecords { tripRecords = saved } }
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(.black)
                                     ForEach(guidesContaining(item), id: \.self) { key in guideContainingRow(key) }
-                                            .padding(12).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80)))
-                                        }
-                                    }
                                 }
                             }
                             VStack(alignment: .leading, spacing: 10) {

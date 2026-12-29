@@ -778,30 +778,30 @@ struct ContentView: View {
     // 免责声明页面
     private var disclaimerSheet: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
-            ("1. 软件性质", "GeoPulse（地脉）是第三方工具，本身不提供网络、地图、天气或地震监测服务。"),
-            ("2. 数据来源", "测速节点、地图、天气、地震等数据来自第三方公开来源，仅供参考，准确性和及时性不作保证。软件将联网完成测速、查询、导航和地震信息获取。"),
-            ("3. 地震预警", "地震预警受网络、定位、系统权限和数据源延迟影响，可能延迟、漏报或误报，不能代替官方预警和应急信息，请以官方发布为准。"),
-            ("4. 导航安全", "导航与轨迹仅供参考。驾驶时请遵守交通法规，注意安全，不要操作手机。"),
-            ("5. 版权与用途", "本项目使用 GPL-3.0 许可证，修改后发布必须公开源代码。请遵守当地法律法规，禁止违规使用。"),
-            ("6. 隐私", "开发者不会主动收集用户数据；定位、IP 查询等信息仅在设备本地或请求过程中临时使用，紧急联系人只保存在本机。"),
-            ("7. 免责", "本软件按“现状”提供，在法律允许范围内，开发者不对使用本软件带来的任何损失负责。"),
-            ("8. 其他", "如内容涉及侵权，请联系我，核实后及时删除。")
+            ("1. 软件性质", "GeoPulse（地脉）是一款第三方综合工具软件，仅提供地震信息、网络测速、指南针、地图导航、天气查询等辅助功能。本软件不属于任何政府部门、地震监测机构、通信运营商或地图服务提供商，也不代表上述机构发布信息或提供服务。"),
+            ("2. 数据来源与准确性", "本软件部分数据和功能依赖第三方公开接口及服务，包括但不限于地震信息、天气、地图、网络测速及 IP 地址查询等。第三方数据可能存在延迟、错误、缺失或服务中断等情况。本软件会尽力保证功能正常运行，但不保证所有数据的准确性、完整性、实时性和持续可用性。所有查询结果仅供参考，请以相关官方机构或服务提供商发布的信息为准。"),
+            ("3. 地震信息与预警声明", "本软件提供的地震信息及预警功能仅作为辅助参考，不构成官方地震监测、预警或应急信息发布服务。地震预警不等于地震预测。受数据来源、网络连接、设备定位、系统权限、后台运行限制及第三方服务等因素影响，地震信息和预警可能出现延迟、遗漏、误报或无法接收的情况。本软件不能保证提前收到所有地震预警，也不能保证预警的准确性和及时性。用户不得将本软件作为唯一的地震预警或安全保障手段。发生地震时，请以当地政府、地震部门及应急管理机构发布的信息和指引为准，并及时采取必要的避险措施。"),
+            ("4. 地图导航与使用安全", "本软件提供的地图、路线规划、导航、定位及轨迹记录等功能仅供辅助参考，不构成专业导航或安全保障服务。由于 GPS 定位误差、网络状况、地图数据更新延迟、道路施工、交通管制及其他不可预见因素，软件显示的位置、路线、距离和导航指引可能与实际情况存在偏差。用户应结合实际道路状况、交通标志及现场指示独立判断，不得完全依赖本软件进行驾驶、骑行或其他出行决策。驾驶或骑行过程中，请遵守交通法规，保持注意力，不要在行驶过程中操作手机。因依赖导航信息或不当使用软件而产生的风险，应由用户结合实际情况谨慎判断和处理。"),
+            ("5. 软件版权与使用规范", "本软件按照 GPL-3.0 开源许可证相关条款发布。用户使用、复制、修改或分发本软件时，应遵守适用的许可证要求及相关法律法规。如对本软件进行修改并向外分发，应按照 GPL-3.0 的适用条款履行相应义务，包括保留版权声明、许可证信息及在适用情况下提供对应源代码。禁止利用本软件从事任何违法违规活动。用户应对自身的使用行为承担相应责任。"),
+            ("6. 隐私与数据说明", "开发者尊重用户隐私，并尽可能减少不必要的信息处理。软件运行过程中，可能根据用户授权和功能需要使用设备定位、网络连接、IP 地址及其他必要信息，以实现地图导航、天气查询、网络测速和相关功能。部分信息可能在使用相关功能时发送至第三方服务提供商进行处理。紧急联系人等个人设置数据如由软件本地保存，将按照软件实际实现方式进行管理。用户应妥善保管个人设备及相关数据。"),
+            ("7. 责任限制", "本软件按现有状态提供。开发者将尽合理努力维护软件的正常运行，但不保证软件始终无错误、不中断或完全满足用户的特定需求。在适用法律允许的范围内，对于因使用或无法使用本软件、第三方服务中断、数据错误、网络故障、设备故障或用户不当操作而造成的损失，开发者不承担法律规定之外的责任。本条不排除或限制适用法律明确规定不得排除或限制的责任。"),
+            ("8. 侵权与联系", "如果你认为本软件中的内容、图片、数据或其他资源侵犯了你的合法权益，请通过软件提供的联系方式与开发者联系，并提供相关权利证明及具体说明。开发者在收到有效通知并核实相关情况后，将依法采取必要措施，包括删除、屏蔽或停止使用相关内容。感谢你使用 GeoPulse。")
         ] : [
-            ("1. Nature of the App", "GeoPulse is a third-party tool and does not itself provide network, map, weather or earthquake monitoring services."),
-            ("2. Data Sources", "Speed test nodes, map, weather, earthquake and other data come from third-party public sources and are for reference only; accuracy and timeliness are not guaranteed. The app connects to the network for speed tests, lookups, navigation and earthquake information."),
-            ("3. Earthquake Alerts", "Earthquake alerts may be delayed, missed or false due to network, location, system permissions and data-source latency, and cannot replace official warnings or emergency information."),
-            ("4. Navigation Safety", "Navigation and tracks are for reference only. Obey traffic laws, drive safely and do not operate your phone while driving."),
-            ("5. Copyright & Use", "This project is licensed under GPL-3.0. Modified versions must be released with source code. Please comply with local laws and regulations; unlawful use is prohibited."),
-            ("6. Privacy", "The developer does not actively collect user data. Location, IP lookup and related information are used only on the device or temporarily during requests. Emergency contacts are stored only on this device."),
-            ("7. Disclaimer", "This app is provided \"as is\". To the extent permitted by law, the developer is not liable for any loss arising from its use."),
-            ("8. Other", "If any content infringes your rights, please contact me and it will be removed promptly after verification.")
+            ("1. Nature of the App", "GeoPulse is a third-party utility app providing auxiliary earthquake information, network speed testing, compass, map navigation, weather and related features. It is not part of, and does not represent, any government body, earthquake monitoring agency, telecommunications operator or map service provider."),
+            ("2. Data Sources and Accuracy", "Some data and features rely on third-party public APIs and services, including earthquake information, weather, maps, speed-test nodes and IP lookup. Third-party data may be delayed, inaccurate, incomplete or unavailable. Accuracy, completeness, timeliness and continuous availability are not guaranteed. Results are for reference only; rely on official agencies and service providers."),
+            ("3. Earthquake Information and Alerts", "Earthquake information and alerts are auxiliary references only and are not official earthquake monitoring, warning or emergency services. Earthquake early warning is not earthquake prediction. Alerts may be delayed, missed, false or not received due to data sources, network, location, system permissions, background limits and third-party services. GeoPulse must not be your sole means of earthquake warning or safety. Follow local government, earthquake and emergency authorities."),
+            ("4. Map Navigation and Safety", "Maps, routing, navigation, location and tracks are auxiliary references, not professional navigation or safety services. GPS error, network conditions, map updates, roadworks, traffic controls and other factors may cause differences from actual conditions. Judge independently using road conditions, signs and on-site instructions. Obey traffic laws and do not operate your phone while driving or riding."),
+            ("5. Copyright and Use", "This app is released under GPL-3.0. Use, copying, modification and distribution must comply with the licence and applicable laws. Modified versions distributed to others must meet GPL-3.0 obligations, including retaining notices and providing corresponding source where applicable. Unlawful use is prohibited."),
+            ("6. Privacy and Data", "The developer respects privacy and minimises unnecessary information processing. With your permission and as features require, the app may use location, network connection, IP address and other necessary information for navigation, weather, speed tests and related features. Some information may be sent to third-party providers when those features are used. Emergency contacts and similar personal settings stored locally are managed according to the app implementation."),
+            ("7. Limitation of Liability", "The app is provided as is. Reasonable efforts are made to maintain operation, but error-free, uninterrupted operation or fitness for a particular need is not guaranteed. To the extent permitted by law, the developer is not liable beyond legal requirements for losses caused by use or inability to use the app, third-party interruptions, data errors, network or device faults, or improper use. Nothing here excludes liability that cannot legally be excluded."),
+            ("8. Infringement and Contact", "If you believe content, images, data or other resources infringe your rights, contact the developer through the app with proof and details. After receiving a valid notice and verification, necessary measures will be taken as required by law, including removal, blocking or discontinuing use. Thank you for using GeoPulse.")
         ]
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Image(systemName: "exclamationmark.shield").font(.largeTitle).foregroundColor(.red)
-                    Text(lang.lang == .zh ? "免责声明" : "Disclaimer").font(.system(size:20, weight:.bold))
-                    Text(lang.lang == .zh ? "使用 GeoPulse 前请阅读以下条款，点按“同意并继续”即表示接受。" : "Please read the following terms before using GeoPulse. Tapping \"Agree and Continue\" means you accept them.").foregroundColor(.gray)
+                    Text(lang.lang == .zh ? "GeoPulse（地脉）免责声明" : "GeoPulse Disclaimer").font(.system(size:20, weight:.bold))
+                    Text(lang.lang == .zh ? "请在使用本软件前仔细阅读以下声明。使用本软件即表示你已阅读并理解本免责声明。" : "Please read this disclaimer carefully before using the app. Using the app means you have read and understood this disclaimer.").foregroundColor(.gray)
                     ForEach(sections.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(sections[i].0).font(.headline)
