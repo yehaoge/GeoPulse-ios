@@ -495,6 +495,18 @@ struct SP7: View {
         .minimumScaleFactor(0.75)
     }
 }
+// 第一次显示时才创建地图，不依赖 selectedTab
+private struct LazyMapTab: View {
+    let zh: Bool
+    @State private var opened = false
+    var body: some View {
+        ZStack {
+            Color(UIColor.systemBackground).ignoresSafeArea()
+            if opened { MP7(zh: zh) }
+        }
+        .onAppear { opened = true }
+    }
+}
 struct ContentView: View {
     @StateObject private var engine = ST7()
     @StateObject private var info = NI7()
@@ -555,14 +567,7 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
-            Group {
-                if selectedTab == 3 {
-                    MP7(zh: lang.lang == .zh)
-                } else {
-                    Color.clear
-                }
-            }
-            .id(selectedTab == 3)
+            LazyMapTab(zh: lang.lang == .zh)
             .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
