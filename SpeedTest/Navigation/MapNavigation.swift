@@ -1280,13 +1280,7 @@ if saved != tripRecords { tripRecords = saved } }
                             if !guidesContaining(item).isEmpty {
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(.black)
-                                    ForEach(guidesContaining(item), id: \.self) { key in
-                                        Button { guideDetailKey = key; guideSortByName = false; guideSheetHeight = 560; guideDragHeight = nil; guideSheetWidth = 410; guideDragWidth = nil; showGuideDetail = true } label: {
-                                            HStack(spacing: 14) {
-                                                Image(systemName: key == "common" ? "star.fill" : "book.closed.fill").font(.system(size: 30)).foregroundColor(key == "common" ? .orange : .gray).frame(width: 52, height: 52).background(RoundedRectangle(cornerRadius: 14).fill(key == "common" ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12)))
-                                                VStack(alignment: .leading, spacing: 2) { Text(guideDisplayName(key)).font(.headline).foregroundColor(.black); Text(zh ? "\(guidePlaces(key).count) 个地点" : "\(guidePlaces(key).count) places").font(.subheadline).foregroundColor(.gray) }
-                                                Spacer()
-                                            }
+                                    ForEach(guidesContaining(item), id: \.self) { key in guideContainingRow(key) }
                                             .padding(12).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80)))
                                         }
                                     }
@@ -2194,6 +2188,8 @@ if saved != tripRecords { tripRecords = saved } }
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
     }
+    private func guideIcon(for key: String) -> some View { let isCommon = key == "common"; let symbol = isCommon ? "star.fill" : "book.closed.fill"; let tint: Color = isCommon ? .orange : .gray; let backgroundColor: Color = isCommon ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12); return Image(systemName: symbol).font(.system(size: 30)).foregroundColor(tint).frame(width: 52, height: 52).background(RoundedRectangle(cornerRadius: 14).fill(backgroundColor)) }
+    private func guideContainingRow(_ key: String) -> some View { Button { guideDetailKey = key; guideSortByName = false; guideSheetHeight = 560; guideDragHeight = nil; guideSheetWidth = 410; guideDragWidth = nil; showGuideDetail = true } label: { HStack(spacing: 14) { guideIcon(for: key); VStack(alignment: .leading, spacing: 2) { Text(guideDisplayName(key)).font(.headline).foregroundColor(.black); Text(zh ? "\(guidePlaces(key).count) 个地点" : "\(guidePlaces(key).count) places").font(.subheadline).foregroundColor(.gray) }; Spacer() }.padding(12).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80))) } }
     private func placeMetricCard(title: String, value: String) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.caption).foregroundColor(.gray)
