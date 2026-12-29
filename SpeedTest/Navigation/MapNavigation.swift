@@ -254,6 +254,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var speedLimitText = ""
     @Published var weatherText = ""
     @Published var gpsText = ""
+    @Published var laneManeuver: LaneGuidanceManeuver?
+    private let laneManager = LaneGuidanceManager()
+    private var laneTask: Task<Void, Never>?
+    private var laneLoadNeeded = false
     private var weatherAlerted = false
     private var cameras: [(Double, Double, String)] = []
     private var cameraFetchAt = Date.distantPast
@@ -318,6 +322,74 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
     }
+
+    private func wgs84Coordinate(
+        fromGCJ02 coordinate: CLLocationCoordinate2D
+    ) -> CLLocationCoordinate2D {
+        var result = coordinate
+        for _ in 0..<3 {
+            let converted = gcj02Coordinate(result)
+            result = CLLocationCoordinate2D(
+                latitude: result.latitude
+                    - (converted.latitude - coordinate.latitude),
+                longitude: result.longitude
+                    - (converted.longitude - coordinate.longitude)
+            )
+        }
+        return result
+    }
+
+    private func loadLaneGuidance(from rawLocation: CLLocation) {
+        guard transport == 0, let destination else {
+            return
+        }
+        laneLoadNeeded = false
+        laneTask?.cancel()
+        let origin = rawLocation.coordinate
+        let target = wgs84Coordinate(fromGCJ02: destination)
+        laneTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            await self.laneManager.loadGuidance(
+                from: origin,
+                to: target
+            )
+            self.laneManeuver = self.laneManager.currentManeuver
+        }
+    }
+
+    private func clearLaneGuidance() {
+        laneTask?.cancel()
+        laneTask = nil
+        laneLoadNeeded = false
+        laneManeuver = nil
+        Task { @MainActor [weak self] in
+            self?.laneManager.clear()
+        }
+    }
+
+    private func updateLaneGuidance(from rawLocation: CLLocation) {
+        guard transport == 0 else {
+            laneManeuver = nil
+            return
+        }
+        if laneLoadNeeded {
+            loadLaneGuidance(from: rawLocation)
+        }
+        Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+            self.laneManager.updateCurrentManeuver(
+                location: rawLocation,
+                instruction: self.instruction,
+                distanceToTurn: self.distanceToTurn
+            )
+            self.laneManeuver = self.laneManager.currentManeuver
+        }
+    }
+
     func start(destination: CLLocationCoordinate2D, name: String, transport: Int, zh: Bool) {
         self.destination = destination
         self.destinationName = name
@@ -339,6 +411,8 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         route = nil
         steps = []
         stepIndex = 0
+        clearLaneGuidance()
+        laneLoadNeeded = transport == 0
         instruction = zh ? "正在定位…" : "Locating…"
         pushNavIsland(force: true)
         manager.activityType = transport == 0 ? .automotiveNavigation : .fitness
@@ -398,6 +472,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         remainingTime = 0
         currentSpeedKmh = 0
         errorText = ""
+        clearLaneGuidance()
         manager.stopUpdatingLocation()
         manager.stopUpdatingHeading()
         synthesizer.stopSpeaking(at: .immediate)
@@ -588,6 +663,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             remainingDistance = 0
             remainingTime = 0
             currentSpeedKmh = 0
+            clearLaneGuidance()
             manager.stopUpdatingLocation()
             manager.stopUpdatingHeading()
             speak(instruction)
@@ -618,8 +694,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         if nearestDistance > 80 && Date().timeIntervalSince(lastReroute) > 20 {
             lastReroute = Date()
             speak(zh ? "已偏离路线，正在重新规划" : "Off route. Rerouting.")
+            laneLoadNeeded = transport == 0
             calculate(from: location, announce: false)
         }
+        updateLaneGuidance(from: rawLocation)
         pushNavIsland()
     }
 }
@@ -1616,6 +1694,10 @@ if saved != tripRecords { tripRecords = saved } }
                     .padding(.horizontal, navCompact ? 16 : 22).padding(.vertical, navCompact ? 10 : 20)
                     .background(RoundedRectangle(cornerRadius: navCompact ? 24 : 32).fill(Color.black.opacity(0.92)))
                     .shadow(color: Color.black.opacity(0.28), radius: 18, x: 0, y: 8)
+                    if navManager.navigating,
+                       let laneManeuver = navManager.laneManeuver {
+                        LaneGuidanceView(maneuver: laneManeuver)
+                    }
                     HStack {
                         Button { navRecenterID += 1 } label: {
                             ZStack {
