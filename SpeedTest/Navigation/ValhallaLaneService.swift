@@ -74,6 +74,11 @@ struct ValhallaLaneService {
                     result.latitude = coordinates[index].latitude
                     result.longitude = coordinates[index].longitude
                 }
+                if let index = maneuver.endShapeIndex,
+                   coordinates.indices.contains(index) {
+                    result.endLatitude = coordinates[index].latitude
+                    result.endLongitude = coordinates[index].longitude
+                }
                 return result
             }
         }

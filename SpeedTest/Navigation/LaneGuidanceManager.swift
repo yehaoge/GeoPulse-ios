@@ -77,7 +77,7 @@ final class LaneGuidanceManager: ObservableObject {
         )
         let candidates = laneManeuvers.compactMap { maneuver
             -> (LaneGuidanceManeuver, Double)? in
-            guard let coordinate = maneuver.coordinate,
+            guard let coordinate = maneuver.endCoordinate ?? maneuver.coordinate,
                   Self.directionMatches(
                     instruction: instruction,
                     maneuver: maneuver
@@ -106,11 +106,13 @@ final class LaneGuidanceManager: ObservableObject {
         maneuver: LaneGuidanceManeuver
     ) -> Bool {
         let lanes = maneuver.lanes ?? []
-        let directions = Set(
-            lanes
-                .filter { $0.isRecommended && $0.isValid }
-                .flatMap { $0.directionValues }
+        let recommended = Set(
+            lanes.flatMap { $0.recommendedDirectionValues }
         )
+        let valid = Set(
+            lanes.flatMap { $0.validDirectionValues }
+        )
+        let directions = recommended.isEmpty ? valid : recommended
         guard !directions.isEmpty else {
             return false
         }

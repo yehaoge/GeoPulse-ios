@@ -57,18 +57,35 @@ struct LaneGuidanceLane: Decodable, Identifiable {
     var id: Int { directions ^ (valid ?? 0) ^ (active ?? 0) }
 
     var directionValues: [LaneDirection] {
-        LaneDirection.allCases.filter { directions & $0.rawValue != 0 }
+        LaneDirection.allCases.filter {
+            directions & $0.rawValue != 0
+        }
     }
 
-    /// Valhalla marks active lanes as the preferred lanes for following the maneuver.
+    var validDirectionValues: [LaneDirection] {
+        guard let valid else {
+            return directionValues
+        }
+        return LaneDirection.allCases.filter {
+            directions & valid & $0.rawValue != 0
+        }
+    }
+
+    var recommendedDirectionValues: [LaneDirection] {
+        guard let active else {
+            return []
+        }
+        return LaneDirection.allCases.filter {
+            directions & active & $0.rawValue != 0
+        }
+    }
+
     var isRecommended: Bool {
-        guard let active else { return false }
-        return active != 0
+        !recommendedDirectionValues.isEmpty
     }
 
     var isValid: Bool {
-        guard let valid else { return true }
-        return valid != 0
+        !validDirectionValues.isEmpty
     }
 }
 
@@ -78,9 +95,12 @@ struct LaneGuidanceManeuver: Decodable, Identifiable {
     let type: Int?
     let lanes: [LaneGuidanceLane]?
     let beginShapeIndex: Int?
+    let endShapeIndex: Int?
     let streetNames: [String]?
     var latitude: Double?
     var longitude: Double?
+    var endLatitude: Double?
+    var endLongitude: Double?
 
     enum CodingKeys: String, CodingKey {
         case instruction
@@ -88,6 +108,7 @@ struct LaneGuidanceManeuver: Decodable, Identifiable {
         case type
         case lanes
         case beginShapeIndex = "begin_shape_index"
+        case endShapeIndex = "end_shape_index"
         case streetNames = "street_names"
     }
 
@@ -98,6 +119,16 @@ struct LaneGuidanceManeuver: Decodable, Identifiable {
         return CLLocationCoordinate2D(
             latitude: latitude,
             longitude: longitude
+        )
+    }
+
+    var endCoordinate: CLLocationCoordinate2D? {
+        guard let endLatitude, let endLongitude else {
+            return nil
+        }
+        return CLLocationCoordinate2D(
+            latitude: endLatitude,
+            longitude: endLongitude
         )
     }
 
