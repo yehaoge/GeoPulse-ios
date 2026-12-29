@@ -1249,62 +1249,30 @@ if saved != tripRecords { tripRecords = saved } }
                                     if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1).padding(.horizontal, 56) }
                                 }
                                 HStack {
-                                    Button { message = item.name + "\n" + item.subtitle + "\n" + String(format: "%.6f, %.6f", item.latitude, item.longitude); showShare = true } label: { Image(systemName: "square.and.arrow.up").font(.headline).foregroundColor(.black).frame(width: 48, height: 48).background(Circle().fill(Color.white.opacity(0.92))).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
+                                    sharePlaceButton(item)
                                     .accessibilityLabel(zh ? "共享" : "Share")
                                     Spacer()
                                     closePlaceButton
                                 }
                             }
                             HStack(spacing: 12) {
-                                Button { navTransport = 0; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "car.fill").font(.headline); Text(placeDriveText.isEmpty ? (zh ? "驾车" : "Drive") : placeDriveText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue)) }
+                                drivePlaceButton
                                 if markedDetail {
                                     moveMarkedPlaceButton
                                 } else {
-                                    Button { navTransport = 1; showNavigation = true } label: { VStack(spacing: 3) { Image(systemName: "figure.walk").font(.headline); Text(placeWalkText.isEmpty ? (zh ? "步行" : "Walk") : placeWalkText).font(.system(size:20, weight:.bold)).lineLimit(1) }.foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12))) }
+                                    walkPlaceButton
                                 }
                             }
-                            HStack(spacing: 10) {
-                                placeMetricCard(title: zh ? "距离" : "Distance", value: placeDistanceText(encodePlace(item)))
-                                placeMetricCard(title: zh ? "纬度" : "Latitude", value: String(format: "%.4f", item.latitude))
-                                placeMetricCard(title: zh ? "经度" : "Longitude", value: String(format: "%.4f", item.longitude))
-                            }
-                            .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
-                            if !markedDetail || markedNamed {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(zh ? "添加备注" : "Add a note").font(.headline).foregroundColor(.black)
-                                TextField(zh ? "只有你可以看到此处所写内容。" : "Only you can see what you write here.", text: $placeNote)
-                                    .onChange(of: placeNote) { _ in savePlaceNote(item) }
-                            }
-                            .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
-                            }
-                            if !guidesContaining(item).isEmpty {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(.black)
-                                    ForEach(guidesContaining(item), id: \.self) { key in guideContainingRow(key) }
-                                }
-                            }
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text(zh ? "详细信息" : "Details").font(.headline).foregroundColor(.black)
-                                HStack { Text(zh ? "位置" : "Location").foregroundColor(.gray); Spacer(); Text(item.subtitle.isEmpty ? item.name : item.subtitle).foregroundColor(.black).lineLimit(2).multilineTextAlignment(.trailing) }
-                                HStack { Text(zh ? "坐标" : "Coordinates").foregroundColor(.gray); Spacer(); Text(String(format: "%.6f, %.6f", item.latitude, item.longitude)).foregroundColor(.black) }
-                                moreFromRow
-                                reportPlaceButton(item)
-                                if isPinned(item) {
-                                    Button { removePinnedPlace(item); showToast(zh ? "已取消置顶" : "Unpinned") } label: { HStack { Image(systemName: "标记.slash.fill").foregroundColor(.red); Spacer(); Text(zh ? "取消置顶" : "Unpin").foregroundColor(.red); Spacer() }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22).fill(Color.orange.opacity(0.12))) }
-                                } else {
-                                    Button { addPinnedPlace(item); showToast(zh ? "已置顶" : "Pinned") } label: { HStack { Image(systemName: "标记.fill").foregroundColor(.blue); Spacer(); Text(zh ? "置顶" : "Pin").foregroundColor(.blue); Spacer() }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22).fill(Color.blue.opacity(0.12))) }
-                                }
-                                if markedDetail {
-                                    Button { clearPin(); selectedPlace = nil; markedDetail = false; sheetLevel = 0; showToast(zh ? "已移除标记" : "Pin removed") } label: { HStack { Image(systemName: "trash.fill").foregroundColor(.red); Spacer(); Text(zh ? "移除" : "Remove").foregroundColor(.red); Spacer() }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22).fill(Color.red.opacity(0.10))) }
-                                }
-                            }
-                            .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+                            placeMetricRow(item)
+                            placeNoteSection(item)
+                            placeGuidesSection(item)
+                            placeDetailsSection(item)
                             Spacer().frame(height: 66)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
                     }
-                    DetailBottomBar(zh: zh, plus: markedDetail && !markedNamed, starred: commonGuide.contains(encodePlace(item)), add: { if markedDetail && !markedNamed { nameText = item.name; nameAction = 0; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { openAddToPlace(0) } }, star: { if markedDetail && !markedNamed && !commonGuide.contains(encodePlace(item)) { nameText = item.name; nameAction = 1; showNameDialog = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true } } else { toggleCommonGuide(item) } }, more: { searchHistory.removeAll { $0 == item.name }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") })
+                    detailBottomBar(item)
                 }
                 .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
@@ -2185,6 +2153,177 @@ if saved != tripRecords { tripRecords = saved } }
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
     }
+    private func placeMetricRow(_ item: MapSearchResult) -> some View {
+        let distanceTitle: String = zh ? "距离" : "Distance"
+        let latitudeTitle: String = zh ? "纬度" : "Latitude"
+        let longitudeTitle: String = zh ? "经度" : "Longitude"
+        let distanceValue: String = placeDistanceText(encodePlace(item))
+        let latitudeValue: String = String(format: "%.4f", item.latitude)
+        let longitudeValue: String = String(format: "%.4f", item.longitude)
+        return HStack(spacing: 10) {
+            placeMetricCard(title: distanceTitle, value: distanceValue)
+            placeMetricCard(title: latitudeTitle, value: latitudeValue)
+            placeMetricCard(title: longitudeTitle, value: longitudeValue)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+    }
+    @ViewBuilder
+    private func placeNoteSection(_ item: MapSearchResult) -> some View {
+        if !markedDetail || markedNamed {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(zh ? "添加备注" : "Add a note").font(.headline).foregroundColor(.black)
+                TextField(zh ? "只有你可以看到此处所写内容。" : "Only you can see what you write here.", text: $placeNote)
+                    .onChange(of: placeNote) { _ in savePlaceNote(item) }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+        }
+    }
+    @ViewBuilder
+    private func placeGuidesSection(_ item: MapSearchResult) -> some View {
+        let guides: [String] = guidesContaining(item)
+        if !guides.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(.black)
+                ForEach(guides, id: \.self) { key in guideContainingRow(key) }
+            }
+        }
+    }
+    private func placeDetailsSection(_ item: MapSearchResult) -> some View {
+        let locationValue: String = item.subtitle.isEmpty ? item.name : item.subtitle
+        let coordinateValue: String = String(format: "%.6f, %.6f", item.latitude, item.longitude)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(zh ? "详细信息" : "Details").font(.headline).foregroundColor(.black)
+            HStack {
+                Text(zh ? "位置" : "Location").foregroundColor(.gray)
+                Spacer()
+                Text(locationValue).foregroundColor(.black).lineLimit(2).multilineTextAlignment(.trailing)
+            }
+            HStack {
+                Text(zh ? "坐标" : "Coordinates").foregroundColor(.gray)
+                Spacer()
+                Text(coordinateValue).foregroundColor(.black)
+            }
+            moreFromRow
+            reportPlaceButton(item)
+            pinPlaceButton(item)
+            if markedDetail { removeMarkedPlaceButton }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+    }
+    private func sharePlaceButton(_ item: MapSearchResult) -> some View {
+        Button {
+            message = item.name + "\n" + item.subtitle + "\n" + String(format: "%.6f, %.6f", item.latitude, item.longitude)
+            showShare = true
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+                .font(.headline).foregroundColor(.black)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.white.opacity(0.92)))
+                .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
+        }
+    }
+    private var drivePlaceButton: some View {
+        let title: String = placeDriveText.isEmpty ? (zh ? "驾车" : "Drive") : placeDriveText
+        return Button {
+            navTransport = 0
+            showNavigation = true
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: "car.fill").font(.headline)
+                Text(title).font(.system(size: 20, weight: .bold)).lineLimit(1)
+            }
+            .foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 26).fill(Color.blue))
+        }
+    }
+    private var walkPlaceButton: some View {
+        let title: String = placeWalkText.isEmpty ? (zh ? "步行" : "Walk") : placeWalkText
+        return Button {
+            navTransport = 1
+            showNavigation = true
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: "figure.walk").font(.headline)
+                Text(title).font(.system(size: 20, weight: .bold)).lineLimit(1)
+            }
+            .foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 26).fill(Color.blue.opacity(0.12)))
+        }
+    }
+    private func pinPlaceButton(_ item: MapSearchResult) -> some View {
+        let pinned: Bool = isPinned(item)
+        let title: String = pinned ? (zh ? "取消置顶" : "Unpin") : (zh ? "置顶" : "Pin")
+        let symbol: String = pinned ? "标记.slash.fill" : "标记.fill"
+        let tint: Color = pinned ? .red : .blue
+        let background: Color = pinned ? Color.orange.opacity(0.12) : Color.blue.opacity(0.12)
+        return Button {
+            if pinned {
+                removePinnedPlace(item)
+                showToast(zh ? "已取消置顶" : "Unpinned")
+            } else {
+                addPinnedPlace(item)
+                showToast(zh ? "已置顶" : "Pinned")
+            }
+        } label: {
+            HStack {
+                Image(systemName: symbol).foregroundColor(tint)
+                Spacer()
+                Text(title).foregroundColor(tint)
+                Spacer()
+            }
+            .font(.headline).frame(maxWidth: .infinity)
+            .padding(.vertical, 13).padding(.horizontal, 16)
+            .background(RoundedRectangle(cornerRadius: 22).fill(background))
+        }
+    }
+    private var removeMarkedPlaceButton: some View {
+        Button {
+            clearPin()
+            selectedPlace = nil
+            markedDetail = false
+            sheetLevel = 0
+            showToast(zh ? "已移除标记" : "Pin removed")
+        } label: {
+            HStack {
+                Image(systemName: "trash.fill").foregroundColor(.red)
+                Spacer()
+                Text(zh ? "移除" : "Remove").foregroundColor(.red)
+                Spacer()
+            }
+            .font(.headline).frame(maxWidth: .infinity)
+            .padding(.vertical, 13).padding(.horizontal, 16)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Color.red.opacity(0.10)))
+        }
+    }
+    private func detailBottomBar(_ item: MapSearchResult) -> some View {
+        let plus: Bool = markedDetail && !markedNamed
+        let starred: Bool = commonGuide.contains(encodePlace(item))
+        return DetailBottomBar(zh: zh, plus: plus, starred: starred, add: {
+            if markedDetail && !markedNamed {
+                nameText = item.name
+                nameAction = 0
+                showNameDialog = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true }
+            } else {
+                openAddToPlace(0)
+            }
+        }, star: {
+            if markedDetail && !markedNamed && !commonGuide.contains(encodePlace(item)) {
+                nameText = item.name
+                nameAction = 1
+                showNameDialog = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { nameFocused = true }
+            } else {
+                toggleCommonGuide(item)
+            }
+        }, more: {
+            searchHistory.removeAll { $0 == item.name }
+            UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory")
+        })
+    }
     private func reportPlaceButton(_ item: MapSearchResult) -> some View {
         let title: String = markedDetail ? (zh ? "报告信息缺失" : "Report missing info") : (zh ? "报告问题" : "Report an issue")
         return Button {
@@ -2207,8 +2346,39 @@ if saved != tripRecords { tripRecords = saved } }
             Text(zh ? "高德地图" : "AutoNavi").font(.subheadline).foregroundColor(.blue)
         }
     }
-    private func guideIcon(for key: String) -> some View { let isCommon = key == "common"; let symbol = isCommon ? "star.fill" : "book.closed.fill"; let tint: Color = isCommon ? .orange : .gray; let backgroundColor: Color = isCommon ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12); return Image(systemName: symbol).font(.system(size: 30)).foregroundColor(tint).frame(width: 52, height: 52).background(RoundedRectangle(cornerRadius: 14).fill(backgroundColor)) }
-    private func guideContainingRow(_ key: String) -> some View { Button { guideDetailKey = key; guideSortByName = false; guideSheetHeight = 560; guideDragHeight = nil; guideSheetWidth = 410; guideDragWidth = nil; showGuideDetail = true } label: { HStack(spacing: 14) { guideIcon(for: key); VStack(alignment: .leading, spacing: 2) { Text(guideDisplayName(key)).font(.headline).foregroundColor(.black); Text(zh ? "\(guidePlaces(key).count) 个地点" : "\(guidePlaces(key).count) places").font(.subheadline).foregroundColor(.gray) }; Spacer() }.padding(12).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80))) } }
+    private func guideIcon(for key: String) -> some View {
+        let isCommon: Bool = key == "common"
+        let symbol: String = isCommon ? "star.fill" : "book.closed.fill"
+        let tint: Color = isCommon ? .orange : .gray
+        let backgroundColor: Color = isCommon ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12)
+        return Image(systemName: symbol)
+            .font(.system(size: 30)).foregroundColor(tint)
+            .frame(width: 52, height: 52)
+            .background(RoundedRectangle(cornerRadius: 14).fill(backgroundColor))
+    }
+    private func guideContainingRow(_ key: String) -> some View {
+        let countText: String = zh ? "\(guidePlaces(key).count) 个地点" : "\(guidePlaces(key).count) places"
+        return Button {
+            guideDetailKey = key
+            guideSortByName = false
+            guideSheetHeight = 560
+            guideDragHeight = nil
+            guideSheetWidth = 410
+            guideDragWidth = nil
+            showGuideDetail = true
+        } label: {
+            HStack(spacing: 14) {
+                guideIcon(for: key)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(guideDisplayName(key)).font(.headline).foregroundColor(.black)
+                    Text(countText).font(.subheadline).foregroundColor(.gray)
+                }
+                Spacer()
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80)))
+        }
+    }
     private func placeMetricCard(title: String, value: String) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.caption).foregroundColor(.gray)
