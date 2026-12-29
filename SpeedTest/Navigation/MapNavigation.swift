@@ -1287,8 +1287,8 @@ if saved != tripRecords { tripRecords = saved } }
                                 Text(zh ? "详细信息" : "Details").font(.headline).foregroundColor(.black)
                                 HStack { Text(zh ? "位置" : "Location").foregroundColor(.gray); Spacer(); Text(item.subtitle.isEmpty ? item.name : item.subtitle).foregroundColor(.black).lineLimit(2).multilineTextAlignment(.trailing) }
                                 HStack { Text(zh ? "坐标" : "Coordinates").foregroundColor(.gray); Spacer(); Text(String(format: "%.6f, %.6f", item.latitude, item.longitude)).foregroundColor(.black) }
-                                HStack(spacing: 0) { Text(zh ? "更多请见" : "More from ").font(.subheadline).foregroundColor(.gray); Text(zh ? "高德地图" : "AutoNavi").font(.subheadline).foregroundColor(.blue) }
-                                Button { message = item.name + "\n" + item.subtitle; showShare = true } label: { HStack { Image(systemName: "exclamationmark.bubble.fill").foregroundColor(.blue); Spacer(); Text(markedDetail ? (zh ? "报告信息缺失" : "Report missing info") : (zh ? "报告问题" : "Report an issue")).foregroundColor(.blue); Spacer() }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22).fill(Color.blue.opacity(0.12))) }
+                                moreFromRow
+                                reportPlaceButton(item)
                                 if isPinned(item) {
                                     Button { removePinnedPlace(item); showToast(zh ? "已取消置顶" : "Unpinned") } label: { HStack { Image(systemName: "标记.slash.fill").foregroundColor(.red); Spacer(); Text(zh ? "取消置顶" : "Unpin").foregroundColor(.red); Spacer() }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16).background(RoundedRectangle(cornerRadius: 22).fill(Color.orange.opacity(0.12))) }
                                 } else {
@@ -2184,6 +2184,28 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    private func reportPlaceButton(_ item: MapSearchResult) -> some View {
+        let title: String = markedDetail ? (zh ? "报告信息缺失" : "Report missing info") : (zh ? "报告问题" : "Report an issue")
+        return Button {
+            message = item.name + "\n" + item.subtitle
+            showShare = true
+        } label: {
+            HStack {
+                Image(systemName: "exclamationmark.bubble.fill").foregroundColor(.blue)
+                Spacer()
+                Text(title).foregroundColor(.blue)
+                Spacer()
+            }
+            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13).padding(.horizontal, 16)
+            .background(RoundedRectangle(cornerRadius: 22).fill(Color.blue.opacity(0.12)))
+        }
+    }
+    private var moreFromRow: some View {
+        HStack(spacing: 0) {
+            Text(zh ? "更多请见" : "More from ").font(.subheadline).foregroundColor(.gray)
+            Text(zh ? "高德地图" : "AutoNavi").font(.subheadline).foregroundColor(.blue)
+        }
     }
     private func guideIcon(for key: String) -> some View { let isCommon = key == "common"; let symbol = isCommon ? "star.fill" : "book.closed.fill"; let tint: Color = isCommon ? .orange : .gray; let backgroundColor: Color = isCommon ? Color.yellow.opacity(0.22) : Color.gray.opacity(0.12); return Image(systemName: symbol).font(.system(size: 30)).foregroundColor(tint).frame(width: 52, height: 52).background(RoundedRectangle(cornerRadius: 14).fill(backgroundColor)) }
     private func guideContainingRow(_ key: String) -> some View { Button { guideDetailKey = key; guideSortByName = false; guideSheetHeight = 560; guideDragHeight = nil; guideSheetWidth = 410; guideDragWidth = nil; showGuideDetail = true } label: { HStack(spacing: 14) { guideIcon(for: key); VStack(alignment: .leading, spacing: 2) { Text(guideDisplayName(key)).font(.headline).foregroundColor(.black); Text(zh ? "\(guidePlaces(key).count) 个地点" : "\(guidePlaces(key).count) places").font(.subheadline).foregroundColor(.gray) }; Spacer() }.padding(12).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.80))) } }
