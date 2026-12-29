@@ -555,8 +555,15 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
-            MP7(zh: lang.lang == .zh)
-                .tag(3)
+            Group {
+                if selectedTab == 3 {
+                    MP7(zh: lang.lang == .zh)
+                } else {
+                    Color.clear
+                }
+            }
+            .id(selectedTab == 3)
+            .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
             aboutSheet.tag(4)
