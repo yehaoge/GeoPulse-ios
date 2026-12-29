@@ -71,7 +71,7 @@ struct SP7: View {
                         Spacer()
                         Button { info.refresh() } label: {
                             ZStack {
-                                RefreshCircleBackground().frame(width: 44, height: 44).allowsHitTesting(false)
+                                Circle().fill(.ultraThinMaterial).frame(width: 44, height: 44).allowsHitTesting(false)
                                 Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .bold)).foregroundColor(.black).rotationEffect(.degrees(info.isRefreshing ? 360 : 0)).animation(info.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: info.isRefreshing)
                             }.frame(width: 44, height: 44).contentShape(Rectangle())
                         }.buttonStyle(.plain)
@@ -110,6 +110,11 @@ struct SP7: View {
         .overlay {
             if showNodePicker {
                 ZStack {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            showNodePicker = false
+                        }
                     VStack(spacing: 0) {
                         if nodePickerLevel == 0 {
                             Button {
@@ -188,7 +193,7 @@ struct SP7: View {
                             .frame(height: 340)
                         }
                     }
-                    .frame(width: 300, height: nodePickerLevel == 0 ? 164 : (nodeGroupChina ? 424 : 474), alignment: .top)
+                    .frame(width: 300, height: nodePickerLevel == 0 ? 118 : (nodeGroupChina ? 424 : 474), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: 20).fill(.ultraThinMaterial))
                     
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
