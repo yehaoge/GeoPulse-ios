@@ -3845,7 +3845,7 @@ final class ST7: ObservableObject {
                 }
                 let s = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
                 sessions.append(s); activeSessions.append(s)
-                for _ in 0..<2 { s.dataTask(with: requests[startIndex]).resume() }
+                for _ in 0..<1 { s.dataTask(with: requests[startIndex]).resume() }
             }
         }
         let start = Date()

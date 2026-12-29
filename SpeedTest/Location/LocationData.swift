@@ -3486,7 +3486,7 @@ enum GN7 {
         let compSize = Int(zip[18]) | (Int(zip[19]) << 8) | (Int(zip[20]) << 16) | (Int(zip[21]) << 24)
         let uncompSize = Int(zip[22]) | (Int(zip[23]) << 8) | (Int(zip[24]) << 16) | (Int(zip[25]) << 24)
         let start = 30 + nameLen + extraLen
-        guard start + compSize <= zip.count else { return nil }
+        guard start + compSize <= zip.count, uncompSize > 0, uncompSize <= 50_000_000 else { return nil }
         let comp = zip.subdata(in: start..<(start + compSize))
         if method == 0 { return comp }
         var out = Data(count: uncompSize)
