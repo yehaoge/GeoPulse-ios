@@ -51,7 +51,26 @@ final class TrackPolyline: MKPolyline { var speedColor: UIColor = .systemGreen }
 final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = MT7()
     @Published var recording = UserDefaults.standard.bool(forKey: "mapTrackRecording")
-    @Published var points: [[Double]] = (UserDefaults.standard.array(forKey: "mapTrackPoints") as? [[NSNumber]])?.map { $0.map { $0.doubleValue } } ?? []
+    @Published var points: [[Double]] = MT7.validTrackPoints(
+        UserDefaults.standard.array(
+            forKey: "mapTrackPoints"
+        ) as? [[NSNumber]]
+    )
+
+    private static func validTrackPoints(
+        _ stored: [[NSNumber]]?
+    ) -> [[Double]] {
+        (stored ?? []).compactMap { row in
+            let values = row.map { $0.doubleValue }
+            guard values.count >= 3,
+                  (-90...90).contains(values[0]),
+                  (-180...180).contains(values[1]),
+                  values[2] > 0 else {
+                return nil
+            }
+            return values
+        }
+    }
     @Published var elapsed = UserDefaults.standard.integer(forKey: "mapTrackElapsed")
     @Published var paused = false
     @Published var pressureHpa = 0.0

@@ -28,7 +28,15 @@ class AppDelegate: NSObject, UIApplicationDelegate { static var mask: UIInterfac
 @main
 struct GeoPulseApp: App { @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     init() {
-        if UserDefaults.standard.object(forKey: "feature.lockScreen") == nil { UserDefaults.standard.set(true, forKey: "feature.lockScreen") }; UserDefaults.standard.set(UserDefaults.standard.bool(forKey: "feature.lockScreen"), forKey: "feature.dynamicIsland"); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CM7.shared.start(); CM7.shared.pushIsland(); _ = MT7.shared }
+        if UserDefaults.standard.object(forKey: "feature.lockScreen") == nil { UserDefaults.standard.set(true, forKey: "feature.lockScreen") }; UserDefaults.standard.set(UserDefaults.standard.bool(forKey: "feature.lockScreen"), forKey: "feature.dynamicIsland"); DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            print("GeoPulse startup: compass")
+            CM7.shared.start()
+            print("GeoPulse startup: island")
+            CM7.shared.pushIsland()
+            print("GeoPulse startup: track")
+            _ = MT7.shared
+            print("GeoPulse startup: done")
+        }
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             if #available(iOS 16.2, *) { let sem = DispatchSemaphore(value: 0); Task { for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }; sem.signal() }; _ = sem.wait(timeout: .now() + 2) }
         }

@@ -120,6 +120,14 @@ final class LaneGuidanceManager: ObservableObject {
         if text.contains("掉头") || text.contains("u-turn") {
             return directions.contains(.reverse)
         }
+        if text.contains("环岛")
+            || text.contains("roundabout")
+            || text.contains("匝道")
+            || text.contains("ramp") {
+            return !directions.isDisjoint(
+                with: [.through, .slightLeft, .slightRight, .mergeToLeft, .mergeToRight]
+            )
+        }
         if text.contains("合流") || text.contains("merge") {
             return !directions.isDisjoint(
                 with: [.mergeToLeft, .mergeToRight, .through]
