@@ -1058,6 +1058,293 @@ struct MP7: View {
             .ignoresSafeArea()
             if trackRecorder.recording { VStack{Text("记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating { VStack { HStack { Spacer(); VStack(spacing: 10) { VStack(spacing: 0) { Image(systemName: "location.north.fill").font(.system(size: 18, weight: .bold)).foregroundColor(.blue).rotationEffect(.degrees(-compass.heading)); Text((zh ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])[Int((compass.heading + 22.5) / 45) % 8]).font(.caption2).foregroundColor(.black) }.frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3); VStack(spacing: 0) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 22, weight: .bold)).foregroundColor(.black); Text("km/h").font(.caption2).foregroundColor(.gray) }.frame(width: 56, height: 56).background(Circle().fill(Color.white.opacity(0.92))).overlay(Circle().stroke(Color.blue, lineWidth: 3)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) } }; Spacer() }.padding(.top, 110).padding(.trailing, 16).allowsHitTesting(false) }
+            mapPanel
+            if !compass.weatherText.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: compass.weatherIcon).foregroundColor(.orange)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(weatherDisplayText).font(.headline).foregroundColor(.black)
+                        if compass.aqi >= 0 { Text("AQI \(Int(compass.aqi.rounded()))").font(.caption2).foregroundColor(.gray) }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .topTrailing : .topLeading)
+                .padding(.top, 10).padding(.horizontal, 12).padding(.trailing, mapLandscape ? 72 : 0)
+                .allowsHitTesting(false)
+            }
+            Group {
+                if selectedPlace != nil {
+                    EmptyView()
+                } else if mapLandscape {
+                    HStack(spacing: 0) {
+                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 58, height: 54) }
+                        .accessibilityLabel(zh ? "地图模式" : "Map mode")
+                        Divider().frame(height: 34)
+                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 58, height: 54) }
+                        .accessibilityLabel(zh ? "定位到我" : "Locate me")
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 54, height: 56) }
+                        .accessibilityLabel(zh ? "地图模式" : "Map mode")
+                        Divider().frame(width: 34)
+                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 54, height: 56) }
+                        .accessibilityLabel(zh ? "定位到我" : "Locate me")
+                    }
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: 27).fill(Color.white.opacity(0.95)))
+            .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.trailing, mapLandscape ? 84 : 12)
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 520, 640][sheetLevel]))))
+            }
+            if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
+                ZStack(alignment: .bottom) {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ZStack(alignment: .top) {
+                                VStack(spacing: 2) {
+                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.system(size:20, weight:.bold)).foregroundColor(.black).lineLimit(1)
+                                    if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1).padding(.horizontal, 56) }
+                                }
+                                HStack {
+                                    sharePlaceButton(item)
+                                    .accessibilityLabel(zh ? "共享" : "Share")
+                                    Spacer()
+                                    closePlaceButton
+                                }
+                            }
+                            HStack(spacing: 12) {
+                                drivePlaceButton
+                                if markedDetail {
+                                    moveMarkedPlaceButton
+                                } else {
+                                    walkPlaceButton
+                                }
+                            }
+                            placeMetricRow(item)
+                            placeNoteSection(item)
+                            placeGuidesSection(item)
+                            placeDetailsSection(item)
+                            Spacer().frame(height: 66)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
+                    }
+                    detailBottomBar(item)
+                }
+                .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
+                .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
+                .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
+                .frame(width: mapLandscape ? (guideDragWidth ?? guideSheetWidth) : nil, alignment: .leading)
+                    .frame(maxWidth: mapLandscape ? nil : .infinity, maxHeight: mapLandscape ? .infinity : (guideDragHeight ?? guideSheetHeight), alignment: .bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
+                .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
+                .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
+                .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in if value.translation.height > 60 { selectedPlace = nil; markedDetail = false } })
+            }
+            if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
+                addToPlacePanel(item)
+            }
+            if showGuideDetail && !navManager.navigating && !navManager.arrived {
+                ZStack(alignment: .bottom) {
+                    Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
+                    guideDetailContent
+                    .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
+                    .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
+                    .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
+                    .simultaneousGesture(DragGesture(minimumDistance: 6)
+                        .onChanged { value in
+                            if mapLandscape {
+                                if guideDragWidth == nil { guideDragStartWidth = guideSheetWidth }
+                                guideDragWidth = min(560, max(86, guideDragStartWidth + value.translation.width))
+                                return
+                            }
+                            if guideDragHeight == nil { guideDragStartHeight = guideSheetHeight }
+                            guideDragHeight = min(800, max(86, guideDragStartHeight - value.translation.height))
+                        }
+                        .onEnded { value in
+                            if mapLandscape {
+                                let predictedW = min(560, max(86, guideDragStartWidth + value.predictedEndTranslation.width))
+                                let widths: [CGFloat] = [86, 340, 520]
+                                var nearestW = 0
+                                for i in widths.indices where abs(widths[i] - predictedW) < abs(widths[nearestW] - predictedW) { nearestW = i }
+                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { guideSheetWidth = widths[nearestW]; guideDragWidth = nil }
+                                return
+                            }
+                            let predicted = min(800, max(86, guideDragStartHeight - value.predictedEndTranslation.height))
+                            let heights: [CGFloat] = [86, 430, 760]
+                            var nearest = 0
+                            for i in heights.indices where abs(heights[i] - predicted) < abs(heights[nearest] - predicted) { nearest = i }
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { guideSheetHeight = heights[nearest]; guideDragHeight = nil }
+                        })
+                    .frame(maxWidth: mapLandscape ? 410 : .infinity, maxHeight: mapLandscape ? .infinity : 650, alignment: .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
+                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
+                }
+                .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
+            }
+            if showGuideAdd && !navManager.navigating && !navManager.arrived {
+                guideAddPanel
+            }
+            if showNewGuide && !navManager.navigating && !navManager.arrived {
+                newGuidePanel
+            }
+            if showNameDialog {
+                ZStack {
+                    Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showNameDialog = false; nameFocused = false }
+                    VStack(spacing: 16) {
+                        Text(nameAction == 3 ? (zh ? "命名此指南" : "Name this guide") : (zh ? "命名此位置" : "Name this place")).font(.headline).foregroundColor(.black)
+                        TextField(zh ? "名称" : "Name", text: $nameText, onCommit: { confirmNameDialog() })
+                            .focused($nameFocused)
+                            .padding(.horizontal, 16).padding(.vertical, 13)
+                            .background(Capsule().fill(Color.gray.opacity(0.16)))
+                        HStack(spacing: 14) {
+                            Button { showNameDialog = false; nameFocused = false } label: { Text(zh ? "取消" : "Cancel").font(.headline).foregroundColor(.black).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.22))) }
+                            Button { confirmNameDialog() } label: { Text(zh ? "保存" : "Save").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
+                        }
+                    }
+                    .padding(22)
+                    .frame(maxWidth: 360)
+                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
+                    .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 120)
+                }
+            }
+            if showDeleteGuide {
+                ZStack {
+                    Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showDeleteGuide = false }
+                    VStack(spacing: 18) {
+                        Text(zh ? "确定要删除指南“\(customGuideName(deleteGuideIndex))”吗？" : "Delete guide “\(customGuideName(deleteGuideIndex))”?").font(.headline).foregroundColor(.black).multilineTextAlignment(.center)
+                        HStack(spacing: 14) {
+                            Button { showDeleteGuide = false } label: { Text(zh ? "取消" : "Cancel").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
+                            Button { if customGuides.indices.contains(deleteGuideIndex) { customGuides.remove(at: deleteGuideIndex); UserDefaults.standard.set(customGuides, forKey: "mapCustomGuides") }; showDeleteGuide = false; showGuideDetail = false; showToast(zh ? "指南已删除" : "Guide deleted") } label: { Text(zh ? "删除" : "Delete").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.18))) }
+                        }
+                    }
+                    .padding(22)
+                    .frame(maxWidth: 360)
+                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
+                    .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
+                    .padding(.horizontal, 28)
+                }
+            }
+            if !toastText.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "star.fill").foregroundColor(.black)
+                    Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 13)
+                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .background(.ultraThinMaterial, in: Capsule())
+                .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 8)
+                .transition(.opacity)
+            }
+            mapAddPlace
+            if showModes && !navManager.navigating && !navManager.arrived {
+                ZStack(alignment: .bottom) {
+                    Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { showModes = false }
+                    VStack(spacing: 20) {
+                        ZStack {
+                            Text(zh ? "地图模式" : "Map Mode").font(.system(size:20, weight:.bold)).foregroundColor(.black)
+                            HStack {
+                                Spacer()
+                                Button { showModes = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) }
+                                .accessibilityLabel(zh ? "关闭" : "Close")
+                            }
+                        }
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(0..<4, id: \.self) { i in
+                                Button { mapMode = i; UserDefaults.standard.set(i, forKey: "mapMode"); showModes = false } label: {
+                                    VStack(spacing: 9) {
+                                        mapModeThumbnail(i)
+                                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(mapMode == i ? Color.blue : Color.gray.opacity(0.25), lineWidth: mapMode == i ? 3 : 1))
+                                        Text([zh ? "探索" : "Explore", zh ? "驾车" : "Driving", zh ? "公共交通" : "Transit", zh ? "卫星" : "Satellite"][i]).font(.subheadline).foregroundColor(.black).lineLimit(1)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Text(zh ? "高德地图\n和其他数据提供商" : "Gaode Map\nand other data providers").font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
+                    }
+                    .padding(mapLandscape ? 14 : 20)
+                    .background(RoundedRectangle(cornerRadius: 34).fill(LinearGradient(colors: [Color.white.opacity(0.86), Color(red: 0.88, green: 0.96, blue: 0.92).opacity(0.82), Color(red: 0.86, green: 0.93, blue: 1).opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34))
+                    .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
+                    .frame(maxWidth: mapLandscape ? 560 : nil)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal, 12).padding(.bottom, 12)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if (dictation.listening || dictation.starting || !dictation.errorText.isEmpty) && !navManager.navigating && !navManager.arrived {
+                ZStack(alignment: .bottom) {
+                    Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { dictation.stop(finish: false); dictation.clearError() }
+                    VStack(alignment: .leading, spacing: mapLandscape ? 6 : 14) {
+                        HStack {
+                            Button { dictation.stop(finish: false); dictation.clearError() } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: mapLandscape ? 36 : 44, height: mapLandscape ? 36 : 44).background(Circle().fill(Color.gray.opacity(0.12))) }
+                            .accessibilityLabel(zh ? "取消听写" : "Cancel dictation")
+                            Spacer()
+                        }
+                        Image(systemName: "mic.fill").font(.system(size: mapLandscape ? 28 : 54, weight: .semibold)).foregroundColor(.blue).frame(maxWidth: .infinity, alignment: .center)
+                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2).foregroundColor(.black)
+                        Text(dictation.errorText.isEmpty ? (dictation.starting ? (zh ? "正在打开听写…" : "Starting dictation…") : (zh ? "正在听，说出地点名称。" : "Listening. Say a place name.")) : dictation.errorText).font(mapLandscape ? .subheadline : .headline).foregroundColor(.gray)
+                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.system(size:20, weight:.bold)).foregroundColor(dictation.transcript.isEmpty ? .gray : .black).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
+                        Text(zh ? "需要时，“听写”会将语音输入发送给 Apple 以处理你的请求。" : "When needed, dictation sends your voice input to Apple to process your request.").font(mapLandscape ? .caption2 : .caption).foregroundColor(.gray)
+                        Button {
+                            if dictation.errorText.isEmpty { dictation.stop(finish: true) } else { dictation.clearError() }
+                        } label: {
+                            Text(dictation.errorText.isEmpty ? (dictationTarget == 0 ? (zh ? "完成搜索" : "Done and search") : (zh ? "完成" : "Done")) : (zh ? "知道了" : "OK")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.blue))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(mapLandscape ? 16 : 20)
+                    .background(RoundedRectangle(cornerRadius: 36).fill(Color.white.opacity(0.98)))
+                    .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
+                    .frame(maxWidth: mapLandscape ? 400 : .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
+                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            mapNavPanel
+            mapRoutePanel
+        }
+        .animation(.easeInOut(duration: 0.25), value: showModes)
+        .animation(.easeInOut(duration: 0.25), value: showNavigation)
+        .animation(.easeInOut(duration: 0.25), value: navManager.navigating)
+        .animation(.easeInOut(duration: 0.25), value: showNavPanel)
+        .animation(.easeInOut(duration: 0.25), value: dictation.listening)
+        .onDisappear { dictation.stop(finish: false) }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .fileImporter(
+            isPresented: $showGPXImport,
+            allowedContentTypes: [.data]
+        ) { result in
+            if case .success(let url) = result {
+                importGPX(url)
+            }
+        }
+        .sheet(item: $shareImage) { image in
+            ActivityView(items: [image])
+        }
+        .sheet(isPresented: $showTrackCamera) {
+            TrackCamera { image in
+                saveTrackPhoto(image)
+            }
+        }
+        .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
+        .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
+    }
+    private var mapPanel: AnyView {
+        AnyView(Group {
             if !navManager.navigating && !navManager.arrived && selectedPlace == nil {
             VStack(spacing: 12) {
                 VStack(spacing: 14) {
@@ -1306,194 +1593,10 @@ if saved != tripRecords { tripRecords = saved } }
                 Button(zh ? "取消置顶" : "Unpin", role: .destructive) { if unpinTarget == 1 { homePlace = ""; homeDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapHomePlace") } else if unpinTarget == 2 { workPlace = ""; workDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapWorkPlace") }; unpinTarget = 0; showToast(zh ? "已取消置顶" : "Unpinned") }
                 Button(zh ? "取消" : "Cancel", role: .cancel) { unpinTarget = 0 }
             }
-            if !compass.weatherText.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: compass.weatherIcon).foregroundColor(.orange)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(weatherDisplayText).font(.headline).foregroundColor(.black)
-                        if compass.aqi >= 0 { Text("AQI \(Int(compass.aqi.rounded()))").font(.caption2).foregroundColor(.gray) }
-                    }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(Color.white.opacity(0.92)))
-                .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .topTrailing : .topLeading)
-                .padding(.top, 10).padding(.horizontal, 12).padding(.trailing, mapLandscape ? 72 : 0)
-                .allowsHitTesting(false)
-            }
-            Group {
-                if selectedPlace != nil {
-                    EmptyView()
-                } else if mapLandscape {
-                    HStack(spacing: 0) {
-                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 58, height: 54) }
-                        .accessibilityLabel(zh ? "地图模式" : "Map mode")
-                        Divider().frame(height: 34)
-                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 58, height: 54) }
-                        .accessibilityLabel(zh ? "定位到我" : "Locate me")
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 54, height: 56) }
-                        .accessibilityLabel(zh ? "地图模式" : "Map mode")
-                        Divider().frame(width: 34)
-                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 54, height: 56) }
-                        .accessibilityLabel(zh ? "定位到我" : "Locate me")
-                    }
-                }
-            }
-            .background(RoundedRectangle(cornerRadius: 27).fill(Color.white.opacity(0.95)))
-            .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 520, 640][sheetLevel]))))
-            }
-            if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            ZStack(alignment: .top) {
-                                VStack(spacing: 2) {
-                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.system(size:20, weight:.bold)).foregroundColor(.black).lineLimit(1)
-                                    if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1).padding(.horizontal, 56) }
-                                }
-                                HStack {
-                                    sharePlaceButton(item)
-                                    .accessibilityLabel(zh ? "共享" : "Share")
-                                    Spacer()
-                                    closePlaceButton
-                                }
-                            }
-                            HStack(spacing: 12) {
-                                drivePlaceButton
-                                if markedDetail {
-                                    moveMarkedPlaceButton
-                                } else {
-                                    walkPlaceButton
-                                }
-                            }
-                            placeMetricRow(item)
-                            placeNoteSection(item)
-                            placeGuidesSection(item)
-                            placeDetailsSection(item)
-                            Spacer().frame(height: 66)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 18).padding(.top, 24).padding(.bottom, 18)
-                    }
-                    detailBottomBar(item)
-                }
-                .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
-                .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
-                .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
-                .frame(width: mapLandscape ? (guideDragWidth ?? guideSheetWidth) : nil, alignment: .leading)
-                    .frame(maxWidth: mapLandscape ? nil : .infinity, maxHeight: mapLandscape ? .infinity : (guideDragHeight ?? guideSheetHeight), alignment: .bottom)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
-                .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
-                .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in if value.translation.height > 60 { selectedPlace = nil; markedDetail = false } })
-            }
-            if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
-                addToPlacePanel(item)
-            }
-            if showGuideDetail && !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
-                    guideDetailContent
-                    .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
-                    .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
-                    .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
-                    .simultaneousGesture(DragGesture(minimumDistance: 6)
-                        .onChanged { value in
-                            if mapLandscape {
-                                if guideDragWidth == nil { guideDragStartWidth = guideSheetWidth }
-                                guideDragWidth = min(560, max(86, guideDragStartWidth + value.translation.width))
-                                return
-                            }
-                            if guideDragHeight == nil { guideDragStartHeight = guideSheetHeight }
-                            guideDragHeight = min(800, max(86, guideDragStartHeight - value.translation.height))
-                        }
-                        .onEnded { value in
-                            if mapLandscape {
-                                let predictedW = min(560, max(86, guideDragStartWidth + value.predictedEndTranslation.width))
-                                let widths: [CGFloat] = [86, 340, 520]
-                                var nearestW = 0
-                                for i in widths.indices where abs(widths[i] - predictedW) < abs(widths[nearestW] - predictedW) { nearestW = i }
-                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { guideSheetWidth = widths[nearestW]; guideDragWidth = nil }
-                                return
-                            }
-                            let predicted = min(800, max(86, guideDragStartHeight - value.predictedEndTranslation.height))
-                            let heights: [CGFloat] = [86, 430, 760]
-                            var nearest = 0
-                            for i in heights.indices where abs(heights[i] - predicted) < abs(heights[nearest] - predicted) { nearest = i }
-                            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { guideSheetHeight = heights[nearest]; guideDragHeight = nil }
-                        })
-                    .frame(maxWidth: mapLandscape ? 410 : .infinity, maxHeight: mapLandscape ? .infinity : 650, alignment: .bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
-                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                }
-                .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
-            }
-            if showGuideAdd && !navManager.navigating && !navManager.arrived {
-                guideAddPanel
-            }
-            if showNewGuide && !navManager.navigating && !navManager.arrived {
-                newGuidePanel
-            }
-            if showNameDialog {
-                ZStack {
-                    Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showNameDialog = false; nameFocused = false }
-                    VStack(spacing: 16) {
-                        Text(nameAction == 3 ? (zh ? "命名此指南" : "Name this guide") : (zh ? "命名此位置" : "Name this place")).font(.headline).foregroundColor(.black)
-                        TextField(zh ? "名称" : "Name", text: $nameText, onCommit: { confirmNameDialog() })
-                            .focused($nameFocused)
-                            .padding(.horizontal, 16).padding(.vertical, 13)
-                            .background(Capsule().fill(Color.gray.opacity(0.16)))
-                        HStack(spacing: 14) {
-                            Button { showNameDialog = false; nameFocused = false } label: { Text(zh ? "取消" : "Cancel").font(.headline).foregroundColor(.black).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.22))) }
-                            Button { confirmNameDialog() } label: { Text(zh ? "保存" : "Save").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
-                        }
-                    }
-                    .padding(22)
-                    .frame(maxWidth: 360)
-                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
-                    .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 120)
-                }
-            }
-            if showDeleteGuide {
-                ZStack {
-                    Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showDeleteGuide = false }
-                    VStack(spacing: 18) {
-                        Text(zh ? "确定要删除指南“\(customGuideName(deleteGuideIndex))”吗？" : "Delete guide “\(customGuideName(deleteGuideIndex))”?").font(.headline).foregroundColor(.black).multilineTextAlignment(.center)
-                        HStack(spacing: 14) {
-                            Button { showDeleteGuide = false } label: { Text(zh ? "取消" : "Cancel").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.blue)) }
-                            Button { if customGuides.indices.contains(deleteGuideIndex) { customGuides.remove(at: deleteGuideIndex); UserDefaults.standard.set(customGuides, forKey: "mapCustomGuides") }; showDeleteGuide = false; showGuideDetail = false; showToast(zh ? "指南已删除" : "Guide deleted") } label: { Text(zh ? "删除" : "Delete").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 14).background(Capsule().fill(Color.gray.opacity(0.18))) }
-                        }
-                    }
-                    .padding(22)
-                    .frame(maxWidth: 360)
-                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
-                    .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
-                    .padding(.horizontal, 28)
-                }
-            }
-            if !toastText.isEmpty {
-                HStack(spacing: 10) {
-                    Image(systemName: "star.fill").foregroundColor(.black)
-                    Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 13)
-                .background(Capsule().fill(Color.white.opacity(0.92)))
-                .background(.ultraThinMaterial, in: Capsule())
-                .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 8)
-                .transition(.opacity)
-            }
+        })
+    }
+    private var mapAddPlace: AnyView {
+        AnyView(Group {
             if showAddPlace && !navManager.navigating && !navManager.arrived {
                 VStack(alignment: .leading, spacing: 16) {
                     ZStack {
@@ -1629,72 +1732,10 @@ if saved != tripRecords { tripRecords = saved } }
                 .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 54).padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if showModes && !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { showModes = false }
-                    VStack(spacing: 20) {
-                        ZStack {
-                            Text(zh ? "地图模式" : "Map Mode").font(.system(size:20, weight:.bold)).foregroundColor(.black)
-                            HStack {
-                                Spacer()
-                                Button { showModes = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) }
-                                .accessibilityLabel(zh ? "关闭" : "Close")
-                            }
-                        }
-                        HStack(alignment: .top, spacing: 10) {
-                            ForEach(0..<4, id: \.self) { i in
-                                Button { mapMode = i; UserDefaults.standard.set(i, forKey: "mapMode"); showModes = false } label: {
-                                    VStack(spacing: 9) {
-                                        mapModeThumbnail(i)
-                                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(mapMode == i ? Color.blue : Color.gray.opacity(0.25), lineWidth: mapMode == i ? 3 : 1))
-                                        Text([zh ? "探索" : "Explore", zh ? "驾车" : "Driving", zh ? "公共交通" : "Transit", zh ? "卫星" : "Satellite"][i]).font(.subheadline).foregroundColor(.black).lineLimit(1)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        Text(zh ? "高德地图\n和其他数据提供商" : "Gaode Map\nand other data providers").font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
-                    }
-                    .padding(mapLandscape ? 14 : 20)
-                    .background(RoundedRectangle(cornerRadius: 34).fill(LinearGradient(colors: [Color.white.opacity(0.86), Color(red: 0.88, green: 0.96, blue: 0.92).opacity(0.82), Color(red: 0.86, green: 0.93, blue: 1).opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34))
-                    .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
-                    .frame(maxWidth: mapLandscape ? 560 : nil)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 12).padding(.bottom, 12)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            if (dictation.listening || dictation.starting || !dictation.errorText.isEmpty) && !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { dictation.stop(finish: false); dictation.clearError() }
-                    VStack(alignment: .leading, spacing: mapLandscape ? 6 : 14) {
-                        HStack {
-                            Button { dictation.stop(finish: false); dictation.clearError() } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: mapLandscape ? 36 : 44, height: mapLandscape ? 36 : 44).background(Circle().fill(Color.gray.opacity(0.12))) }
-                            .accessibilityLabel(zh ? "取消听写" : "Cancel dictation")
-                            Spacer()
-                        }
-                        Image(systemName: "mic.fill").font(.system(size: mapLandscape ? 28 : 54, weight: .semibold)).foregroundColor(.blue).frame(maxWidth: .infinity, alignment: .center)
-                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2).foregroundColor(.black)
-                        Text(dictation.errorText.isEmpty ? (dictation.starting ? (zh ? "正在打开听写…" : "Starting dictation…") : (zh ? "正在听，说出地点名称。" : "Listening. Say a place name.")) : dictation.errorText).font(mapLandscape ? .subheadline : .headline).foregroundColor(.gray)
-                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.system(size:20, weight:.bold)).foregroundColor(dictation.transcript.isEmpty ? .gray : .black).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
-                        Text(zh ? "需要时，“听写”会将语音输入发送给 Apple 以处理你的请求。" : "When needed, dictation sends your voice input to Apple to process your request.").font(mapLandscape ? .caption2 : .caption).foregroundColor(.gray)
-                        Button {
-                            if dictation.errorText.isEmpty { dictation.stop(finish: true) } else { dictation.clearError() }
-                        } label: {
-                            Text(dictation.errorText.isEmpty ? (dictationTarget == 0 ? (zh ? "完成搜索" : "Done and search") : (zh ? "完成" : "Done")) : (zh ? "知道了" : "OK")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.blue))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(mapLandscape ? 16 : 20)
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color.white.opacity(0.98)))
-                    .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
-                    .frame(maxWidth: mapLandscape ? 400 : .infinity, alignment: .leading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
-                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+        })
+    }
+    private var mapNavPanel: AnyView {
+        AnyView(Group {
             if navManager.navigating || navManager.arrived {
                 VStack(spacing: navCompact ? 6 : 12) {
                     HStack(spacing: navCompact ? 12 : 18) {
@@ -1835,6 +1876,10 @@ if saved != tripRecords { tripRecords = saved } }
                 .padding(.horizontal, navCompact ? 10 : 14).padding(.top, navCompact ? 6 : 10).padding(.bottom, navCompact ? 6 : 12)
                 .transition(.opacity)
             }
+        })
+    }
+    private var mapRoutePanel: AnyView {
+        AnyView(Group {
             if showNavigation && !navManager.navigating && !navManager.arrived {
                 VStack(spacing: 16) {
                     if navManager.navigating || navManager.arrived {
@@ -1893,32 +1938,7 @@ if saved != tripRecords { tripRecords = saved } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .bottomLeading : .bottom)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-        }
-        .animation(.easeInOut(duration: 0.25), value: showModes)
-        .animation(.easeInOut(duration: 0.25), value: showNavigation)
-        .animation(.easeInOut(duration: 0.25), value: navManager.navigating)
-        .animation(.easeInOut(duration: 0.25), value: showNavPanel)
-        .animation(.easeInOut(duration: 0.25), value: dictation.listening)
-        .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
-        .fileImporter(
-            isPresented: $showGPXImport,
-            allowedContentTypes: [.data]
-        ) { result in
-            if case .success(let url) = result {
-                importGPX(url)
-            }
-        }
-        .sheet(item: $shareImage) { image in
-            ActivityView(items: [image])
-        }
-        .sheet(isPresented: $showTrackCamera) {
-            TrackCamera { image in
-                saveTrackPhoto(image)
-            }
-        }
-        .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
-        .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
+        })
     }
     private func saveTrackPhoto(_ image: UIImage) {
         if let endPoint = trackRecorder.endPoint {
