@@ -543,7 +543,6 @@ struct ContentView: View {
     @State private var updateVersion = ""
     @State private var updateNotes = ""
     @State private var showLatest = false
-    @State private var mapLoaded = false
     @State private var languageRefresh = 0
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
@@ -556,14 +555,8 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
-            Group {
-                if selectedTab == 3 {
-                    MP7(zh: lang.lang == .zh)
-                } else {
-                    Color.clear
-                }
-            }
-            .tag(3)
+            MP7(zh: lang.lang == .zh)
+                .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
             aboutSheet.tag(4)
@@ -574,7 +567,7 @@ struct ContentView: View {
             DispatchQueue.main.async { UIApplication.shared.windows.forEach { hideTabBars($0) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
-        .onChange(of: selectedTab) { t in if t == 3 { mapLoaded = true }; AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t != 3 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
+        .onChange(of: selectedTab) { t in AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t != 3 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
             .fullScreenCover(isPresented: $showLanguage) {
             ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
