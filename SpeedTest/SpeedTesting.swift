@@ -2505,12 +2505,19 @@ final class ST7: ObservableObject {
     private var autoDownloadURLs: [String] = []
     private var autoUploadURLs: [String] = []
     private var activeSessions: [URLSession] = []
+    private var activeConnections: [ObjectIdentifier: NWConnection] = [:]
+    private let connectionLock = NSLock()
     func stop() {
         DispatchQueue.main.async { self.liveSpeed = 0; self.progress = 0; self.phase = .idle }
         runGeneration += 1
         stopped = true
         activeSessions.forEach { $0.invalidateAndCancel() }
         activeSessions = []
+        connectionLock.lock()
+        let connections = Array(activeConnections.values)
+        activeConnections = [:]
+        connectionLock.unlock()
+        connections.forEach { $0.cancel() }
         phase = .idle
         liveSpeed = 0
         progress = 0
@@ -2603,6 +2610,10 @@ final class ST7: ObservableObject {
             else { port = 443 }
             let conn = NWConnection(host: NWEndpoint.Host(host),
                                     port: port, using: .tcp)
+            let connectionID = ObjectIdentifier(conn)
+            self.connectionLock.lock()
+            self.activeConnections[connectionID] = conn
+            self.connectionLock.unlock()
             let queue = DispatchQueue(label: NCVault.s(1244))
             var resumed = false
             let t0 = CFAbsoluteTimeGetCurrent()
@@ -2610,6 +2621,9 @@ final class ST7: ObservableObject {
                 queue.async {
                     guard !resumed else { return }
                     resumed = true
+                    self.connectionLock.lock()
+                    self.activeConnections[connectionID] = nil
+                    self.connectionLock.unlock()
                     conn.cancel()
                     cont.resume(returning: value)
                 }

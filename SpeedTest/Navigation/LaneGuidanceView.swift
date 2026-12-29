@@ -19,7 +19,8 @@ struct LaneGuidanceView: View {
                             lane: lanes[index],
                             isRecommended: LaneGuidanceMapper
                                 .recommendedLaneIndexes(for: lanes)
-                                .contains(index)
+                                .contains(index),
+                            isValid: lanes[index].isValid
                         )
                     }
                 }
@@ -38,6 +39,23 @@ struct LaneGuidanceView: View {
 private struct LaneGuidanceLaneView: View {
     let lane: LaneGuidanceLane
     let isRecommended: Bool
+    let isValid: Bool
+
+    private var laneColor: Color {
+        if isRecommended {
+            return .green
+        }
+        return isValid ? .blue : .secondary
+    }
+
+    private var laneBackground: Color {
+        if isRecommended {
+            return Color.green.opacity(0.12)
+        }
+        return isValid
+            ? Color.blue.opacity(0.10)
+            : Color.secondary.opacity(0.08)
+    }
 
     var body: some View {
         VStack(spacing: 5) {
@@ -51,17 +69,17 @@ private struct LaneGuidanceLaneView: View {
             .frame(height: 32)
 
             Rectangle()
-                .fill(isRecommended ? Color.green : Color.secondary.opacity(0.45))
+                .fill(laneColor.opacity(isValid ? 1 : 0.45))
                 .frame(height: 4)
                 .clipShape(Capsule())
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity)
-        .foregroundColor(isRecommended ? .green : .secondary)
+        .foregroundColor(laneColor)
         .background(
             RoundedRectangle(cornerRadius: 9)
-                .fill(isRecommended ? Color.green.opacity(0.12) : Color.secondary.opacity(0.08))
+                .fill(laneBackground)
         )
         .accessibilityLabel(
             LaneGuidanceMapper.directionLabel(for: lane)

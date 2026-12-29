@@ -19,12 +19,15 @@ final class LaneGuidanceManager: ObservableObject {
 
     func loadGuidance(
         from origin: CLLocationCoordinate2D,
-        to destination: CLLocationCoordinate2D
+        to destination: CLLocationCoordinate2D,
+        language: String
     ) async {
         loadGeneration += 1
         let generation = loadGeneration
         isLoading = true
         errorMessage = nil
+        maneuvers = []
+        laneManeuvers = []
         currentManeuver = nil
         defer {
             if generation == loadGeneration {
@@ -35,7 +38,8 @@ final class LaneGuidanceManager: ObservableObject {
         do {
             let result = try await service.fetchManeuvers(
                 from: origin,
-                to: destination
+                to: destination,
+                language: language
             )
             guard generation == loadGeneration else {
                 return
@@ -59,27 +63,66 @@ final class LaneGuidanceManager: ObservableObject {
     func updateCurrentManeuver(
         location: CLLocation,
         instruction: String,
-        distanceToTurn: Double
+        distanceToTurn: Double,
+        stepEnd: CLLocationCoordinate2D?
     ) {
-        let limit = max(900, distanceToTurn + 350)
+        guard let stepEnd, distanceToTurn <= 900 else {
+            currentManeuver = nil
+            return
+        }
+        let stepEndLocation = CLLocation(
+            latitude: stepEnd.latitude,
+            longitude: stepEnd.longitude
+        )
         let candidates = laneManeuvers.compactMap { maneuver
             -> (LaneGuidanceManeuver, Double)? in
-            guard let coordinate = maneuver.coordinate else {
+            guard let coordinate = maneuver.coordinate,
+                  Self.directionMatches(
+                    instruction: instruction,
+                    maneuver: maneuver
+                  ) else {
                 return nil
             }
             let point = CLLocation(
                 latitude: coordinate.latitude,
                 longitude: coordinate.longitude
             )
-            let distance = location.distance(from: point)
-            guard distance <= limit else {
+            let endDistance = stepEndLocation.distance(from: point)
+            let currentDistance = location.distance(from: point)
+            guard endDistance <= 220,
+                  currentDistance <= distanceToTurn + 220 else {
                 return nil
             }
-            return (maneuver, distance)
+            return (maneuver, endDistance)
         }
         currentManeuver = candidates.min {
             $0.1 < $1.1
         }?.0
+    }
+
+    private static func directionMatches(
+        instruction: String,
+        maneuver: LaneGuidanceManeuver
+    ) -> Bool {
+        let directions = Set(
+            (maneuver.lanes ?? [])
+                .filter { $0.isRecommended }
+                .flatMap { $0.directionValues }
+        )
+        if instruction.contains("左") || instruction.lowercased().contains("left") {
+            return !directions.isDisjoint(
+                with: [.sharpLeft, .left, .slightLeft, .mergeToLeft]
+            )
+        }
+        if instruction.contains("右") || instruction.lowercased().contains("right") {
+            return !directions.isDisjoint(
+                with: [.sharpRight, .right, .slightRight, .mergeToRight]
+            )
+        }
+        if instruction.contains("掉头") || instruction.lowercased().contains("u-turn") {
+            return directions.contains(.reverse)
+        }
+        return true
     }
 
     func clear() {

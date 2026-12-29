@@ -139,7 +139,11 @@ struct LaneGuidanceRequest: Encodable {
     let language: String
     let turn_lanes: Bool
 
-    init(origin: CLLocationCoordinate2D, destination: CLLocationCoordinate2D) {
+    init(
+        origin: CLLocationCoordinate2D,
+        destination: CLLocationCoordinate2D,
+        language: String
+    ) {
         self.locations = [
             Location(lat: origin.latitude, lon: origin.longitude),
             Location(lat: destination.latitude, lon: destination.longitude)
@@ -147,7 +151,7 @@ struct LaneGuidanceRequest: Encodable {
         self.costing = "auto"
         self.directions_type = "instructions"
         self.units = "kilometers"
-        self.language = "zh-CN"
+        self.language = language
         self.turn_lanes = true
     }
 }

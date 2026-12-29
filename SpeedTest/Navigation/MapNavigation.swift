@@ -353,7 +353,8 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
             await self.laneManager.loadGuidance(
                 from: origin,
-                to: target
+                to: target,
+                language: self.zh ? "zh-CN" : "en-US"
             )
             self.laneManeuver = self.laneManager.currentManeuver
         }
@@ -381,10 +382,17 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             guard let self else {
                 return
             }
+            let end = self.steps.indices.contains(self.stepIndex)
+                ? self.stepEnd(self.steps[self.stepIndex])?.coordinate
+                : nil
+            let wgsEnd = end.map {
+                self.wgs84Coordinate(fromGCJ02: $0)
+            }
             self.laneManager.updateCurrentManeuver(
                 location: rawLocation,
                 instruction: self.instruction,
-                distanceToTurn: self.distanceToTurn
+                distanceToTurn: self.distanceToTurn,
+                stepEnd: wgsEnd
             )
             self.laneManeuver = self.laneManager.currentManeuver
         }
@@ -1411,7 +1419,6 @@ if saved != tripRecords { tripRecords = saved } }
             if showNewGuide && !navManager.navigating && !navManager.arrived {
                 newGuidePanel
             }
-            .fileImporter(isPresented: $showGPXImport, allowedContentTypes: [.data]) { result in if case .success(let url) = result { importGPX(url) } }.sheet(item: $shareImage) { img in ActivityView(items: [img]) }.sheet(isPresented: $showTrackCamera) { TrackCamera { img in if let ep = trackRecorder.endPoint { trackRecorder.photoPoints.append(ep) }; if let data = img.jpegData(compressionQuality: 0.8), let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first { try? data.write(to: dir.appendingPathComponent("track-photo-\(Int(Date().timeIntervalSince1970)).jpg")) }; showTrackCamera = false } }
             if showNameDialog {
                 ZStack {
                     Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showNameDialog = false; nameFocused = false }
@@ -1871,9 +1878,42 @@ if saved != tripRecords { tripRecords = saved } }
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .fileImporter(
+            isPresented: $showGPXImport,
+            allowedContentTypes: [.data]
+        ) { result in
+            if case .success(let url) = result {
+                importGPX(url)
+            }
+        }
+        .sheet(item: $shareImage) { image in
+            ActivityView(items: [image])
+        }
+        .sheet(isPresented: $showTrackCamera) {
+            TrackCamera { image in
+                saveTrackPhoto(image)
+            }
+        }
         .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
         .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
     }
+    private func saveTrackPhoto(_ image: UIImage) {
+        if let endPoint = trackRecorder.endPoint {
+            trackRecorder.photoPoints.append(endPoint)
+        }
+        if let data = image.jpegData(compressionQuality: 0.8),
+           let directory = FileManager.default.urls(
+               for: .documentDirectory,
+               in: .userDomainMask
+           ).first {
+            let name = "track-photo-\(Int(Date().timeIntervalSince1970)).jpg"
+            try? data.write(
+                to: directory.appendingPathComponent(name)
+            )
+        }
+        showTrackCamera = false
+    }
+
     @ViewBuilder func mapModeThumbnail(_ mode: Int) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 18).fill(mode == 3 ? Color(red: 0.23, green: 0.34, blue: 0.19) : Color(red: 0.93, green: 0.91, blue: 0.84))

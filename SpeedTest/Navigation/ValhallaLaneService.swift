@@ -33,7 +33,8 @@ struct ValhallaLaneService {
 
     func fetchManeuvers(
         from origin: CLLocationCoordinate2D,
-        to destination: CLLocationCoordinate2D
+        to destination: CLLocationCoordinate2D,
+        language: String
     ) async throws -> [LaneGuidanceManeuver] {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -41,7 +42,11 @@ struct ValhallaLaneService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(clientID, forHTTPHeaderField: "X-Client-Id")
         request.httpBody = try JSONEncoder().encode(
-            LaneGuidanceRequest(origin: origin, destination: destination)
+            LaneGuidanceRequest(
+                origin: origin,
+                destination: destination,
+                language: language
+            )
         )
 
         let (data, response) = try await URLSession.shared.data(for: request)
