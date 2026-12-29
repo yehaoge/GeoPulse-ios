@@ -1201,7 +1201,7 @@ if saved != tripRecords { tripRecords = saved } }
                 HStack(spacing: 6) {
                     Image(systemName: compass.weatherIcon).foregroundColor(.orange)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(compass.weatherText.split(separator: " ").last.map(String.init) ?? compass.weatherText).font(.headline).foregroundColor(.black)
+                        Text(weatherDisplayText).font(.headline).foregroundColor(.black)
                         if compass.aqi >= 0 { Text("AQI \(Int(compass.aqi.rounded()))").font(.caption2).foregroundColor(.gray) }
                     }
                 }
@@ -2195,6 +2195,7 @@ if saved != tripRecords { tripRecords = saved } }
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
     }
+    var weatherDisplayText: String { let parts = compass.weatherText.split(separator: " "); guard let last = parts.last else { return compass.weatherText }; return String(last) }
     var elevationGainText: String { (zh ? "路线爬升 " : "Route gain ") + "\(Int(trackRecorder.elevationGain.rounded())) 米" }
     var trackStartEndText: String { guard let sp = trackRecorder.startPoint, let ep = trackRecorder.endPoint else { return "" }; let a = gcj02Coordinate(CLLocationCoordinate2D(latitude: sp[0], longitude: sp[1])); let b = gcj02Coordinate(CLLocationCoordinate2D(latitude: ep[0], longitude: ep[1])); return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f", a.latitude, a.longitude, b.latitude, b.longitude) }
     var trackAltitudeText: String { let ep = trackRecorder.endPoint ?? []; return String(format: "海拔 %d 米 · 最高 %d 米 · 最低 %d 米", Int((ep.count > 3 ? ep[3] : 0).rounded()), Int((trackRecorder.altitudes.max() ?? 0).rounded()), Int((trackRecorder.altitudes.min() ?? 0).rounded())) }
