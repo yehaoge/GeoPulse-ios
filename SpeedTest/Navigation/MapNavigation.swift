@@ -1328,103 +1328,10 @@ if saved != tripRecords { tripRecords = saved } }
                 .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
             }
             if showGuideAdd && !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { showGuideAdd = false }
-                    VStack(alignment: .leading, spacing: 14) {
-                        ZStack {
-                            Text(zh ? "保存到我的指南" : "Save to guide").font(.headline).foregroundColor(.black)
-                            HStack {
-                                Button { showGuideAdd = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
-                                Spacer()
-                                Button { showGuideAdd = false } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(Color.blue)) }
-                            }
-                        }
-                        HStack(spacing: 10) {
-                            SearchIcon()
-                            TextField(zh ? "搜索地点" : "Search places", text: $guideAddQuery, onCommit: { guideSearch() })
-                                .autocapitalization(.none).disableAutocorrection(true)
-                                .onChange(of: guideAddQuery) { _ in guideSearch() }
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 13)
-                        .background(Capsule().fill(Color.white.opacity(0.92)))
-                        ScrollView(showsIndicators: false) {
-                            VStack(spacing: 0) {
-                                if guideAddQuery.isEmpty {
-                                    ForEach(searchHistory.prefix(6), id: \.self) { name in
-                                        Button { guideAddQuery = name; guideSearch() } label: {
-                                            HStack(spacing: 12) { Image(systemName: "clock.arrow.circlepath").font(.system(size: 28)).foregroundColor(.gray); Text(name).font(.headline).foregroundColor(.black); Spacer(); Image(systemName: "plus").foregroundColor(.blue) }
-                                            .padding(.vertical, 12)
-                                        }
-                                        if name != searchHistory.prefix(6).last { Divider().padding(.leading, 42) }
-                                    }
-                                } else {
-                                    ForEach(guideAddResults) { item in
-                                        HStack(spacing: 12) {
-                                            Image(systemName: "mappin.circle.fill").font(.system(size: 30)).foregroundColor(.red)
-                                            VStack(alignment: .leading, spacing: 2) { Text(item.name).font(.headline).foregroundColor(.black).lineLimit(1); if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1) } }
-                                            Spacer()
-                                            Button { let saved = encodePlace(item); if !guidePlaces(guideDetailKey).contains(saved) { setGuidePlaces(guideDetailKey, [saved] + guidePlaces(guideDetailKey)); showToast(zh ? "已添加到指南" : "Added to guide") } } label: { Image(systemName: guidePlaces(guideDetailKey).contains(encodePlace(item)) ? "checkmark.circle.fill" : "plus").font(.title3).foregroundColor(.blue).frame(width: 40, height: 40) }
-                                        }
-                                        .padding(.vertical, 10)
-                                        if item.id != guideAddResults.last?.id { Divider().padding(.leading, 42) }
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 14).padding(.vertical, 6)
-                            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
-                        }
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(18)
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(red: 0.96, green: 0.97, blue: 0.98).opacity(0.98)))
-                    .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
-                    .frame(maxWidth: mapLandscape ? 410 : .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
-                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                guideAddPanel
             }
             if showNewGuide && !navManager.navigating && !navManager.arrived {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { showNewGuide = false }
-                    VStack(alignment: .leading, spacing: 16) {
-                        ZStack {
-                            Text(zh ? "新指南" : "New guide").font(.headline).foregroundColor(.black)
-                            HStack {
-                                Button { showNewGuide = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 52, height: 52).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3) }
-                                Spacer()
-                                Button { let name = newGuideName.trimmingCharacters(in: .whitespaces); if !name.isEmpty { let places = selectedPlace.map { [encodePlace($0)] } ?? []; saveCustomGuide(customGuides.count, name: name, places: places); addToSelections.insert(10 + customGuides.count - 1); showToast(zh ? "指南已创建" : "Guide created") }; showNewGuide = false; newGuideFocused = false } label: { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 52, height: 52).background(Circle().fill(newGuideName.trimmingCharacters(in: .whitespaces).isEmpty ? Color.gray.opacity(0.4) : Color.blue)) }
-                            }
-                        }
-                        HStack(spacing: 14) {
-                            Image(systemName: "camera.fill").font(.system(size: 30)).foregroundColor(.gray).frame(width: 56, height: 56).background(RoundedRectangle(cornerRadius: 16).fill(Color.gray.opacity(0.12)))
-                            VStack(alignment: .leading, spacing: 2) {
-                                TextField(zh ? "列表" : "List", text: $newGuideName).font(.headline).focused($newGuideFocused)
-                                Text(zh ? "\(selectedPlace == nil ? 0 : 1) 个地点" : "\(selectedPlace == nil ? 0 : 1) places").font(.subheadline).foregroundColor(.gray)
-                            }
-                        }
-                        if let item = selectedPlace {
-                            Text(zh ? "在此指南中" : "In this guide").font(.subheadline).foregroundColor(.gray)
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) { Text(item.name).font(.headline).foregroundColor(.black); if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1) } }
-                                Spacer()
-                                Image(systemName: "mappin.circle.fill").font(.system(size: 36)).foregroundColor(.gray)
-                            }
-                            .padding(.vertical, 10)
-                            Divider()
-                        }
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(18)
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(red: 0.96, green: 0.97, blue: 0.98).opacity(0.98)))
-                    .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
-                    .frame(maxWidth: mapLandscape ? 410 : .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
-                    .padding(.horizontal, 8).padding(.top, mapLandscape ? 8 : 0).padding(.bottom, 8)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                newGuidePanel
             }
             .fileImporter(isPresented: $showGPXImport, allowedContentTypes: [.data]) { result in if case .success(let url) = result { importGPX(url) } }.sheet(item: $shareImage) { img in ActivityView(items: [img]) }.sheet(isPresented: $showTrackCamera) { TrackCamera { img in if let ep = trackRecorder.endPoint { trackRecorder.photoPoints.append(ep) }; if let data = img.jpegData(compressionQuality: 0.8), let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first { try? data.write(to: dir.appendingPathComponent("track-photo-\(Int(Date().timeIntervalSince1970)).jpg")) }; showTrackCamera = false } }
             if showNameDialog {
@@ -2718,6 +2625,415 @@ if saved != tripRecords { tripRecords = saved } }
         .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5)
         .padding(.bottom, 14)
     }
+
+    private var guideAddTitle: String {
+        zh ? "保存到我的指南" : "Save to guide"
+    }
+
+    private var guideAddSearchTitle: String {
+        zh ? "搜索地点" : "Search places"
+    }
+
+    private func guideAddCircleButton(
+        symbol: String,
+        foreground: Color,
+        background: Color,
+        shadow: Bool
+    ) -> some View {
+        Button {
+            showGuideAdd = false
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(foreground)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(background))
+                .shadow(
+                    color: shadow ? Color.black.opacity(0.10) : Color.clear,
+                    radius: shadow ? 8 : 0,
+                    x: 0,
+                    y: shadow ? 3 : 0
+                )
+        }
+    }
+
+    private var guideAddHeader: some View {
+        ZStack {
+            Text(guideAddTitle)
+                .font(.headline)
+                .foregroundColor(.black)
+            HStack {
+                guideAddCircleButton(
+                    symbol: "xmark",
+                    foreground: .black,
+                    background: .white,
+                    shadow: true
+                )
+                Spacer()
+                guideAddCircleButton(
+                    symbol: "checkmark",
+                    foreground: .white,
+                    background: .blue,
+                    shadow: false
+                )
+            }
+        }
+    }
+
+    private var guideAddSearchField: some View {
+        HStack(spacing: 10) {
+            SearchIcon()
+            TextField(
+                guideAddSearchTitle,
+                text: $guideAddQuery,
+                onCommit: { guideSearch() }
+            )
+            .autocapitalization(.none)
+            .disableAutocorrection(true)
+            .onChange(of: guideAddQuery) { _ in
+                guideSearch()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .background(Capsule().fill(Color.white.opacity(0.92)))
+    }
+
+    private func guideAddHistoryRow(_ name: String) -> some View {
+        Button {
+            guideAddQuery = name
+            guideSearch()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 28))
+                    .foregroundColor(.gray)
+                Text(name)
+                    .font(.headline)
+                    .foregroundColor(.black)
+                Spacer()
+                Image(systemName: "plus")
+                    .foregroundColor(.blue)
+            }
+            .padding(.vertical, 12)
+        }
+    }
+
+    private var guideAddHistoryNames: [String] {
+        Array(searchHistory.prefix(6))
+    }
+
+    private var guideAddHistoryList: some View {
+        let names = guideAddHistoryNames
+        return VStack(spacing: 0) {
+            ForEach(names, id: \.self) { name in
+                guideAddHistoryRow(name)
+                if name != names.last {
+                    Divider()
+                        .padding(.leading, 42)
+                }
+            }
+        }
+    }
+
+    private func guideAddSavedValue(_ item: MapSearchResult) -> String {
+        encodePlace(item)
+    }
+
+    private func guideAddIsSaved(_ item: MapSearchResult) -> Bool {
+        let saved = guideAddSavedValue(item)
+        let places = guidePlaces(guideDetailKey)
+        return places.contains(saved)
+    }
+
+    private func addPlaceToGuide(_ item: MapSearchResult) {
+        let saved = guideAddSavedValue(item)
+        let places = guidePlaces(guideDetailKey)
+        guard !places.contains(saved) else {
+            return
+        }
+        setGuidePlaces(guideDetailKey, [saved] + places)
+        showToast(zh ? "已添加到指南" : "Added to guide")
+    }
+
+    private func guideAddResultText(_ item: MapSearchResult) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.name)
+                .font(.headline)
+                .foregroundColor(.black)
+                .lineLimit(1)
+            if !item.subtitle.isEmpty {
+                Text(item.subtitle)
+                    .font(.subheadline)
+                    .foregroundColor(.gray)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private func guideAddResultButton(_ item: MapSearchResult) -> some View {
+        let saved = guideAddIsSaved(item)
+        let symbol = saved ? "checkmark.circle.fill" : "plus"
+        return Button {
+            addPlaceToGuide(item)
+        } label: {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundColor(.blue)
+                .frame(width: 40, height: 40)
+        }
+    }
+
+    private func guideAddResultRow(_ item: MapSearchResult) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "mappin.circle.fill")
+                .font(.system(size: 30))
+                .foregroundColor(.red)
+            guideAddResultText(item)
+            Spacer()
+            guideAddResultButton(item)
+        }
+        .padding(.vertical, 10)
+    }
+
+    private var guideAddResultsList: some View {
+        let results = guideAddResults
+        let lastID = results.last?.id
+        return VStack(spacing: 0) {
+            ForEach(results) { item in
+                guideAddResultRow(item)
+                if item.id != lastID {
+                    Divider()
+                        .padding(.leading, 42)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var guideAddListContent: some View {
+        if guideAddQuery.isEmpty {
+            guideAddHistoryList
+        } else {
+            guideAddResultsList
+        }
+    }
+
+    private var guideAddScrollList: some View {
+        ScrollView(showsIndicators: false) {
+            guideAddListContent
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 24)
+                        .fill(Color.white.opacity(0.92))
+                )
+        }
+    }
+
+    private var guideAddCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            guideAddHeader
+            guideAddSearchField
+            guideAddScrollList
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 36)
+                .fill(Color(red: 0.96, green: 0.97, blue: 0.98).opacity(0.98))
+        )
+        .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
+        .frame(
+            maxWidth: mapLandscape ? 410 : .infinity,
+            maxHeight: .infinity,
+            alignment: .bottom
+        )
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: mapLandscape ? .leading : .bottom
+        )
+        .padding(.horizontal, 8)
+        .padding(.top, mapLandscape ? 8 : 0)
+        .padding(.bottom, 8)
+    }
+
+    private var guideAddPanel: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.16)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    showGuideAdd = false
+                }
+            guideAddCard
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+
+    private var trimmedNewGuideName: String {
+        newGuideName.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var newGuidePlaceCountText: String {
+        let count = selectedPlace == nil ? 0 : 1
+        return zh ? "\(count) 个地点" : "\(count) places"
+    }
+
+    private func closeNewGuide() {
+        showNewGuide = false
+        newGuideFocused = false
+    }
+
+    private func createNewGuide() {
+        let name = trimmedNewGuideName
+        if !name.isEmpty {
+            let places = selectedPlace.map { [encodePlace($0)] } ?? []
+            let index = customGuides.count
+            saveCustomGuide(index, name: name, places: places)
+            addToSelections.insert(10 + customGuides.count - 1)
+            showToast(zh ? "指南已创建" : "Guide created")
+        }
+        closeNewGuide()
+    }
+
+    private var newGuideCloseButton: some View {
+        Button {
+            showNewGuide = false
+        } label: {
+            Image(systemName: "xmark")
+                .font(.headline)
+                .foregroundColor(.black)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(Color.white))
+                .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    private var newGuideConfirmButton: some View {
+        let background = trimmedNewGuideName.isEmpty
+            ? Color.gray.opacity(0.4)
+            : Color.blue
+        return Button {
+            createNewGuide()
+        } label: {
+            Image(systemName: "checkmark")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(background))
+        }
+    }
+
+    private var newGuideHeader: some View {
+        ZStack {
+            Text(zh ? "新指南" : "New guide")
+                .font(.headline)
+                .foregroundColor(.black)
+            HStack {
+                newGuideCloseButton
+                Spacer()
+                newGuideConfirmButton
+            }
+        }
+    }
+
+    private var newGuideNameField: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 30))
+                .foregroundColor(.gray)
+                .frame(width: 56, height: 56)
+                .background(
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color.gray.opacity(0.12))
+                )
+            VStack(alignment: .leading, spacing: 2) {
+                TextField(zh ? "列表" : "List", text: $newGuideName)
+                    .font(.headline)
+                    .focused($newGuideFocused)
+                Text(newGuidePlaceCountText)
+                    .font(.subheadline)
+                    .foregroundColor(.gray)
+            }
+        }
+    }
+
+    private func newGuidePlaceText(_ item: MapSearchResult) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.name)
+                .font(.headline)
+                .foregroundColor(.black)
+            if !item.subtitle.isEmpty {
+                Text(item.subtitle)
+                    .font(.subheadline)
+                    .foregroundColor(.gray)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var newGuideSelectedPlace: some View {
+        if let item = selectedPlace {
+            Text(zh ? "在此指南中" : "In this guide")
+                .font(.subheadline)
+                .foregroundColor(.gray)
+            HStack(spacing: 12) {
+                newGuidePlaceText(item)
+                Spacer()
+                Image(systemName: "mappin.circle.fill")
+                    .font(.system(size: 36))
+                    .foregroundColor(.gray)
+            }
+            .padding(.vertical, 10)
+            Divider()
+        }
+    }
+
+    private var newGuideCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            newGuideHeader
+            newGuideNameField
+            newGuideSelectedPlace
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 36)
+                .fill(Color(red: 0.96, green: 0.97, blue: 0.98).opacity(0.98))
+        )
+        .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
+        .frame(
+            maxWidth: mapLandscape ? 410 : .infinity,
+            maxHeight: .infinity,
+            alignment: .bottom
+        )
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: mapLandscape ? .leading : .bottom
+        )
+        .padding(.horizontal, 8)
+        .padding(.top, mapLandscape ? 8 : 0)
+        .padding(.bottom, 8)
+    }
+
+    private var newGuidePanel: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.16)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    showNewGuide = false
+                }
+            newGuideCard
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
     private var guideDetailContent: some View {
         ZStack(alignment: .bottom) {
             if guideDetailCollapsed {
