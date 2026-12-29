@@ -201,7 +201,65 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
     func receiveEEWWS() { eewWS?.receive { [weak self] r in guard let self = self else { return }; switch r { case .success(let m): self.eewRetry = 1; if case .string(let str) = m, let d = str.data(using: .utf8) { self.handleEEWData(d) }; if case .data(let d) = m { self.handleEEWData(d) }; self.receiveEEWWS(); case .failure: self.eewWS = nil; let wait = self.eewRetry + Double.random(in: 0...0.5); self.eewRetry = min(30, self.eewRetry * 2); DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.startEEWWS() } } } }
     func handleEEWData(_ data: Data) { guard latitude != 0 || longitude != 0, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; func num(_ keys: [String]) -> Double? { for k in keys { if let v = obj[k] as? Double { return v }; if let v = obj[k] as? String, let d = Double(v) { return d } }; return nil }; func str(_ keys: [String]) -> String { for k in keys { if let v = obj[k] as? String, !v.isEmpty { return v }; if let v = obj[k] as? Double { return String(v) } }; return "" }; guard let la = num(["latitude","lat","Latitude"]), let lo = num(["longitude","lon","lng","Longitude"]) else { return }; let loc = str(["location","place","name","Location"]); let mag = str(["magnitude","mag","Magnitude"]); if loc.isEmpty || mag.isEmpty { return }; let p1 = latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - latitude) * Double.pi / 180; let dl = (lo - longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a))))); let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey: "quake.radius"); if Double(dist) < radius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { let cd = max(0, Int(Double(dist) / 3.5)); let text = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(text, forKey: "quake.island"); UserDefaults.standard.set(str(["depth","Depth"]), forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon"); UserDefaults.standard.set(cd, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(cd), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false, forKey: "quake.arrivedPosted"); UserDefaults.standard.set(false, forKey: "quake.arrivedNotified"); DispatchQueue.main.async { postQuakeNotification(text, cd); self.pushIsland(force: true) } } }
     func pollQuakeBackground() { if Date().timeIntervalSince(lastQuakePoll) < 2 { return }; lastQuakePoll = Date(); if UserDefaults.standard.object(forKey: "compass.quakeAlert") != nil && !UserDefaults.standard.bool(forKey: "compass.quakeAlert") { return }; guard latitude != 0 || longitude != 0, let url = URL(string: NCVault.s(16227)) else { return }; URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data else { return }; self?.handleQuakeData(data) }.resume() }
-    func handleQuakeData(_ data: Data) { guard latitude != 0 || longitude != 0, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String else { return }; let p1 = self.latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - self.latitude) * Double.pi / 180; let dl = (lo - self.longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a))))); let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey: "quake.radius"); if Double(dist) < radius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { let qdf = DateFormatter(); qdf.dateFormat = "yyyy-MM-dd HH:mm:ss"; let qage = qdf.date(from: first["time"] as? String ?? "").map { max(0, Date().timeIntervalSince($0)) } ?? 0; let cd = max(0, Int(Double(dist) / 3.5 - qage)); let text = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(text, forKey: "quake.island"); UserDefaults.standard.set(first["depth"] as? String ?? "", forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon"); UserDefaults.standard.set(cd, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(cd), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false, forKey: "quake.arrivedPosted"); UserDefaults.standard.set(false, forKey: "quake.arrivedNotified"); DispatchQueue.main.async { postQuakeNotification(text, cd); self.pushIsland(force: true) } } }
+    func handleQuakeData(_ data: Data) {
+        guard latitude != 0 || longitude != 0,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return
+        }
+        let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil
+            ? 500.0
+            : UserDefaults.standard.double(forKey: "quake.radius")
+        var best: (loc: String, mag: String, la: Double, lo: Double, dist: Int, depth: String, time: String)?
+        for number in 1...20 {
+            guard let item = obj["No\(number)"] as? [String: Any],
+                  let la = Double(item["latitude"] as? String ?? ""),
+                  let lo = Double(item["longitude"] as? String ?? ""),
+                  (-90...90).contains(la),
+                  (-180...180).contains(lo),
+                  let loc = item["location"] as? String,
+                  let mag = item["magnitude"] as? String else {
+                continue
+            }
+            let p1 = latitude * Double.pi / 180
+            let p2 = la * Double.pi / 180
+            let dp = (la - latitude) * Double.pi / 180
+            let dl = (lo - longitude) * Double.pi / 180
+            let a = sin(dp / 2) * sin(dp / 2)
+                + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
+            let dist = Int(6371 * 2 * atan2(sqrt(min(1, a)), sqrt(max(0, 1 - min(1, a)))))
+            guard Double(dist) < radius else { continue }
+            let prefix = "\(loc) \(mag)级"
+            if (UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix(prefix) { continue }
+            if (UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix(prefix) { continue }
+            if best == nil || dist < best!.dist {
+                best = (loc, mag, la, lo, dist, item["depth"] as? String ?? "", item["time"] as? String ?? "")
+            }
+        }
+        guard let quake = best else { return }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let age = formatter.date(from: quake.time).map {
+            max(0, Date().timeIntervalSince($0))
+        } ?? 0
+        let countdown = max(0, Int(Double(quake.dist) / 3.5 - age))
+        let text = "\(quake.loc) \(quake.mag)级 距你\(quake.dist)公里"
+        UserDefaults.standard.set(text, forKey: "quake.island")
+        UserDefaults.standard.set(quake.depth, forKey: "quake.depth")
+        UserDefaults.standard.set(quake.la, forKey: "quake.lat")
+        UserDefaults.standard.set(quake.lo, forKey: "quake.lon")
+        UserDefaults.standard.set(countdown, forKey: "quake.countdown")
+        UserDefaults.standard.set(
+            Date().timeIntervalSince1970 + Double(countdown),
+            forKey: "quake.end"
+        )
+        UserDefaults.standard.removeObject(forKey: "quake.alerted")
+        UserDefaults.standard.set(false, forKey: "quake.arrivedPosted")
+        UserDefaults.standard.set(false, forKey: "quake.arrivedNotified")
+        DispatchQueue.main.async {
+            postQuakeNotification(text, countdown)
+            self.pushIsland(force: true)
+        }
+    }
     func pushIsland(force: Bool = false) {
         if #available(iOS 16.2, *), Activity<CompassAttributes>.activities.isEmpty { lastIslandUpdate = Date.distantPast; lastIslandHeading = -999 }
         let now = Date(); let dh = abs(heading - lastIslandHeading); let wrapped = min(dh, 360 - dh)

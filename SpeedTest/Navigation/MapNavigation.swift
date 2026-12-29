@@ -88,11 +88,11 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     var altitudes: [Double] { points.compactMap { $0.count > 3 ? $0[3] : nil } }
     var descent: Double { let a = altitudes; guard a.count > 1 else { return 0 }; var d = 0.0; for i in 1..<a.count { if a[i] < a[i-1] { d += a[i-1] - a[i] } }; return d }
     var slopePercent: Double { distance > 0 ? (elevationGain - descent) / distance * 100 : 0 }
-    var splits: [Double] { var out: [Double] = []; var acc = 0.0; var last = points.first?[2] ?? 0; for i in 1..<points.count { let a = points[i-1]; let b = points[i]; if a[0] == 0 || b[0] == 0 { continue }; acc += CLLocation(latitude: a[0], longitude: a[1]).distance(from: CLLocation(latitude: b[0], longitude: b[1])); if acc >= 1000 { out.append(b[2] - last); last = b[2]; acc = 0 } }; return out }
-    var speedsKmh: [Double] { var out: [Double] = []; if points.count > 1 { for i in 1..<points.count { let dt = points[i][2] - points[i-1][2]; if dt > 0 && points[i][0] != 0 && points[i-1][0] != 0 { let d = CLLocation(latitude: points[i-1][0], longitude: points[i-1][1]).distance(from: CLLocation(latitude: points[i][0], longitude: points[i][1])); out.append(d / dt * 3.6) } } }; return out }
+    var splits: [Double] { var out: [Double] = []; var acc = 0.0; var last = points.first?[2] ?? 0; for i in 1..<points.count { let a = points[i-1]; let b = points[i]; if (a[0] == 0 && a[1] == 0) || (b[0] == 0 && b[1] == 0) { continue }; acc += CLLocation(latitude: a[0], longitude: a[1]).distance(from: CLLocation(latitude: b[0], longitude: b[1])); if acc >= 1000 { out.append(b[2] - last); last = b[2]; acc = 0 } }; return out }
+    var speedsKmh: [Double] { var out: [Double] = []; if points.count > 1 { for i in 1..<points.count { let dt = points[i][2] - points[i-1][2]; if dt > 0 && !(points[i][0] == 0 && points[i][1] == 0) && !(points[i-1][0] == 0 && points[i-1][1] == 0) { let d = CLLocation(latitude: points[i-1][0], longitude: points[i-1][1]).distance(from: CLLocation(latitude: points[i][0], longitude: points[i][1])); out.append(d / dt * 3.6) } } }; return out }
     var pressures: [Double] { points.compactMap { $0.count > 4 && $0[4] > 0 ? $0[4] : nil } }
-    var startPoint: [Double]? { points.first { $0[0] != 0 } }
-    var endPoint: [Double]? { points.last { $0[0] != 0 } }
+    var startPoint: [Double]? { points.first { !($0[0] == 0 && $0[1] == 0) } }
+    var endPoint: [Double]? { points.last { !($0[0] == 0 && $0[1] == 0) } }
     var elevationGain: Double { var g = 0.0; let a = altitudes; if a.count > 1 { for i in 1..<a.count { if a[i] > a[i-1] { g += a[i] - a[i-1] } } }; return g }
     private let manager = CLLocationManager()
     private var timer: Timer?
@@ -121,7 +121,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             let a = CLLocation(latitude: points[i - 1][0], longitude: points[i - 1][1])
             let b = CLLocation(latitude: points[i][0], longitude: points[i][1])
             let d = a.distance(from: b)
-            if points[i][0] != 0 && points[i - 1][0] != 0 && points[i][2] - points[i - 1][2] <= 600 && d <= 1000 { total += d }
+            if !(points[i][0] == 0 && points[i][1] == 0) && !(points[i - 1][0] == 0 && points[i - 1][1] == 0) && points[i][2] - points[i - 1][2] <= 600 && d <= 1000 { total += d }
         }
         return total
     }
@@ -129,9 +129,9 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
         var result: [[CLLocationCoordinate2D]] = []
         var current: [CLLocationCoordinate2D] = []
         for i in points.indices {
-            if points[i][0] == 0 { if current.count > 1 { result.append(current) }; current = []; continue }
+            if points[i][0] == 0 && points[i][1] == 0 { if current.count > 1 { result.append(current) }; current = []; continue }
             let coordinate = CLLocationCoordinate2D(latitude: points[i][0], longitude: points[i][1])
-            if i > 0 && points[i - 1][0] != 0 {
+            if i > 0 && !(points[i - 1][0] == 0 && points[i - 1][1] == 0) {
                 let previous = CLLocation(latitude: points[i - 1][0], longitude: points[i - 1][1])
                 let gap = points[i][2] - points[i - 1][2]
                 let jump = previous.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
@@ -1049,6 +1049,10 @@ struct MP7: View {
     private var navCompact: Bool { verticalSizeClass == .compact }
     private var mapLandscape: Bool { verticalSizeClass == .compact }
     var body: some View {
+        AnyView(mapContent)
+    }
+
+    private var mapContent: some View {
         ZStack(alignment: .top) {
             MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.recording ? trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } } : [], tripPreview: tripPreview, navigating: navManager.navigating, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints).onChange(of: trackRecorder.elapsed) { _ in checkFollowDeviation() }.onChange(of: navManager.remainingDistance) { d in if arrivalRemind && navManager.navigating && d > 0 && d < 500 && !arrivalReminded { arrivalReminded = true; showToast(zh ? "快到了，还有500米" : "Almost there, 500 m") }; if !navManager.navigating { arrivalReminded = false } }
             .ignoresSafeArea()
