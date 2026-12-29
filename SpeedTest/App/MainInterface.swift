@@ -539,6 +539,7 @@ struct ContentView: View {
     @State private var updateNotes = ""
     @State private var showLatest = false
     @State private var mapLoaded = false
+    @State private var languageRefresh = 0
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
@@ -551,7 +552,7 @@ struct ContentView: View {
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
             Group {
-                if mapLoaded {
+                if mapLoaded || selectedTab == 3 {
                     MP7(zh: lang.lang == .zh)
                 } else {
                     Color.clear
@@ -573,14 +574,14 @@ struct ContentView: View {
             .fullScreenCover(isPresented: $showLanguage) {
             ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             ScrollView(showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) { let _ = languageRefresh
                 HStack { Button { showLanguage = false } label: { Image(systemName: "chevron.left").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
                 Text(lang.lang == .zh ? "语言" : "Language").font(.system(size:20, weight:.bold))
-                Button { lang.setting = .system } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()).background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
+                Button { lang.setting = .system; languageRefresh += 1 } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()).background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
                 VStack(spacing: 0) {
-                    Button { lang.setting = .zh } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
+                    Button { lang.setting = .zh; languageRefresh += 1 } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
                     Divider()
-                    Button { lang.setting = .en } label: { HStack { Text("🇺🇸"); VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
+                    Button { lang.setting = .en; languageRefresh += 1 } label: { HStack { Text("🇺🇸"); VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
                 }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Spacer()
             }.padding() }
@@ -721,7 +722,7 @@ struct ContentView: View {
     }
     private var lockScreenSheet: some View {
         ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
-            ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) {
+            ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) { let _ = languageRefresh
                 HStack { Button { showLockScreen = false } label: { Image(systemName: "chevron.left").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)) }; Spacer() }
                 Text(lang.lang == .zh ? "显示" : "Display").font(.system(size:20, weight:.bold))
                 VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
@@ -736,7 +737,7 @@ struct ContentView: View {
                     HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
-                VStack(alignment: .leading, spacing: 8) { Button { smallMode = 0 } label: { HStack { Text(lang.lang == .zh ? "指南针显示" : "Show Compass").foregroundColor(.black); Spacer(); if smallMode == 0 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }; Divider(); Button { smallMode = 1 } label: { HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed").foregroundColor(.black); Spacer(); if smallMode == 1 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }; Divider(); Button { smallMode = 2 } label: { HStack { Text(lang.lang == .zh ? "指南针 / 速度显示" : "Compass / Speed").foregroundColor(.black); Spacer(); if smallMode == 2 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) } }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                VStack(alignment: .leading, spacing: 8) { Button { smallMode = 0; languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "指南针显示" : "Show Compass").foregroundColor(.black); Spacer(); if smallMode == 0 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }; Divider(); Button { smallMode = 1; languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed").foregroundColor(.black); Spacer(); if smallMode == 1 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) }; Divider(); Button { smallMode = 2; languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "指南针 / 速度显示" : "Compass / Speed").foregroundColor(.black); Spacer(); if smallMode == 2 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black) } }.contentShape(Rectangle()) } }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
             }.padding(.horizontal).padding(.top, 8).padding(.bottom, 110)
             } }
         }

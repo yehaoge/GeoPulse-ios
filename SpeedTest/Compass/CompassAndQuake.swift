@@ -243,6 +243,13 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
                 + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
             let dist = Int(6371 * 2 * atan2(sqrt(min(1, a)), sqrt(max(0, 1 - min(1, a)))))
             guard Double(dist) < radius else { continue }
+            let timeFormatter = DateFormatter()
+            timeFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+            let eventTime = timeFormatter.date(from: item["time"] as? String ?? "")
+            guard let eventTime = eventTime,
+                  Date().timeIntervalSince(eventTime) < 600 else {
+                continue
+            }
             let prefix = "\(loc) \(mag)级"
             if (UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix(prefix) { continue }
             if (UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix(prefix) { continue }
