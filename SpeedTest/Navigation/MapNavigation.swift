@@ -1030,16 +1030,7 @@ struct MP7: View {
                                     }
                                 } else {
                                     if 标记 != nil {
-                                        VStack(alignment: .leading, spacing: 10) {
-                                            Text(zh ? "已标记位置" : "Marked place").font(.system(size:20, weight:.bold))
-                                            Text(message).font(.subheadline).foregroundColor(.gray)
-                                            PinActions(zh: zh, route: { makeRoute() }, nav: { showNavigation = true }, save: { saveFavorite() }, share: { showShare = true }, nearby: { query = zh ? "餐厅" : "restaurant"; search() })
-                                            if !routeText.isEmpty { Text(routeText).font(.headline).foregroundColor(.blue) }
-                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { routeChoice = idx; route = r; routeText = routeSummary(r) } } }
-                                            PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
-                                        }
-                                        .padding(16)
-                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                        markedCard()
                                     }
                                     if let viewed = decodePlace(lastViewed) { siriRow(viewed) }
                                     Text(zh ? "地点" : "Places").font(.system(size:20, weight:.bold))
@@ -2204,6 +2195,18 @@ if saved != tripRecords { tripRecords = saved } }
         moveID += 1
         sheetLevel = 0
         showToast(tripRecordSubtitle(record))
+    }
+    @ViewBuilder func markedCard() -> some View {
+                                        VStack(alignment: .leading, spacing: 10) {
+                                            Text(zh ? "已标记位置" : "Marked place").font(.system(size:20, weight:.bold))
+                                            Text(message).font(.subheadline).foregroundColor(.gray)
+                                            PinActions(zh: zh, route: { makeRoute() }, nav: { showNavigation = true }, save: { saveFavorite() }, share: { showShare = true }, nearby: { query = zh ? "餐厅" : "restaurant"; search() })
+                                            if !routeText.isEmpty { Text(routeText).font(.headline).foregroundColor(.blue) }
+                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { routeChoice = idx; route = r; routeText = routeSummary(r) } } }
+                                            PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
+                                        }
+                                        .padding(16)
+                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
     }
     func formatTrackSplits() -> String { let labels: [String] = trackRecorder.splits.enumerated().map { index, value in String(format: "第%d公里 %d:%02d", index + 1, Int(value / 60), Int(value) % 60) }; return "分段 " + labels.joined(separator: " · ") }
     var arrivalReminderTitle: String { if zh { return arrivalRemind ? "到达提醒 ✓" : "到达提醒" } else { return arrivalRemind ? "Arrival ✓" : "Arrival" } }
