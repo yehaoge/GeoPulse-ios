@@ -828,7 +828,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.lastHeading = navHeading
             let center = map.userLocation.coordinate
             if center.latitude.isFinite && center.longitude.isFinite && (center.latitude != 0 || center.longitude != 0) && navHeading.isFinite {
-                let cam = map.camera; cam.heading = navHeading; if navigating { cam.pitch = 60 }; map.setCamera(cam, animated: true)
+                let cam = map.camera; cam.heading = navHeading; if navigating { cam.pitch = 60 }; map.setCamera(cam, animated: false)
             }
         }
         let old = map.annotations.filter { !($0 is MKUserLocation) }
@@ -1106,8 +1106,44 @@ struct MP7: View {
         ZStack(alignment: .top) {
             MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.recording ? trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } } : [], tripPreview: tripPreview, navigating: navManager.navigating, navHeading: navManager.navigating ? navManager.headingDegrees : compass.heading, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints).onChange(of: trackRecorder.elapsed) { _ in checkFollowDeviation() }.onChange(of: navManager.remainingDistance) { d in if arrivalRemind && navManager.navigating && d > 0 && d < 500 && !arrivalReminded { arrivalReminded = true; showToast(zh ? "快到了，还有500米" : "Almost there, 500 m") }; if !navManager.navigating { arrivalReminded = false } }
             .ignoresSafeArea()
-            if trackRecorder.recording { VStack{Text("记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
-            if !navManager.navigating { VStack { HStack { Spacer(); VStack(spacing: 10) { VStack(spacing: 0) { Image(systemName: "location.north.fill").font(.system(size: 18, weight: .bold)).foregroundColor(.blue).rotationEffect(.degrees(-compass.heading)); Text((zh ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])[Int((compass.heading + 22.5) / 45) % 8]).font(.caption2).foregroundColor(.black) }.frame(width: 56, height: 56).background(Circle().fill(.ultraThinMaterial)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3); VStack(spacing: 0) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 22, weight: .bold)).foregroundColor(.black); Text("km/h").font(.caption2).foregroundColor(.gray) }.frame(width: 56, height: 56).background(Circle().fill(.ultraThinMaterial)).overlay(Circle().stroke(Color.blue, lineWidth: 3)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) } }; Spacer() }.padding(.top, 110).padding(.trailing, 16).allowsHitTesting(false) }
+            if trackRecorder.recording { VStack{Text(zh ? "记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点" : "Recording \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000)) km avg \(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0) km/h start").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
+            if !navManager.navigating {
+                VStack {
+                    HStack {
+                        VStack(spacing: 12) {
+                            VStack(spacing: 0) {
+                                Image(systemName: "location.north.fill")
+                                    .font(.system(size: 24, weight: .bold))
+                                    .foregroundColor(.blue)
+                                    .rotationEffect(.degrees(-compass.heading))
+                                Text((zh ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])[Int((compass.heading + 22.5) / 45) % 8])
+                                    .font(.caption)
+                                    .foregroundColor(.black)
+                            }
+                            .frame(width: 72, height: 72)
+                            .background(Circle().fill(.ultraThinMaterial))
+                            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+                            VStack(spacing: 0) {
+                                Text("\(Int(compass.speedKmh.rounded()))")
+                                    .font(.system(size: 28, weight: .bold))
+                                    .foregroundColor(.black)
+                                Text("km/h")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                            }
+                            .frame(width: 72, height: 72)
+                            .background(Circle().fill(.ultraThinMaterial))
+                            .overlay(Circle().stroke(Color.blue, lineWidth: 3))
+                            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+                        }
+                        Spacer()
+                    }
+                    Spacer()
+                }
+                .padding(.top, mapLandscape ? 110 : 175)
+                .padding(.leading, 16)
+                .allowsHitTesting(false)
+            }
             mapPanel
             if !compass.weatherText.isEmpty {
                 HStack(spacing: 6) {
@@ -1186,7 +1222,7 @@ struct MP7: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .fileImporter(
             isPresented: $showGPXImport,
             allowedContentTypes: [.data]
@@ -1554,7 +1590,7 @@ struct MP7: View {
                                     .frame(height: 132)
                                     HStack { Text(zh ? "轨迹记录" : "Track records").font(.system(size:20, weight:.bold)); Spacer(); Button { trackRecorder.toggle() } label: { Text(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track")).font(.headline).foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 8).background(Capsule().fill(trackRecorder.recording ? Color.red : Color.green)) } }
                                     Text(trackStatsText()).font(.caption).foregroundColor(.gray)
-                HStack(spacing: 14) { Button("导入GPX跟线") { showGPXImport = true }.font(.caption.weight(.semibold)); Button("热力图") { showHeatmap() }.font(.caption.weight(.semibold)); Button("分享轨迹图") { shareTrackImage() }.font(.caption.weight(.semibold)) }
+                HStack(spacing: 14) { Button(zh ? "导入GPX跟线" : "Import GPX") { showGPXImport = true }.font(.caption.weight(.semibold)); Button(zh ? "热力图" : "Heatmap") { showHeatmap() }.font(.caption.weight(.semibold)); Button(zh ? "分享轨迹图" : "Share track") { shareTrackImage() }.font(.caption.weight(.semibold)) }
                                     ForEach(Array(trackRecorder.history.prefix(10).enumerated()), id: \.offset) { pair in
                                         trackHistoryRow(pair.offset, pair.element)
                                     }
@@ -3719,7 +3755,7 @@ struct MP7: View {
             openPlace(item, moveMap: false); markedDetail = true; sheetLevel = 0
         }
     }
-    func clearPin() { if 标记 != nil { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = "" } }
+    func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = [] }
     func locateMe() {
         if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
         if let loc = locationManager.location {

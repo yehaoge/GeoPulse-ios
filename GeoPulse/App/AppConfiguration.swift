@@ -263,6 +263,8 @@ final class LanguageManager: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "app.language") ?? ""
         setting = AppLanguage(rawValue: saved) ?? .system
+        NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.objectWillChange.send() }
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.objectWillChange.send() }
     }
     // 实际使用的语言：选"跟随系统"时按系统首选语言判断，中文系统用中文，其余用英文
     var lang: Lang {

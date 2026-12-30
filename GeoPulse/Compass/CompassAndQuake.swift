@@ -548,7 +548,7 @@ for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], le
 DispatchQueue.main.async { quakeItems = items + extra;
  } }.resume() } }.resume() }
     private var wt7: String { lang.lang == .zh ? compass.weatherText : compass.weatherText.replacingOccurrences(of: "多云", with: "Cloudy") }
-    private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
+    private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain").replacingOccurrences(of: "西南风", with: "SW wind").replacingOccurrences(of: "西北风", with: "NW wind").replacingOccurrences(of: "东南风", with: "SE wind").replacingOccurrences(of: "东北风", with: "NE wind").replacingOccurrences(of: "南风", with: "S wind").replacingOccurrences(of: "北风", with: "N wind").replacingOccurrences(of: "西风", with: "W wind").replacingOccurrences(of: "东风", with: "E wind").replacingOccurrences(of: "无风向", with: "No wind direction").replacingOccurrences(of: "微风", with: "light breeze").replacingOccurrences(of: "级", with: " force"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
     private var direction: String {
         let dirsZh = ["北","北偏东","东北","东偏北","东","东偏南","东南","南偏东","南","南偏西","西南","西偏南","西","西偏北","西北","北偏西"]
         let dirsEn = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"]
@@ -772,8 +772,8 @@ LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoi
 ScrollView { VStack(spacing: 16) { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 70)).foregroundColor(.white);
 Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 44, weight: .bold)).foregroundColor(.white);
 Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal,16);
-Text("地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里").foregroundColor(.white);
-Text("地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
+Text(lang.lang == .zh ? "地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里" : "Depth: " + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + " km").foregroundColor(.white);
+Text(lang.lang == .zh ? "地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) : "Epicenter: " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + ", " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
 TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? "\(c)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
@@ -814,20 +814,20 @@ newContactPhone = "" } } label: { Text(lang.lang == .zh ? "添加" : "Add").font
 Button { showEmergencyContacts = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.bottom, 16) } }.sheet(isPresented: $showContactPicker) { EmergencyContactPicker { name, phone in emergencyContacts.append("\(name)|\(phone)");
 saveEmergencyContacts() } } }
         .fullScreenCover(isPresented: $showQuakeDistance) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
-ScrollView { VStack(spacing: 12) { Text("提醒距离").font(.system(size:20, weight:.bold)).foregroundColor(.white);
-Text(verbatim: "当前 \(Int(quakeRadius))公里").font(.system(size:20, weight:.bold)).foregroundColor(.yellow);
+ScrollView { VStack(spacing: 12) { Text(lang.lang == .zh ? "提醒距离" : "Alert distance").font(.system(size:20, weight:.bold)).foregroundColor(.white);
+Text(verbatim: lang.lang == .zh ? "当前 \(Int(quakeRadius))公里" : "Current \(Int(quakeRadius)) km").font(.system(size:20, weight:.bold)).foregroundColor(.yellow);
 ForEach([100,300,500,1000], id: \.self) { r in Button { quakeRadius = Double(r);
 UserDefaults.standard.set(Double(r), forKey: "quake.radius");
-showQuakeDistance = false } label: { HStack { Text(verbatim: "\(r)公里").font(.system(size:20, weight:.bold)).foregroundColor(.white);
+showQuakeDistance = false } label: { HStack { Text(verbatim: lang.lang == .zh ? "\(r)公里" : "\(r) km").font(.system(size:20, weight:.bold)).foregroundColor(.white);
 Spacer();
 if Int(quakeRadius) == r { Image(systemName: "checkmark").foregroundColor(.red) } }.padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } };
-HStack { TextField("输入公里数", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white));
+HStack { TextField(lang.lang == .zh ? "输入公里数" : "Enter km", text: $quakeCustom).keyboardType(.numberPad).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white));
 Button { if let v = Double(quakeCustom), v > 0 { quakeRadius = v;
 UserDefaults.standard.set(v, forKey: "quake.radius");
 quakeCustom = "";
-showQuakeDistance = false } } label: { Text("确定").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } };
-Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8));
-Button("关闭") { showQuakeDistance = false }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.padding() } } }
+showQuakeDistance = false } } label: { Text(lang.lang == .zh ? "确定" : "OK").font(.system(size:20, weight:.bold)).foregroundColor(.red).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.yellow)) } };
+Text(lang.lang == .zh ? "建议：为了你的人生安全推荐默认500公里提醒距离！" : "Tip: for your safety, the default 500 km alert distance is recommended!").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8));
+Button(lang.lang == .zh ? "关闭" : "Close") { showQuakeDistance = false }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.padding() } } }
         .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
     }
 }
@@ -920,10 +920,10 @@ private struct SafetyGlyph: View {
         }.frame(width: 62, height: 62)
     }
 }
-private func safetyIcon(_ icon: String, _ text: String) -> some View {
+private func safetyIcon(_ icon: String, _ text: String, _ label: String) -> some View {
     VStack(spacing: 8) {
         Group { if let ui = SafetyIcons.image(text) { Image(uiImage: ui).resizable().scaledToFit() } else { SafetyGlyph(kind: text) } }.frame(width: 72, height: 72)
-        Text(text).font(.system(size: 17, weight: .semibold)).foregroundColor(.black)
+        Text(label).font(.system(size: 17, weight: .semibold)).foregroundColor(.black).lineLimit(1).minimumScaleFactor(0.7)
     }.frame(maxWidth: .infinity)
 }
 private func infoRowView(_ item: String) -> some View {
@@ -964,20 +964,20 @@ var body: some View {
                     }
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "megaphone.fill").foregroundColor(.red)
-                        Text("提醒：GeoPulse的通知权限和实时活动还有后台APP刷新一定要打开始终允许否则无地震预警通知！").font(.system(size: 18, weight: .semibold)).foregroundColor(.red)
+                        Text(lang.lang == .zh ? "提醒：GeoPulse的通知权限和实时活动还有后台APP刷新一定要打开始终允许否则无地震预警通知！" : "Reminder: keep GeoPulse notifications, Live Activities and Background App Refresh always allowed, otherwise you will not get earthquake alerts!").font(.system(size: 18, weight: .semibold)).foregroundColor(.red)
                     }
                 }.padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.86, blue: 0.86).opacity(0.55))).liquidGlass(corner: 24)
                 VStack(spacing: 14) {
                     HStack(alignment: .top, spacing: 14) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(lang.lang == .zh ? "预警距离" : "Alert distance").font(.system(size: 18, weight: .semibold)).foregroundColor(.black)
-                            HStack(spacing: 6) { Image(systemName: "location.fill").foregroundColor(.red); Text(verbatim: "当前 \(Int(radius)) 公里").font(.system(size: 22, weight: .bold)).foregroundColor(.red).lineLimit(1).minimumScaleFactor(0.8) }
+                            HStack(spacing: 6) { Image(systemName: "location.fill").foregroundColor(.red); Text(verbatim: lang.lang == .zh ? "当前 \(Int(radius)) 公里" : "Current \(Int(radius)) km").font(.system(size: 22, weight: .bold)).foregroundColor(.red).lineLimit(1).minimumScaleFactor(0.8) }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         Divider().frame(height: 54)
                         Button { showContacts = true } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size: 18, weight: .semibold)).foregroundColor(.black)
-                                HStack(spacing: 8) { Image(systemName: "person.2.fill").foregroundColor(.black); Text("\((UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).count)人").font(.system(size: 22, weight: .bold)).foregroundColor(.black); Image(systemName: "chevron.right").foregroundColor(.gray) }
+                                HStack(spacing: 8) { Image(systemName: "person.2.fill").foregroundColor(.black); Text(lang.lang == .zh ? "\((UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).count)人" : "\((UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).count)").font(.system(size: 22, weight: .bold)).foregroundColor(.black); Image(systemName: "chevron.right").foregroundColor(.gray) }
                             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }
@@ -985,18 +985,18 @@ var body: some View {
                     HStack(spacing: 8) {
                         ForEach([100, 300, 500, 1000], id: \.self) { r in
                             Button { radius = Double(r); UserDefaults.standard.set(Double(r), forKey: "quake.radius") } label: {
-                                Text(verbatim: "\(r) 公里").font(.system(size: 18, weight: .bold)).foregroundColor(Int(radius) == r ? .white : .black).frame(maxWidth: .infinity).padding(.vertical, 12).lineLimit(1).minimumScaleFactor(0.75).background(Capsule().fill(Int(radius) == r ? Color.red : Color.white.opacity(0.65))).contentShape(Capsule())
+                                Text(verbatim: lang.lang == .zh ? "\(r) 公里" : "\(r) km").font(.system(size: 18, weight: .bold)).foregroundColor(Int(radius) == r ? .white : .black).frame(maxWidth: .infinity).padding(.vertical, 12).lineLimit(1).minimumScaleFactor(0.75).background(Capsule().fill(Int(radius) == r ? Color.red : Color.white.opacity(0.65))).contentShape(Capsule())
                             }.buttonStyle(.plain)
                         }
                     }
                     HStack(spacing: 10) {
-                        HStack(spacing: 8) { Image(systemName: "location").foregroundColor(.gray); TextField("输入公里数", text: $custom).keyboardType(.numberPad) }
+                        HStack(spacing: 8) { Image(systemName: "location").foregroundColor(.gray); TextField(lang.lang == .zh ? "输入公里数" : "Enter km", text: $custom).keyboardType(.numberPad) }
                             .padding(.horizontal, 14).padding(.vertical, 13).background(Capsule().fill(Color.white.opacity(0.75)))
                         Button { if let v = Double(custom), v > 0 { radius = v; UserDefaults.standard.set(v, forKey: "quake.radius"); custom = "" } } label: {
-                            Text("确定").font(.system(size: 20, weight: .bold)).foregroundColor(.white).padding(.horizontal, 26).padding(.vertical, 13).background(Capsule().fill(Color.red)).contentShape(Capsule())
+                            Text(lang.lang == .zh ? "确定" : "OK").font(.system(size: 20, weight: .bold)).foregroundColor(.white).padding(.horizontal, 26).padding(.vertical, 13).background(Capsule().fill(Color.red)).contentShape(Capsule())
                         }.buttonStyle(.plain)
                     }
-                    HStack(spacing: 8) { Image(systemName: "location.circle").foregroundColor(.gray); Text("建议：为了你的人生安全推荐默认500公里提醒距离！").font(.system(size: 17, weight: .semibold)).foregroundColor(Color.black.opacity(0.65)) }.frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 8) { Image(systemName: "location.circle").foregroundColor(.gray); Text(lang.lang == .zh ? "建议：为了你的人生安全推荐默认500公里提醒距离！" : "Tip: for your safety, the default 500 km alert distance is recommended!").font(.system(size: 17, weight: .semibold)).foregroundColor(Color.black.opacity(0.65)) }.frame(maxWidth: .infinity, alignment: .leading)
                 }.padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.86, blue: 0.86).opacity(0.55))).liquidGlass(corner: 24)
                 Button {
                     countdown = 20
@@ -1024,10 +1024,10 @@ var body: some View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) { ZStack { Image(systemName: "shield.fill").font(.system(size: 30)).foregroundColor(.red); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Spacer(); Button { showSafetyDetail.toggle() } label: { HStack(spacing: 4) { Text(lang.lang == .zh ? "查看详情" : "Details"); Image(systemName: "chevron.right") }.font(.system(size: 17)).foregroundColor(.gray).contentShape(Rectangle()) }.buttonStyle(.plain) }
                     HStack(spacing: 8) {
-                        safetyIcon("person.fill", "勿慌乱")
-                        safetyIcon("figure.walk", "先躲避")
-                        safetyIcon("rectangle.portrait.and.arrow.right", "后撤离")
-                        safetyIcon("shield.fill", "保护头")
+                        safetyIcon("person.fill", "勿慌乱", lang.lang == .zh ? "勿慌乱" : "Stay calm")
+                        safetyIcon("figure.walk", "先躲避", lang.lang == .zh ? "先躲避" : "Take cover")
+                        safetyIcon("rectangle.portrait.and.arrow.right", "后撤离", lang.lang == .zh ? "后撤离" : "Evacuate")
+                        safetyIcon("shield.fill", "保护头", lang.lang == .zh ? "保护头" : "Protect head")
                     }
                     if showSafetyDetail { Text(lang.lang == .zh ? "勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm").font(.system(size: 17, weight: .semibold)).foregroundColor(Color.black.opacity(0.75)) }
                 }.padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.86, blue: 0.86).opacity(0.55))).liquidGlass(corner: 24)
@@ -1061,11 +1061,11 @@ var body: some View {
 .onAppear { load();
 if notify { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in } } }.overlay(Group { if showOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea();
 VStack(spacing:16) { HStack { Image(systemName:"exclamationmark.triangle.fill").foregroundColor(.yellow);
-Text("警告").font(.system(size:24,weight:.bold)).foregroundColor(.white) };
-Text("为了你的人生安全\n你是否关闭地震预警提醒！").foregroundColor(.white).multilineTextAlignment(.center);
+Text(lang.lang == .zh ? "警告" : "Warning").font(.system(size:24,weight:.bold)).foregroundColor(.white) };
+Text(lang.lang == .zh ? "为了你的人生安全\n你是否关闭地震预警提醒！" : "For your safety,\nturn off earthquake alerts?").foregroundColor(.white).multilineTextAlignment(.center);
 HStack(spacing:12) { Button { notify=false;
-showOffWarning=false } label: { Text("是的").font(.system(size:20,weight:.bold)).foregroundColor(.white).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.red)).contentShape(Capsule()) };
-Button { showOffWarning=false } label: { Text("否").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
+showOffWarning=false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.system(size:20,weight:.bold)).foregroundColor(.white).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.red)).contentShape(Capsule()) };
+Button { showOffWarning=false } label: { Text(lang.lang == .zh ? "否" : "No").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
             QuakeAlertPage(countdown: $countdown, showAlert: $showAlert)
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
