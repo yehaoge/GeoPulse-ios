@@ -754,7 +754,49 @@ struct MapTapView: UIViewRepresentable {
         return map
     }
     func updateUIView(_ map: MKMapView, context: Context) {
-        context.coordinator.parent = self; map.overrideUserInterfaceStyle = (navigating && (Calendar.current.component(.hour, from: Date()) >= 19 || Calendar.current.component(.hour, from: Date()) < 6)) ? .dark : .light; map.mapType = mapMode == 3 ? .hybrid : (mapMode == 2 ? .mutedStandard : .standard); map.showsTraffic = mapMode == 1 || navigating; map.removeOverlays(map.overlays); for segment in trackSegments { map.addOverlay(TrackCasingPolyline(coordinates: segment, count: segment.count)); if segment.count > 1 { let step = max(1, segment.count / 300); for i in stride(from: step, to: segment.count, by: step) { var pair = [segment[i-step], segment[i]]; let line = TrackPolyline(coordinates: &pair, count: 2); let d = CLLocation(latitude: pair[0].latitude, longitude: pair[0].longitude).distance(from: CLLocation(latitude: pair[1].latitude, longitude: pair[1].longitude)); line.speedColor = d > 25 ? .systemRed : (d > 10 ? .systemOrange : .systemGreen); map.addOverlay(line) } } }; if tripPreview.count > 1 { map.addOverlay(TrackCasingPolyline(coordinates: tripPreview, count: tripPreview.count)); map.addOverlay(NavigationRoutePolyline(coordinates: tripPreview, count: tripPreview.count)) }; if let route = route { let count = route.polyline.pointCount; var coordinates = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(latitude: 0, longitude: 0), count: count); route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count)); map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count)) }; map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count)); if navigating, let first = coordinates.first { let user = map.userLocation.coordinate; if (user.latitude != 0 || user.longitude != 0) { var link = [user, first]; map.addOverlay(NavigationRoutePolyline(coordinates: &link, count: 2)) } } }
+        context.coordinator.parent = self
+        let hour = Calendar.current.component(.hour, from: Date())
+        let isNight = hour >= 19 || hour < 6
+        map.overrideUserInterfaceStyle = (navigating && isNight) ? .dark : .light
+        map.mapType = mapMode == 3 ? .hybrid : (mapMode == 2 ? .mutedStandard : .standard)
+        map.showsTraffic = mapMode == 1 || navigating
+        map.removeOverlays(map.overlays)
+        for segment in trackSegments {
+            map.addOverlay(TrackCasingPolyline(coordinates: segment, count: segment.count))
+            if segment.count > 1 {
+                let step = max(1, segment.count / 300)
+                for i in stride(from: step, to: segment.count, by: step) {
+                    var pair = [segment[i - step], segment[i]]
+                    let line = TrackPolyline(coordinates: &pair, count: 2)
+                    let start = CLLocation(latitude: pair[0].latitude, longitude: pair[0].longitude)
+                    let end = CLLocation(latitude: pair[1].latitude, longitude: pair[1].longitude)
+                    let distance = start.distance(from: end)
+                    line.speedColor = distance > 25 ? .systemRed : (distance > 10 ? .systemOrange : .systemGreen)
+                    map.addOverlay(line)
+                }
+            }
+        }
+        if tripPreview.count > 1 {
+            map.addOverlay(TrackCasingPolyline(coordinates: tripPreview, count: tripPreview.count))
+            map.addOverlay(NavigationRoutePolyline(coordinates: tripPreview, count: tripPreview.count))
+        }
+        if let route = route {
+            let count = route.polyline.pointCount
+            var coordinates = [CLLocationCoordinate2D](
+                repeating: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+                count: count
+            )
+            route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
+            map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count))
+            map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count))
+            if navigating, let first = coordinates.first {
+                let user = map.userLocation.coordinate
+                if user.latitude != 0 || user.longitude != 0 {
+                    var link = [user, first]
+                    map.addOverlay(NavigationRoutePolyline(coordinates: &link, count: 2))
+                }
+            }
+        }
         if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; map.setRegion(region, animated: true) }
         if context.coordinator.lastRecenterID != recenterID {
             context.coordinator.lastRecenterID = recenterID
