@@ -42,6 +42,11 @@ struct CompassAttributes: ActivityAttributes {
         var lockCoords: Bool = true
         var lockPlace: Bool = true
         var lockWeather: Bool = true
+        var carSpeed: Bool = true
+        var carCoords: Bool = true
+        var carPlace: Bool = true
+        var carAltitude: Bool = true
+        var carPressure: Bool = true
         var navActive: Bool = false
         var navInstruction: String = ""
         var navTurnDistance: String = ""

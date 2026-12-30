@@ -74,7 +74,7 @@ struct SP7: View {
                                 Circle().fill(.ultraThinMaterial).frame(width: 44, height: 44).allowsHitTesting(false)
                                 Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .bold)).foregroundColor(.black).rotationEffect(.degrees(info.isRefreshing ? 360 : 0)).animation(info.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: info.isRefreshing)
                             }.frame(width: 44, height: 44).contentShape(Rectangle())
-                        }.buttonStyle(.bordered).buttonBorderShape(.circle)
+                        }.buttonStyle(.bordered)
                     }
                     gaugeSection
                     startButton
@@ -529,6 +529,11 @@ struct ContentView: View {
     @AppStorage("feature.lockCoords") private var lockCoords = false
     @AppStorage("feature.lockPlace") private var lockPlace = true
     @AppStorage("feature.lockWeather") private var lockWeather = true
+    @AppStorage("feature.carSpeed") private var carSpeed = true
+    @AppStorage("feature.carCoords") private var carCoords = true
+    @AppStorage("feature.carPlace") private var carPlace = true
+    @AppStorage("feature.carAltitude") private var carAltitude = true
+    @AppStorage("feature.carPressure") private var carPressure = true
     @AppStorage("feature.dynamicIsland") private var dynamicIsland = false
     @AppStorage("feature.islandCoords") private var islandCoords = false
     @AppStorage("feature.islandSpeed") private var islandSpeed = true
@@ -741,6 +746,18 @@ struct ContentView: View {
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
                 SmallIslandPicker(lang: lang)
+                Text(lang.lang == .zh ? "CarPlay显示" : "CarPlay").foregroundColor(.gray)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed"); Spacer(); Toggle("", isOn: Binding(get: { carSpeed }, set: { carSpeed = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    Divider()
+                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { carCoords }, set: { carCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    Divider()
+                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { carPlace }, set: { carPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    Divider()
+                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { carAltitude }, set: { carAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    Divider()
+                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
                 Spacer()
                 Button {
