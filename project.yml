@@ -1,15 +1,15 @@
-name: SpeedTest
+name: GeoPulse
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
     iOS: "15.0"
 targets:
-  SpeedTest:
+  GeoPulse:
     type: application
     platform: iOS
-    sources: [SpeedTest]
+    sources: [GeoPulse]
     info:
-      path: SpeedTest/Info.plist
+      path: GeoPulse/Info.plist
       properties:
         CFBundleDisplayName: GeoPulse
         CFBundleName: $(PRODUCT_NAME)
@@ -76,8 +76,8 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -e
-          ICONSET="$SRCROOT/SpeedTest/Assets.xcassets/AppIconBlue.appiconset"
-          python3 -c "import base64,sys; open('/tmp/icon-1024.png','wb').write(base64.b64decode(open(sys.argv[1]).read()))" "$SRCROOT/SpeedTest/icon-1024.png.b64"
+          ICONSET="$SRCROOT/GeoPulse/Assets.xcassets/AppIconBlue.appiconset"
+          python3 -c "import base64,sys; open('/tmp/icon-1024.png','wb').write(base64.b64decode(open(sys.argv[1]).read()))" "$SRCROOT/GeoPulse/icon-1024.png.b64"
           sips -z 40 40 /tmp/icon-1024.png --out "$ICONSET/icon-20@2x.png" >/dev/null
           sips -z 60 60 /tmp/icon-1024.png --out "$ICONSET/icon-20@3x.png" >/dev/null
           sips -z 58 58 /tmp/icon-1024.png --out "$ICONSET/icon-29@2x.png" >/dev/null
@@ -99,7 +99,7 @@ targets:
         script: |
           set -e
           APP="$TARGET_BUILD_DIR/$WRAPPER_NAME"
-          python3 -c "import base64,sys; open('/tmp/icon-1024.png','wb').write(base64.b64decode(open(sys.argv[1]).read()))" "$SRCROOT/SpeedTest/icon-1024.png.b64"
+          python3 -c "import base64,sys; open('/tmp/icon-1024.png','wb').write(base64.b64decode(open(sys.argv[1]).read()))" "$SRCROOT/GeoPulse/icon-1024.png.b64"
           gen() { sips -z "$2" "$2" /tmp/icon-1024.png --out "$APP/$1" >/dev/null; }
           gen "AppIconBlue20x20@2x.png" 40
           gen "AppIconBlue20x20@3x.png" 60
@@ -198,12 +198,12 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         MARKETING_VERSION: 1.1.9
         CURRENT_PROJECT_VERSION: "18"
-# 显式声明 scheme，保证 CI 里 xcodebuild -scheme SpeedTest 一定找得到
+# 显式声明 scheme，保证 CI 里 xcodebuild -scheme GeoPulse 一定找得到
 schemes:
-  SpeedTest:
+  GeoPulse:
     build:
       targets:
-        SpeedTest: all
+        GeoPulse: all
     run:
       config: Debug
     archive:
