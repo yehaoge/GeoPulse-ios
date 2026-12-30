@@ -58,7 +58,7 @@ struct CompassAttributes: ActivityAttributes {
 @main
 struct CompassWidgetBundle: WidgetBundle {
     var body: some Widget {
-        CompassLiveActivity()
+        if #available(iOS 18.0, *) { CompassLiveActivity18() } else { CompassLiveActivity() }
     }
 }
 
@@ -89,10 +89,8 @@ struct MediumLockView: View {
 
 @available(iOS 16.1, *)
 struct CompassLiveActivity: Widget {
-    var body: some WidgetConfiguration {
-        if #available(iOS 18.0, *) { config.supplementalActivityFamilies([.medium]) } else { config }
-    }
-    private var config: some WidgetConfiguration {
+    var body: some WidgetConfiguration { config }
+    var config: some WidgetConfiguration {
         ActivityConfiguration(for: CompassAttributes.self) { context in
             Group { if #available(iOS 18.0, *) { MediumLockView(context: context) } else { LockView(context: context) } }
         } dynamicIsland: { context in
@@ -118,9 +116,16 @@ struct CompassLiveActivity: Widget {
             } compactLeading: {
                 if !context.state.quake.isEmpty { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 18, weight: .bold)).foregroundColor(.yellow) } else if context.state.navActive { Image(systemName: context.state.navIcon).font(.system(size: 18, weight: .bold)).foregroundColor(.green) } else if context.state.smallMode == 1 { Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 18)).foregroundColor(.green) } else if context.state.smallMode == 2 { HStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 12)).foregroundColor(.blue); Text("\(Int(context.state.heading))°").font(.system(size: 14, weight: .semibold)).foregroundColor(.white) } } else { Image(systemName: "location.north.fill").font(.system(size: 18)).foregroundColor(.blue) }
             } compactTrailing: {
-                if !context.state.quake.isEmpty { if context.state.quakeCountdown > 1 && context.state.quakeEnd > Date().timeIntervalSince1970 { VStack(alignment: .trailing, spacing: 1) { Text("地震预警").font(.system(size: 11, weight: .bold)).foregroundColor(.red); Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.quakeEnd), countsDown: true).font(.system(size: 14, weight: .bold)).foregroundColor(.yellow).monospacedDigit(); Text(context.state.quake).font(.system(size: 10)).foregroundColor(.white).lineLimit(1) } } else { VStack(alignment: .trailing, spacing: 1) { Text("已到达").font(.system(size: 15, weight: .bold)).foregroundColor(.yellow); Text(context.state.quake).font(.system(size: 10)).foregroundColor(.white).lineLimit(1) } } } else if context.state.navActive { Text(context.state.navTurnDistance).font(.system(size: 15, weight: .semibold)).foregroundColor(.white) } else if context.state.smallMode == 1 { Text(context.state.mileSpeed ? "\(Int(max(0, context.state.speed * 0.621371).rounded())) mph" : "\(Int(max(0, context.state.speed).rounded())) km/h").font(.system(size: 15, weight: .semibold)).foregroundColor(.white) } else if context.state.smallMode == 2 { Text(context.state.mileSpeed ? "\(Int(max(0, context.state.speed * 0.621371).rounded())) mph" : "\(Int(max(0, context.state.speed).rounded())) km/h").font(.system(size: 14, weight: .semibold)).foregroundColor(.white) } else { Text("\(context.state.direction) \(Int(context.state.heading))°").font(.system(size: 15, weight: .semibold)).foregroundColor(.white) }}
+                if !context.state.quake.isEmpty { if context.state.quakeCountdown > 1 && context.state.quakeEnd > Date().timeIntervalSince1970 { VStack(alignment: .trailing, spacing: 1) { Text("地震预警").font(.system(size: 11, weight: .bold)).foregroundColor(.red); Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.quakeEnd), countsDown: true).font(.system(size: 14, weight: .bold)).foregroundColor(.yellow).monospacedDigit(); Text(context.state.quake).font(.system(size: 10)).foregroundColor(.white).lineLimit(1) } } else { VStack(alignment: .trailing, spacing: 1) { Text("已到达").font(.system(size: 15, weight: .bold)).foregroundColor(.yellow); Text(context.state.quake).font(.system(size: 10)).foregroundColor(.white).lineLimit(1) } } } else if context.state.navActive { Text(context.state.navTurnDistance).font(.system(size: 15, weight: .semibold)).foregroundColor(.white) } else if context.state.smallMode == 1 { Text(context.state.mileSpeed ? "\(Int(max(0, context.state.speed * 0.621371).rounded())) mph" : "\(Int(max(0, context.state.speed).rounded())) km/h").font(.system(size: 15, weight: .semibold)).foregroundColor(.white) } else if context.state.smallMode == 2 { Text(context.state.mileSpeed ? "\(Int(max(0, context.state.speed * 0.621371).rounded())) mph" : "\(Int(max(0, context.state.speed).rounded())) km/h").font(.system(size: 14, weight: .semibold)).foregroundColor(.white) } else { Text("\(context.state.direction) \(Int(context.state.heading))°").font(.system(size: 15, weight: .semibold)).foregroundColor(.white) }
             } minimal: {
                 Image(systemName: !context.state.quake.isEmpty ? "exclamationmark.triangle.fill" : (context.state.navActive ? context.state.navIcon : "location.north.fill")).foregroundColor(!context.state.quake.isEmpty ? .yellow : (context.state.navActive ? .green : .blue))
             }
         }
     }
+
+@available(iOS 18.0, *)
+struct CompassLiveActivity18: Widget {
+    var body: some WidgetConfiguration {
+        CompassLiveActivity().config.supplementalActivityFamilies([.medium])
+    }
+}
