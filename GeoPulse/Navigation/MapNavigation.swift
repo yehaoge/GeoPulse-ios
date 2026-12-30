@@ -1100,7 +1100,65 @@ struct MP7: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
             .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 520, 640][sheetLevel]))))
+            mapPlaceDetail
+            if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
+                addToPlacePanel(item)
             }
+            mapGuideDetail
+            if showGuideAdd && !navManager.navigating && !navManager.arrived {
+                guideAddPanel
+            }
+            if showNewGuide && !navManager.navigating && !navManager.arrived {
+                newGuidePanel
+            }
+            mapDialogs
+            if !toastText.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "star.fill").foregroundColor(.black)
+                    Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 13)
+                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .background(.ultraThinMaterial, in: Capsule())
+                .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 8)
+                .transition(.opacity)
+            }
+            mapAddPlace
+            mapModesDictation
+            mapNavPanel
+            mapRoutePanel
+        }
+        .animation(.easeInOut(duration: 0.25), value: showModes)
+        .animation(.easeInOut(duration: 0.25), value: showNavigation)
+        .animation(.easeInOut(duration: 0.25), value: navManager.navigating)
+        .animation(.easeInOut(duration: 0.25), value: showNavPanel)
+        .animation(.easeInOut(duration: 0.25), value: dictation.listening)
+        .onDisappear { dictation.stop(finish: false) }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .fileImporter(
+            isPresented: $showGPXImport,
+            allowedContentTypes: [.data]
+        ) { result in
+            if case .success(let url) = result {
+                importGPX(url)
+            }
+        }
+        .sheet(item: $shareImage) { image in
+            ActivityView(items: [image])
+        }
+        .sheet(isPresented: $showTrackCamera) {
+            TrackCamera { image in
+                saveTrackPhoto(image)
+            }
+        }
+        .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
+        .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
+    }
+
+    private var mapPlaceDetail: AnyView {
+        AnyView(Group {
             if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
                 ZStack(alignment: .bottom) {
                     ScrollView(showsIndicators: false) {
@@ -1147,9 +1205,11 @@ struct MP7: View {
                 .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
                 .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in if value.translation.height > 60 { selectedPlace = nil; markedDetail = false } })
             }
-            if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
-                addToPlacePanel(item)
-            }
+        })
+    }
+
+    private var mapGuideDetail: AnyView {
+        AnyView(Group {
             if showGuideDetail && !navManager.navigating && !navManager.arrived {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
@@ -1189,12 +1249,11 @@ struct MP7: View {
                 }
                 .transition(.move(edge: mapLandscape ? .leading : .bottom).combined(with: .opacity))
             }
-            if showGuideAdd && !navManager.navigating && !navManager.arrived {
-                guideAddPanel
-            }
-            if showNewGuide && !navManager.navigating && !navManager.arrived {
-                newGuidePanel
-            }
+        })
+    }
+
+    private var mapDialogs: AnyView {
+        AnyView(Group {
             if showNameDialog {
                 ZStack {
                     Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showNameDialog = false; nameFocused = false }
@@ -1234,20 +1293,11 @@ struct MP7: View {
                     .padding(.horizontal, 28)
                 }
             }
-            if !toastText.isEmpty {
-                HStack(spacing: 10) {
-                    Image(systemName: "star.fill").foregroundColor(.black)
-                    Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 13)
-                .background(Capsule().fill(Color.white.opacity(0.92)))
-                .background(.ultraThinMaterial, in: Capsule())
-                .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 8)
-                .transition(.opacity)
-            }
-            mapAddPlace
+        })
+    }
+
+    private var mapModesDictation: AnyView {
+        AnyView(Group {
             if showModes && !navManager.navigating && !navManager.arrived {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { showModes = false }
@@ -1314,34 +1364,7 @@ struct MP7: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            mapNavPanel
-            mapRoutePanel
-        }
-        .animation(.easeInOut(duration: 0.25), value: showModes)
-        .animation(.easeInOut(duration: 0.25), value: showNavigation)
-        .animation(.easeInOut(duration: 0.25), value: navManager.navigating)
-        .animation(.easeInOut(duration: 0.25), value: showNavPanel)
-        .animation(.easeInOut(duration: 0.25), value: dictation.listening)
-        .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 || lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
-        .fileImporter(
-            isPresented: $showGPXImport,
-            allowedContentTypes: [.data]
-        ) { result in
-            if case .success(let url) = result {
-                importGPX(url)
-            }
-        }
-        .sheet(item: $shareImage) { image in
-            ActivityView(items: [image])
-        }
-        .sheet(isPresented: $showTrackCamera) {
-            TrackCamera { image in
-                saveTrackPhoto(image)
-            }
-        }
-        .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
-        .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
+        })
     }
     private var mapPanel: AnyView {
         AnyView(Group {
