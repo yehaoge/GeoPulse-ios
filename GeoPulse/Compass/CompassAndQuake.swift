@@ -263,7 +263,7 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
             max(0, Date().timeIntervalSince($0))
         } ?? 0
         let countdown = max(0, Int(Double(quake.dist) / 3.5 - age))
-        let text = "\(quake.loc) \(quake.mag)级 距你\(quake.dist)公里"
+        let text = UserDefaults.standard.string(forKey: "app.language") == "en" ? "\(quake.loc) M\(quake.mag), \(quake.dist) km away" : "\(quake.loc) \(quake.mag)级 距你\(quake.dist)公里"
         UserDefaults.standard.set(text, forKey: "quake.island")
         var history = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? []
         let historyItem = "\(quake.loc)  \(quake.mag)级\n震源深度\(quake.depth)公里\n北纬\(String(format: "%.2f", quake.la)) 东经\(String(format: "%.2f", quake.lo))\n\(quake.time)|\(quake.la)|\(quake.lo)"
@@ -533,7 +533,7 @@ DispatchQueue.main.async { quakeItems = items;
 if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let p1 = compass.latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - compass.latitude) * Double.pi / 180; let dl = (lo - compass.longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a)))));
 if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop();
 let qdf = DateFormatter(); qdf.dateFormat = "yyyy-MM-dd HH:mm:ss"; let qage = qdf.date(from: first["time"] as? String ?? "").map { max(0, Date().timeIntervalSince($0)) } ?? 0; quakeCountdown = max(0, Int(Double(dist) / 3.5 - qage));
-quakeAlertText = "\(loc) \(mag)级 距你\(dist)公里";
+quakeAlertText = lang.lang == .zh ? "\(loc) \(mag)级 距你\(dist)公里" : "\(loc) M\(mag), \(dist) km away";
 UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(first["depth"] as? String ?? "", forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon");
 UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown");
 UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end");
@@ -677,9 +677,9 @@ Text(wd7)
 .multilineTextAlignment(.leading)
 .lineLimit(nil)
 .fixedSize(horizontal: false, vertical: true)
-.frame(width: lang.lang == .zh ? 130 : 160, alignment: .leading)
+.frame(width: lang.lang == .zh ? 130 : 145, alignment: .leading)
 }
-.frame(width: lang.lang == .zh ? 130 : 160, alignment: .leading)
+.frame(width: lang.lang == .zh ? 130 : 145, alignment: .leading)
 .offset(y: -140);
 Spacer();
 VStack(spacing: 2) { ZStack { Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72);
@@ -783,7 +783,7 @@ Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 
 Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal,16);
 Text(lang.lang == .zh ? "地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里" : "Depth: " + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + " km").foregroundColor(.white);
 Text(lang.lang == .zh ? "地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) : "Epicenter: " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + ", " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
-TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? "\(c)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
+TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
 Button { showQuakeAlert = false;
@@ -1094,7 +1094,7 @@ struct SOSPage: View { @ObservedObject var lang: LanguageManager; @Environment(\
         Text(CM7.shared.place).foregroundColor(.white)
         Button { if MFMessageComposeViewController.canSendText() { showSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(maxWidth: .infinity).padding(.vertical, 18).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size: 20, weight: .bold)).foregroundColor(.white).background(Capsule().fill(Color.green)).contentShape(Capsule()).padding(.horizontal, 30)
         Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.buttonStyle(.plain).padding(.horizontal, 30)
-    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: "紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") } }
+    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? "紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))" : "SOS Emergency!\nI am at \(CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(CM7.shared.weatherText.replacingOccurrences(of: "多云", with: "Cloudy"))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") } }
 }
 struct QuakeAlertPage: View {
     @Binding var countdown: Int
@@ -1110,7 +1110,7 @@ struct QuakeAlertPage: View {
                 Text("四川雅安 5.3级 距你320公里").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                 Text("地震震源深度：10公里").foregroundColor(.white)
                 Text("地震经纬度：北纬29.98 东经103.01").foregroundColor(.white)
-                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? "\(c)秒\n后到达" : "地震波已到达").font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) }
+                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) }
                 Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button { showSMS = true } label: { Text("发送短信给家人").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 Button {
