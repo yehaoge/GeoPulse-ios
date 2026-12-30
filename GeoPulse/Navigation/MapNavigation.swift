@@ -787,8 +787,8 @@ struct MapTapView: UIViewRepresentable {
                 count: count
             )
             route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
-            map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count))
-            map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count))
+            map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count), level: .aboveRoads)
+            map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count), level: .aboveRoads)
             if navigating, let first = coordinates.first {
                 let user = map.userLocation.coordinate
                 if user.latitude != 0 || user.longitude != 0 {
@@ -803,7 +803,7 @@ struct MapTapView: UIViewRepresentable {
             if navigating {
                 let center = map.userLocation.coordinate
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
-                map.setUserTrackingMode(.followWithHeading, animated: true)
+                map.setUserTrackingMode(.none, animated: false)
             }
         }
         if context.coordinator.lastOverviewID != overviewID {
@@ -819,16 +819,22 @@ struct MapTapView: UIViewRepresentable {
             if navigating {
                 let center = map.userLocation.coordinate
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
-                map.setUserTrackingMode(.followWithHeading, animated: true)
+                map.setUserTrackingMode(.none, animated: false)
             } else {
                 map.setUserTrackingMode(.none, animated: true)
             }
         }
-        if context.coordinator.lastHeading != navHeading {
+        if abs(context.coordinator.lastHeading - navHeading) > 2 {
             context.coordinator.lastHeading = navHeading
             let center = map.userLocation.coordinate
             if center.latitude.isFinite && center.longitude.isFinite && (center.latitude != 0 || center.longitude != 0) && navHeading.isFinite {
-                let cam = map.camera; cam.heading = navHeading; if navigating { cam.pitch = 60 }; map.setCamera(cam, animated: false)
+                if navigating {
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: navHeading), animated: false)
+                } else {
+                    let cam = map.camera
+                    cam.heading = navHeading
+                    map.setCamera(cam, animated: false)
+                }
             }
         }
         let old = map.annotations.filter { !($0 is MKUserLocation) }
@@ -846,7 +852,7 @@ struct MapTapView: UIViewRepresentable {
         @objc func userMovedMap(_ gesture: UIGestureRecognizer) { if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { parent.onMove() }
-        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer { let r = MKPolylineRenderer(overlay: overlay); if overlay is TrackCasingPolyline { r.strokeColor = UIColor.white.withAlphaComponent(0.92); r.lineWidth = 9 } else if let tp = overlay as? TrackPolyline { r.strokeColor = tp.speedColor; r.lineWidth = 5 } else if overlay is RouteCasingPolyline { r.strokeColor = .systemBlue; r.lineWidth = 13 } else if overlay is NavigationRoutePolyline { r.strokeColor = parent.navigating ? .systemGreen : .systemBlue; r.lineWidth = parent.navigating ? 9 : 7 } else { r.strokeColor = .systemBlue; r.lineWidth = 5 }; r.lineCap = .round; r.lineJoin = .round; return r }
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer { let r = MKPolylineRenderer(overlay: overlay); if overlay is TrackCasingPolyline { r.strokeColor = UIColor.white.withAlphaComponent(0.92); r.lineWidth = 9 } else if let tp = overlay as? TrackPolyline { r.strokeColor = tp.speedColor; r.lineWidth = 5 } else if overlay is RouteCasingPolyline { r.strokeColor = .white; r.lineWidth = 14 } else if overlay is NavigationRoutePolyline { r.strokeColor = .systemBlue; r.lineWidth = 10 } else { r.strokeColor = .systemBlue; r.lineWidth = 5 }; r.lineCap = .round; r.lineJoin = .round; return r }
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation {
                 let id = "navarrow"; var v = mapView.dequeueReusableAnnotationView(withIdentifier: id)
@@ -1222,7 +1228,7 @@ struct MP7: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .fileImporter(
             isPresented: $showGPXImport,
             allowedContentTypes: [.data]
@@ -1926,7 +1932,7 @@ struct MP7: View {
                         }
                         .padding(.horizontal, 16)
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.08)))
-                        Button { navManager.stop(); route = nil; routeOptions = []; showNavigation = false; showNavPanel = false } label: {
+                        Button { navManager.stop(); route = nil; routeOptions = []; clearPin(); selectedPlace = nil; markedDetail = false; showNavigation = false; showNavPanel = false } label: {
                             Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束路线" : "End route")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, navCompact ? 11 : 17).background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 1, green: 0.32, blue: 0.36)))
                         }
                     }
@@ -1968,7 +1974,7 @@ struct MP7: View {
                                 .accessibilityLabel(zh ? "当前速度 \(Int(navManager.currentSpeedKmh.rounded())) 公里每小时" : "Current speed \(Int(navManager.currentSpeedKmh.rounded())) kilometers per hour")
                             }
                         }
-                        Button { navManager.stop(); route = nil; routeOptions = []; showNavigation = false } label: { Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束导航" : "End navigation")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 27).fill(navManager.arrived ? Color.green : Color.red)) }
+                        Button { navManager.stop(); route = nil; routeOptions = []; clearPin(); selectedPlace = nil; markedDetail = false; showNavigation = false } label: { Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束导航" : "End navigation")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 27).fill(navManager.arrived ? Color.green : Color.red)) }
                     } else {
                         ZStack {
                             Text(zh ? "导航" : "Navigation").font(.system(size:20, weight:.bold)).foregroundColor(.black)

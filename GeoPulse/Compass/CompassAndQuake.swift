@@ -671,7 +671,16 @@ DispatchQueue.main.async { quakeItems = items + extra;
                 }
                 ZStack { HStack { VStack(alignment: .leading, spacing: 2) { Image(systemName: compass.weatherIcon).font(.system(size: 48)).foregroundColor(.white);
 Text(wt7).multilineTextAlignment(.leading).font(.system(size: 18, weight: .semibold)).foregroundColor(.white);
-Text(wd7).font(.system(size: 18, weight: .semibold)).foregroundColor(.white).multilineTextAlignment(.leading).fixedSize() }.frame(width: 110).offset(y: -140);
+Text(wd7)
+.font(.system(size: lang.lang == .zh ? 18 : 15, weight: .semibold))
+.foregroundColor(.white)
+.multilineTextAlignment(.leading)
+.lineLimit(nil)
+.minimumScaleFactor(0.7)
+.frame(width: lang.lang == .zh ? 110 : 170, alignment: .leading)
+}
+.frame(width: lang.lang == .zh ? 110 : 170)
+.offset(y: -140);
 Spacer();
 VStack(spacing: 2) { ZStack { Circle().fill(Color.white.opacity(0.12)).frame(width: 72, height: 72);
 ForEach(0..<60, id: \.self) { i in Rectangle().fill(Color.white.opacity(0.8)).frame(width: 1, height: 8).offset(y: -42).rotationEffect(.degrees(Double(i) * 6)) };

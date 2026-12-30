@@ -272,7 +272,7 @@ final class LanguageManager: ObservableObject {
         case .zh: return .zh
         case .en: return .en
         case .system:
-            let code = Locale.preferredLanguages.first ?? "en"
+            let code = (UserDefaults.standard.array(forKey: "AppleLanguages")?.first as? String) ?? Locale.preferredLanguages.first ?? "en"
             return code.hasPrefix("zh") ? .zh : .en
         }
     }

@@ -512,7 +512,24 @@ private struct LazyMapTab: View {
             Color(UIColor.systemBackground).ignoresSafeArea()
             if opened { MP7(zh: zh) }
         }
-        .onAppear { opened = true }
+        .onAppear {
+            opened = true
+            AppDelegate.mask = .allButUpsideDown
+            if #available(iOS 16.0, *) {
+                let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                scene?.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+                scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .allButUpsideDown))
+            }
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+        .onDisappear {
+            AppDelegate.mask = .portrait
+            if #available(iOS 16.0, *) {
+                let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                scene?.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+                scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+            }
+        }
     }
 }
 struct ContentView: View {
@@ -588,7 +605,9 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         .modifier(TabBarHidden(hidden: navMgr.navigating))
-        .id(lang.lang == .zh ? "zh" : "en")
+        .id((lang.lang == .zh ? "zh" : "en") + String(languageRefresh))
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in languageRefresh += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in languageRefresh += 1 }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
             DispatchQueue.main.async { UIApplication.shared.windows.forEach { hideTabBars($0) } }
@@ -771,7 +790,11 @@ struct ContentView: View {
                     HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
-                }.disabled(!lockScreen).allowsHitTesting(lockScreen).opacity(lockScreen ? 1 : 0.45)
+                }
+                .disabled(!lockScreen)
+                .allowsHitTesting(lockScreen)
+                .opacity(lockScreen ? 1 : 0.35)
+                .id(lockScreen ? "display-on" : "display-off")
                 Spacer()
                 Button {
                     showLockScreen = false
