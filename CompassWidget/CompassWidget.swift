@@ -123,6 +123,8 @@ struct CompassLiveActivity: Widget {
         }
     }
 
+}
+
 @available(iOS 18.0, *)
 struct CompassLiveActivity18: Widget {
     var body: some WidgetConfiguration {
