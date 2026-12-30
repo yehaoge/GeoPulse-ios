@@ -581,7 +581,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
         .onChange(of: selectedTab) { t in
             AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait
-            UIApplication.shared.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if #available(iOS 16.0, *) { UIApplication.shared.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
             if t != 3 {
                 if #available(iOS 16.0, *) {
                     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
