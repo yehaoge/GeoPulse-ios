@@ -530,7 +530,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
         let request = MKDirections.Request()
-        request.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(current.coordinate)))
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: current.coordinate))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
         request.transportType = transport == 0 ? .automobile : .walking
         if transport != 0 { request.requestsAlternateRoutes = false }
@@ -843,7 +843,7 @@ struct MapTapView: UIViewRepresentable {
                 }
             }
         }
-        let old = map.annotations.filter { !($0 is MKUserLocation) }
+        let old = map.annotations.filter { !($0 is MKUserLocation) && $0.title != "snaparrow" }
         let wanted = (标记 != nil ? 1 : 0) + (navigating ? cameraPoints.count : 0)
         if old.count != wanted || (标记 != nil && !old.contains { abs($0.coordinate.latitude - 标记!.coordinate.latitude) < 0.000001 && abs($0.coordinate.longitude - 标记!.coordinate.longitude) < 0.000001 }) {
             map.removeAnnotations(old)
@@ -854,11 +854,21 @@ struct MapTapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
-        var parent: MapTapView; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 2; headingManager.startUpdatingHeading() }
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
             let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-            guard heading >= 0, abs(lastHeading - heading) > 2 else { return }
+            guard heading >= 0 else { return }
+            if let current = smoothedHeading {
+                var diff = heading - current
+                while diff > 180 { diff -= 360 }
+                while diff < -180 { diff += 360 }
+                if abs(diff) < 0.3 { return }
+                smoothedHeading = current + diff * 0.35
+            } else {
+                smoothedHeading = heading
+            }
+            let heading = smoothedHeading ?? heading
             lastHeading = heading
             if parent.navigating {
                 let center = map.userLocation.coordinate
@@ -871,6 +881,54 @@ struct MapTapView: UIViewRepresentable {
                 map.setCamera(cam, animated: false)
             }
         }
+
+        func snappedCoordinate(_ user: CLLocationCoordinate2D) -> CLLocationCoordinate2D? {
+            guard parent.navigating, let route = parent.route else { return nil }
+            let count = route.polyline.pointCount
+            guard count > 1 else { return nil }
+            var coords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(latitude: 0, longitude: 0), count: count)
+            route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: count))
+            let userPoint = MKMapPoint(user)
+            var bestPoint = MKMapPoint(coords[0])
+            var bestDistance = Double.greatestFiniteMagnitude
+            for i in 0..<(count - 1) {
+                let a = MKMapPoint(coords[i])
+                let b = MKMapPoint(coords[i + 1])
+                let dx = b.x - a.x
+                let dy = b.y - a.y
+                let length2 = dx * dx + dy * dy
+                var t = length2 > 0 ? ((userPoint.x - a.x) * dx + (userPoint.y - a.y) * dy) / length2 : 0
+                t = max(0, min(1, t))
+                let px = a.x + t * dx
+                let py = a.y + t * dy
+                let d = (userPoint.x - px) * (userPoint.x - px) + (userPoint.y - py) * (userPoint.y - py)
+                if d < bestDistance {
+                    bestDistance = d
+                    bestPoint = MKMapPoint(x: px, y: py)
+                }
+            }
+            let meters = bestDistance.squareRoot() * MKMetersPerMapPointAtLatitude(user.latitude)
+            return meters < 80 ? bestPoint.coordinate : nil
+        }
+        func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+            guard let map = mapView, let loc = locations.last else { return }
+            if parent.navigating, let snapped = snappedCoordinate(loc.coordinate) {
+                map.showsUserLocation = false
+                if snapAnnotation == nil {
+                    let a = MKPointAnnotation()
+                    a.title = "snaparrow"
+                    snapAnnotation = a
+                    map.addAnnotation(a)
+                }
+                snapAnnotation?.coordinate = snapped
+            } else {
+                if let a = snapAnnotation {
+                    map.removeAnnotation(a)
+                    snapAnnotation = nil
+                }
+                map.showsUserLocation = true
+            }
+        }
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) { if gesture.state != .ended { return }; guard let map = gesture.view as? MKMapView else { return }; parent.onMark(map.convert(gesture.location(in: map), toCoordinateFrom: map)) }
         @objc func singleTapped(_ gesture: UITapGestureRecognizer) { if !parent.navigating, let map = gesture.view as? MKMapView { parent.onClear(map.convert(gesture.location(in: map), toCoordinateFrom: map)) } }
         @objc func userMovedMap(_ gesture: UIGestureRecognizer) { if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
@@ -878,7 +936,7 @@ struct MapTapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { parent.onMove() }
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer { let r = MKPolylineRenderer(overlay: overlay); if overlay is TrackCasingPolyline { r.strokeColor = UIColor.white.withAlphaComponent(0.92); r.lineWidth = 9 } else if let tp = overlay as? TrackPolyline { r.strokeColor = tp.speedColor; r.lineWidth = 5 } else if overlay is RouteCasingPolyline { r.strokeColor = .white; r.lineWidth = 14 } else if overlay is NavigationRoutePolyline { r.strokeColor = .systemBlue; r.lineWidth = 10 } else { r.strokeColor = .systemBlue; r.lineWidth = 5 }; r.lineCap = .round; r.lineJoin = .round; return r }
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            if annotation is MKUserLocation {
+            if annotation is MKUserLocation || annotation.title == "snaparrow" {
                 let id = "navarrow"; var v = mapView.dequeueReusableAnnotationView(withIdentifier: id)
                 if v == nil { v = MKAnnotationView(annotation: annotation, reuseIdentifier: id); v?.frame = CGRect(x: 0, y: 0, width: 44, height: 44); v?.layer.cornerRadius = 22; v?.backgroundColor = .systemBlue; v?.layer.borderWidth = 3; v?.layer.borderColor = UIColor.white.cgColor; let iv = UIImageView(frame: CGRect(x: 9, y: 9, width: 26, height: 26)); iv.image = UIImage(systemName: "location.north.fill"); iv.tintColor = .white; iv.contentMode = .scaleAspectFit; v?.addSubview(iv) }
                 v?.annotation = annotation; v?.displayPriority = .required; return v
@@ -2111,7 +2169,7 @@ struct MP7: View {
             let value = isHome ? homePlace : workPlace
             let parts = value.split(separator: "|")
             guard parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]), let loc = locationManager.location else { continue }
-            let req = MKDirections.Request(); req.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(loc.coordinate))); req.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))); req.transportType = .automobile
+            let req = MKDirections.Request(); req.source = MKMapItem(placemark: MKPlacemark(coordinate: loc.coordinate)); req.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))); req.transportType = .automobile
             MKDirections(request: req).calculateETA { resp, _ in
                 guard let resp = resp else { return }
                 let mins = Int((resp.expectedTravelTime / 60).rounded())
@@ -3542,7 +3600,7 @@ struct MP7: View {
         guard let loc = locationManager.location else { placeDriveText = zh ? "驾车" : "Drive"; placeWalkText = zh ? "步行" : "Walk"; return }
         for transport in [MKDirectionsTransportType.automobile, MKDirectionsTransportType.walking] {
             let req = MKDirections.Request()
-            req.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(loc.coordinate)))
+            req.source = MKMapItem(placemark: MKPlacemark(coordinate: loc.coordinate))
             req.destination = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)))
             req.transportType = transport
             MKDirections(request: req).calculate { resp, _ in
@@ -3744,7 +3802,7 @@ struct MP7: View {
         }
     }
     func zoomToRoute(_ r: MKRoute) { let rect = r.polyline.boundingMapRect; let nw = MKMapPoint(x: rect.minX, y: rect.minY).coordinate; let se = MKMapPoint(x: rect.maxX, y: rect.maxY).coordinate; region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (nw.latitude + se.latitude) / 2, longitude: (nw.longitude + se.longitude) / 2), span: MKCoordinateSpan(latitudeDelta: max(0.01, abs(nw.latitude - se.latitude) * 1.45), longitudeDelta: max(0.01, abs(se.longitude - nw.longitude) * 1.35))); moveID += 1 }
-    func makeRoute() { locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); guard let 标记 = 标记, let loc = locationManager.location else { routeText = zh ? "先标记地点" : "Mark a place first"; return }; let req = MKDirections.Request(); req.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(loc.coordinate))); req.destination = MKMapItem(placemark: MKPlacemark(coordinate: 标记.coordinate)); req.transportType = .automobile; req.requestsAlternateRoutes = true; MKDirections(request: req).calculate { resp, _ in DispatchQueue.main.async { if let routes = resp?.routes, let r = routes.first { routeOptions = routes; routeChoice = 0; route = r; routeText = String(format: zh ? "距离 %.1f 公里 · 开车约 %d 分钟" : "%.1f km · %d min drive", r.distance / 1000, Int(r.expectedTravelTime / 60)); let rect = r.polyline.boundingMapRect; let nw = MKMapPoint(x: rect.minX, y: rect.minY).coordinate; let se = MKMapPoint(x: rect.maxX, y: rect.maxY).coordinate; let center = CLLocationCoordinate2D(latitude: (nw.latitude + se.latitude) / 2, longitude: (nw.longitude + se.longitude) / 2); let span = MKCoordinateSpan(latitudeDelta: max(0.01, abs(nw.latitude - se.latitude) * 1.45), longitudeDelta: max(0.01, abs(se.longitude - nw.longitude) * 1.35)); region = MKCoordinateRegion(center: center, span: span); moveID += 1; sheetLevel = 0; showToast(routeText) } else { routeText = zh ? "没找到路线" : "No route" } } } }
+    func makeRoute() { locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); guard let 标记 = 标记, let loc = locationManager.location else { routeText = zh ? "先标记地点" : "Mark a place first"; return }; let req = MKDirections.Request(); req.source = MKMapItem(placemark: MKPlacemark(coordinate: loc.coordinate)); req.destination = MKMapItem(placemark: MKPlacemark(coordinate: 标记.coordinate)); req.transportType = .automobile; req.requestsAlternateRoutes = true; MKDirections(request: req).calculate { resp, _ in DispatchQueue.main.async { if let routes = resp?.routes, let r = routes.first { routeOptions = routes; routeChoice = 0; route = r; routeText = String(format: zh ? "距离 %.1f 公里 · 开车约 %d 分钟" : "%.1f km · %d min drive", r.distance / 1000, Int(r.expectedTravelTime / 60)); let rect = r.polyline.boundingMapRect; let nw = MKMapPoint(x: rect.minX, y: rect.minY).coordinate; let se = MKMapPoint(x: rect.maxX, y: rect.maxY).coordinate; let center = CLLocationCoordinate2D(latitude: (nw.latitude + se.latitude) / 2, longitude: (nw.longitude + se.longitude) / 2); let span = MKCoordinateSpan(latitudeDelta: max(0.01, abs(nw.latitude - se.latitude) * 1.45), longitudeDelta: max(0.01, abs(se.longitude - nw.longitude) * 1.35)); region = MKCoordinateRegion(center: center, span: span); moveID += 1; sheetLevel = 0; showToast(routeText) } else { routeText = zh ? "没找到路线" : "No route" } } } }
     func saveFavorite() {
         let name = pinPlace.isEmpty ? query : pinPlace
         if name.isEmpty { showToast(zh ? "先标记地点再收藏" : "Mark a place first"); return }

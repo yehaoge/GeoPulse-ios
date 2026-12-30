@@ -58,7 +58,11 @@ struct CompassAttributes: ActivityAttributes {
 @main
 struct CompassWidgetBundle: WidgetBundle {
     var body: some Widget {
-        CompassLiveActivity()
+        if #available(iOS 18.0, *) {
+            CompassLiveActivity18()
+        } else {
+            CompassLiveActivity()
+        }
     }
 }
 
