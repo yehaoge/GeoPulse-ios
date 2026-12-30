@@ -760,6 +760,11 @@ struct MapTapView: UIViewRepresentable {
         map.overrideUserInterfaceStyle = (navigating && isNight) ? .dark : .light
         map.mapType = mapMode == 3 ? .hybrid : (mapMode == 2 ? .mutedStandard : .standard)
         map.showsTraffic = mapMode == 1 || navigating
+        let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)"
+        if context.coordinator.lastOverlayKey == overlayKey && !map.overlays.isEmpty {
+            // 路线没变不重画，防闪烁卡顿
+        } else {
+        context.coordinator.lastOverlayKey = overlayKey
         map.removeOverlays(map.overlays)
         for segment in trackSegments {
             map.addOverlay(TrackCasingPolyline(coordinates: segment, count: segment.count))
@@ -796,6 +801,7 @@ struct MapTapView: UIViewRepresentable {
                     map.addOverlay(NavigationRoutePolyline(coordinates: &link, count: 2))
                 }
             }
+        }
         }
         if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; map.setRegion(region, animated: true) }
         if context.coordinator.lastRecenterID != recenterID {
@@ -846,7 +852,7 @@ struct MapTapView: UIViewRepresentable {
         }
     }
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
-        var parent: MapTapView; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; init(_ parent: MapTapView) { self.parent = parent }
+        var parent: MapTapView; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent }
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) { if gesture.state != .ended { return }; guard let map = gesture.view as? MKMapView else { return }; parent.onMark(map.convert(gesture.location(in: map), toCoordinateFrom: map)) }
         @objc func singleTapped(_ gesture: UITapGestureRecognizer) { if !parent.navigating, let map = gesture.view as? MKMapView { parent.onClear(map.convert(gesture.location(in: map), toCoordinateFrom: map)) } }
         @objc func userMovedMap(_ gesture: UIGestureRecognizer) { if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
@@ -1110,7 +1116,7 @@ struct MP7: View {
 
     private var mapContent: some View {
         ZStack(alignment: .top) {
-            MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.recording ? trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } } : [], tripPreview: tripPreview, navigating: navManager.navigating, navHeading: navManager.navigating ? navManager.headingDegrees : compass.heading, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints).onChange(of: trackRecorder.elapsed) { _ in checkFollowDeviation() }.onChange(of: navManager.remainingDistance) { d in if arrivalRemind && navManager.navigating && d > 0 && d < 500 && !arrivalReminded { arrivalReminded = true; showToast(zh ? "快到了，还有500米" : "Almost there, 500 m") }; if !navManager.navigating { arrivalReminded = false } }
+            MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.recording ? trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } } : [], tripPreview: tripPreview, navigating: navManager.navigating, navHeading: navManager.navigating ? (navManager.headingDegrees / 5).rounded() * 5 : (compass.heading / 5).rounded() * 5, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints).onChange(of: trackRecorder.elapsed) { _ in checkFollowDeviation() }.onChange(of: navManager.remainingDistance) { d in if arrivalRemind && navManager.navigating && d > 0 && d < 500 && !arrivalReminded { arrivalReminded = true; showToast(zh ? "快到了，还有500米" : "Almost there, 500 m") }; if !navManager.navigating { arrivalReminded = false } }
             .ignoresSafeArea()
             if trackRecorder.recording { VStack{Text(zh ? "记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点" : "Recording \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000)) km avg \(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0) km/h start").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating {
@@ -2074,7 +2080,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         if parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) {
             let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            sheetLevel = 1; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return
+            sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return
         }
         openAddPlace(mode: isHome ? 1 : 2)
     }
@@ -3490,7 +3496,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         guard parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) else { return }
         let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-        sheetLevel = 1; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0))
+        sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0))
     }
     func encodePlace(_ item: MapSearchResult) -> String { "\(item.latitude)|\(item.longitude)|\(item.name)" }
     func decodePlace(_ value: String) -> MapSearchResult? {

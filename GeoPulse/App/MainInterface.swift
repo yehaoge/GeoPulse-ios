@@ -542,6 +542,7 @@ struct ContentView: View {
     @State private var showAbout = false
     @State private var showLanguage = false
     @State private var showLockScreen = false
+    @State private var displayOn = true
     @State private var showNotify = false
     @State private var selectedTab = 0
     @AppStorage("feature.quakeNotify") private var quakeNotify = true
@@ -696,7 +697,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Button { showLanguage = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.blue).frame(width: 36, height: 36); Image(systemName: "globe").foregroundColor(.white).font(.system(size: 20)) }; Text(lang.lang == .zh ? "语言" : "Language") }.foregroundColor(.primary); Spacer(); Text(lang.setting == .system ? t(.langSystem) : (lang.setting == .zh ? "中文" : "English")).foregroundColor(.gray); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
-                        Button { showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Button { displayOn = lockScreen; showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
@@ -763,7 +764,7 @@ struct ContentView: View {
         ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) {
                 Text(lang.lang == .zh ? "显示" : "Display").font(.system(size:20, weight:.bold))
-                VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in displayOn = v; lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Group {
                 Text(lang.lang == .zh ? "灵动岛和锁屏显示" : "Lock Screen Content").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
@@ -791,10 +792,9 @@ struct ContentView: View {
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
                 }
-                .disabled(!lockScreen)
-                .allowsHitTesting(lockScreen)
-                .opacity(lockScreen ? 1 : 0.35)
-                .id(lockScreen ? "display-on" : "display-off")
+                .disabled(!displayOn)
+                .allowsHitTesting(displayOn)
+                .opacity(displayOn ? 1 : 0.35)
                 Spacer()
                 Button {
                     showLockScreen = false

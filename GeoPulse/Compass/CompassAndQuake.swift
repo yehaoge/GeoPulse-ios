@@ -676,7 +676,8 @@ Text(wd7)
 .foregroundColor(.white)
 .multilineTextAlignment(.leading)
 .lineLimit(nil)
-.minimumScaleFactor(0.7)
+.minimumScaleFactor(lang.lang == .zh ? 1 : 0.7)
+.fixedSize(horizontal: lang.lang == .zh, vertical: false)
 .frame(width: lang.lang == .zh ? 110 : 170, alignment: .leading)
 }
 .frame(width: lang.lang == .zh ? 110 : 170)
@@ -746,8 +747,10 @@ EmptyView() }
                 VStack(spacing: 4) {
                     Text(copiedCoords ? (lang.lang == .zh ? "已复制" : "Copied") : (lang.lang == .zh ? "经纬度坐标（点按复制）" : "Coordinates (tap to copy)")).foregroundColor(.white)
                     HStack {
-                        VStack { Text(compass.latitude >= 0 ? (lang.lang == .zh ? "北纬" : "N") : (lang.lang == .zh ? "南纬" : "S")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).latitude))).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
-                        VStack { Text(compass.longitude >= 0 ? (lang.lang == .zh ? "东经" : "E") : (lang.lang == .zh ? "西经" : "W")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).longitude))).lineLimit(1).minimumScaleFactor(0.7).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                        VStack { Text(compass.latitude >= 0 ? (lang.lang == .zh ? "北纬" : "N") : (lang.lang == .zh ? "南纬" : "S")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).latitude))).lineLimit(1).minimumScaleFactor(lang.lang == .zh ? 1 : 0.7)
+.fixedSize(horizontal: lang.lang == .zh, vertical: false).foregroundColor(.white) }.frame(maxWidth: .infinity)
+                        VStack { Text(compass.longitude >= 0 ? (lang.lang == .zh ? "东经" : "E") : (lang.lang == .zh ? "西经" : "W")).foregroundColor(.white); Text(String(format: "%.5f°", abs(gcj02Coordinate(CLLocationCoordinate2D(latitude: compass.latitude, longitude: compass.longitude)).longitude))).lineLimit(1).minimumScaleFactor(lang.lang == .zh ? 1 : 0.7)
+.fixedSize(horizontal: lang.lang == .zh, vertical: false).foregroundColor(.white) }.frame(maxWidth: .infinity)
                     }
                 }.padding().liquidGlass(corner: 20)
                 .contentShape(Rectangle())
@@ -932,7 +935,8 @@ private struct SafetyGlyph: View {
 private func safetyIcon(_ icon: String, _ text: String, _ label: String) -> some View {
     VStack(spacing: 8) {
         Group { if let ui = SafetyIcons.image(text) { Image(uiImage: ui).resizable().scaledToFit() } else { SafetyGlyph(kind: text) } }.frame(width: 72, height: 72)
-        Text(label).font(.system(size: 17, weight: .semibold)).foregroundColor(.black).lineLimit(1).minimumScaleFactor(0.7)
+        Text(label).font(.system(size: 17, weight: .semibold)).foregroundColor(.black).lineLimit(1).minimumScaleFactor(lang.lang == .zh ? 1 : 0.7)
+.fixedSize(horizontal: lang.lang == .zh, vertical: false)
     }.frame(maxWidth: .infinity)
 }
 private func infoRowView(_ item: String) -> some View {
@@ -941,7 +945,8 @@ private func infoRowView(_ item: String) -> some View {
     let title = lines.first ?? main
     let magParts = title.components(separatedBy: "级"); let mag = magParts.count > 1 ? (magParts[0].split(separator: " ").last.map(String.init) ?? "") + "级" : (title.split(separator: " ").last.map(String.init) ?? "")
     return HStack(alignment: .top, spacing: 12) {
-        ZStack { Circle().fill(LinearGradient(colors: [Color.red, Color(red: 0.65, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)).frame(width: 56, height: 56); Text(mag).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7) }
+        ZStack { Circle().fill(LinearGradient(colors: [Color.red, Color(red: 0.65, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom)).frame(width: 56, height: 56); Text(mag).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(lang.lang == .zh ? 1 : 0.7)
+.fixedSize(horizontal: lang.lang == .zh, vertical: false) }
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 18, weight: .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true).foregroundColor(.black)
             ForEach(Array(lines.dropFirst()), id: \.self) { line in Text(line).font(.system(size: 16)).foregroundColor(Color.black.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading) }
