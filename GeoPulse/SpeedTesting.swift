@@ -3737,7 +3737,7 @@ final class ST7: ObservableObject {
             if gen == runGeneration { jitter = sortedDiffs[sortedDiffs.count / 2] }
             return
         }
-        let config = URLSessionConfiguration.ephemeral
+        let config = URLSessionConfiguration.ephemeral; config.allowsCellularAccess = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 5
         let session = URLSession(configuration: config)
@@ -3794,7 +3794,7 @@ final class ST7: ObservableObject {
 
     private func runThroughput(upload isUpload: Bool, gen: Int) async -> Double {
         let counter = ByteCounter()
-        let config = URLSessionConfiguration.ephemeral
+        let config = URLSessionConfiguration.ephemeral; config.allowsCellularAccess = true
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.urlCache = nil
         config.timeoutIntervalForRequest = 15
@@ -4099,7 +4099,7 @@ final class NI7: ObservableObject {
         var req = URLRequest(url: url)
         req.timeoutInterval = timeout
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        let config = URLSessionConfiguration.ephemeral
+        let config = URLSessionConfiguration.ephemeral; config.allowsCellularAccess = true
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = timeout
         config.waitsForConnectivity = false
