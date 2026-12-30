@@ -106,7 +106,7 @@ manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenI
 manager.startUpdatingLocation();
 manager.startUpdatingHeading();
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
-if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 0.1;
+if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 120.0;
 motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
 let g = d.gravity;
 self.tiltX = g.x;

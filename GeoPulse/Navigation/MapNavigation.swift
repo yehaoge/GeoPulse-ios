@@ -1100,7 +1100,7 @@ struct MP7: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 520, 640][sheetLevel]))))
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 440, 640][sheetLevel]))))
             mapPlaceDetail
             if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
                 addToPlacePanel(item)

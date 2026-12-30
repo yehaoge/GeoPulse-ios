@@ -193,7 +193,7 @@ struct SP7: View {
                             .frame(height: 340)
                         }
                     }
-                    .frame(width: 300, height: nodePickerLevel == 0 ? 118 : (nodeGroupChina ? 424 : 474), alignment: .top)
+                    .frame(width: 300, height: nodePickerLevel == 0 ? 118 : (nodeGroupChina ? 424 : 424), alignment: .top)
                     .background(RoundedRectangle(cornerRadius: 20).fill(.ultraThinMaterial))
                     
                     .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
