@@ -34,6 +34,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     @Published var longitude: Double = 0
     @Published var pressure: Double = 0
     @Published var place: String = "—"
+    @Published var placeEn: String = "—"
     var placeOnline = false
     var lastIslandUpdate = Date.distantPast
     var lastIslandHeading = -999.0
@@ -205,8 +206,21 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
         if let loc = locations.last { altitude = loc.altitude; accuracy = loc.horizontalAccuracy; speedKmh = loc.speed >= 0 ? loc.speed * 3.6 : 0; latitude = loc.coordinate.latitude; longitude = loc.coordinate.longitude
             if !placeOnline && (place == "—" || abs(loc.coordinate.latitude - lastPlaceLat) > 0.05 || abs(loc.coordinate.longitude - lastPlaceLon) > 0.05) {
                 if let offline = GN7.nearest(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, zh: true) { place = offline; lastPlaceLat = loc.coordinate.latitude; lastPlaceLon = loc.coordinate.longitude }
+                if let offlineEn = GN7.nearest(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, zh: false) { placeEn = offlineEn }
             }
-            fw7(loc.coordinate); pushIsland(); pollQuakeBackground(); CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] marks, err in if err == nil, let m = marks?.first { let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: " "); if !t.isEmpty { self?.place = t; self?.placeOnline = true; self?.fw7(loc.coordinate) } } else { self?.placeOnline = false } }
+            fw7(loc.coordinate); pushIsland(); pollQuakeBackground()
+            CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] marks, err in
+                if err == nil, let m = marks?.first {
+                    let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: " ")
+                    if !t.isEmpty { self?.place = t; self?.placeOnline = true; self?.fw7(loc.coordinate) }
+                } else { self?.placeOnline = false }
+            }
+            CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "en_US")) { [weak self] marks, err in
+                if err == nil, let m = marks?.first {
+                    let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: ", ")
+                    if !t.isEmpty { self?.placeEn = t }
+                }
+            }
         }
     }
     func startQuakeWS() { if quakeWS != nil { return }; let u = NCVault.s(16227).replacingOccurrences(of: "https://api.", with: "wss://ws-api.").replacingOccurrences(of: ".json", with: ""); guard let url = URL(string: u) else { return }; let t = URLSession.shared.webSocketTask(with: url); quakeWS = t; t.resume(); receiveQuakeWS() }
@@ -1075,7 +1089,7 @@ Text(lang.lang == .zh ? "为了你的人生安全\n你是否关闭地震预警�
 HStack(spacing:12) { Button { notify=false;
 showOffWarning=false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.system(size:20,weight:.bold)).foregroundColor(.white).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.red)).contentShape(Capsule()) };
 Button { showOffWarning=false } label: { Text(lang.lang == .zh ? "否" : "No").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
-            QuakeAlertPage(countdown: $countdown, showAlert: $showAlert)
+            QuakeAlertPage(lang: lang, countdown: $countdown, showAlert: $showAlert)
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             if showAlert {
@@ -1094,9 +1108,10 @@ struct SOSPage: View { @ObservedObject var lang: LanguageManager; @Environment(\
         Text(CM7.shared.place).foregroundColor(.white)
         Button { if MFMessageComposeViewController.canSendText() { showSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(maxWidth: .infinity).padding(.vertical, 18).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size: 20, weight: .bold)).foregroundColor(.white).background(Capsule().fill(Color.green)).contentShape(Capsule()).padding(.horizontal, 30)
         Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.buttonStyle(.plain).padding(.horizontal, 30)
-    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? "紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))" : "SOS Emergency!\nI am at \(CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(CM7.shared.weatherText.replacingOccurrences(of: "多云", with: "Cloudy"))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") } }
+    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? "紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))" : "SOS Emergency!\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(CM7.shared.weatherText.replacingOccurrences(of: "多云", with: "Cloudy"))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") } }
 }
 struct QuakeAlertPage: View {
+    @ObservedObject var lang: LanguageManager
     @Binding var countdown: Int
     @Binding var showAlert: Bool
     @State private var showSMS = false
