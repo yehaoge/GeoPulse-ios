@@ -534,7 +534,7 @@ struct ContentView: View {
     @AppStorage("feature.islandSpeed") private var islandSpeed = true
     @AppStorage("feature.smallIsland") private var smallIsland = false
     @AppStorage("feature.smallSpeed") private var smallSpeed = true
-    @State private var smallMode = UserDefaults.standard.integer(forKey: "feature.smallMode")
+    @AppStorage("feature.smallMode") private var smallMode = 0
     @AppStorage("feature.islandLevel") private var islandLevel = false
     @AppStorage("feature.islandAltitude") private var islandAltitude = true
     @AppStorage("feature.islandPressure") private var islandPressure = true
@@ -579,35 +579,18 @@ struct ContentView: View {
             DispatchQueue.main.async { UIApplication.shared.windows.forEach { hideTabBars($0) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
-        .onChange(of: selectedTab) { t in AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait; if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: AppDelegate.mask)) }; if t != 3 { UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation") } }
-        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
-            .fullScreenCover(isPresented: $showLanguage) {
-            ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
-            ScrollView(showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(lang.lang == .zh ? "语言" : "Language").font(.system(size:20, weight:.bold))
-                Button { lang.objectWillChange.send(); lang.setting = .system; languageRefresh += 1 } label: { HStack { Image(systemName: "globe").foregroundColor(.gray); VStack(alignment: .leading) { Text(t(.langSystem)).foregroundColor(.black); Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue).id(languageRefresh) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()).background(RoundedRectangle(cornerRadius: 20).fill(Color.white)) }
-                VStack(spacing: 0) {
-                    Button { lang.objectWillChange.send(); lang.setting = .zh; languageRefresh += 1 } label: { HStack { Text("🇨🇳"); VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }; Spacer(); if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue).id(languageRefresh) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
-                    Divider()
-                    Button { lang.objectWillChange.send(); lang.setting = .en; languageRefresh += 1 } label: { HStack { Text("🇺🇸"); VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }; Spacer(); if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue).id(languageRefresh) } }.padding().frame(maxWidth: .infinity).contentShape(Rectangle()) }
-                }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
-
-                Button {
-                    showLanguage = false
-                } label: {
-                    Text(lang.lang == .zh ? "关闭" : "Close")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .contentShape(Rectangle())
-                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.blue))
+        .onChange(of: selectedTab) { t in
+            AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait
+            UIApplication.shared.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if t != 3 {
+                if #available(iOS 16.0, *) {
+                    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
                 }
-                Spacer()
-            }.padding() }
+                UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
             }
         }
+        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
+            .fullScreenCover(isPresented: $showLanguage) { LanguageSheet(lang: lang) }
             .sheet(isPresented: $showAbout) {
                 aboutSheet
             }
@@ -759,6 +742,7 @@ struct ContentView: View {
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) { Button { smallMode = 0; UserDefaults.standard.set(0, forKey: "feature.smallMode"); languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "指南针显示" : "Show Compass").foregroundColor(.black); Spacer(); if smallMode == 0 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).id(languageRefresh) } }.contentShape(Rectangle()).onTapGesture { smallMode = 0; UserDefaults.standard.set(0, forKey: "feature.smallMode"); languageRefresh += 1 } }; Divider(); Button { smallMode = 1; UserDefaults.standard.set(1, forKey: "feature.smallMode"); languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed").foregroundColor(.black); Spacer(); if smallMode == 1 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).id(languageRefresh) } }.contentShape(Rectangle()).onTapGesture { smallMode = 1; UserDefaults.standard.set(1, forKey: "feature.smallMode"); languageRefresh += 1 } }; Divider(); Button { smallMode = 2; UserDefaults.standard.set(2, forKey: "feature.smallMode"); languageRefresh += 1 } label: { HStack { Text(lang.lang == .zh ? "指南针 / 速度显示" : "Compass / Speed").foregroundColor(.black); Spacer(); if smallMode == 2 { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).id(languageRefresh) } }.contentShape(Rectangle()) } }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
+                Spacer()
                 Button {
                     showLockScreen = false
                 } label: {
@@ -770,7 +754,7 @@ struct ContentView: View {
                         .contentShape(Rectangle())
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.blue))
                 }
-            }.padding(.horizontal).padding(.top, 8).padding(.bottom, 110)
+            }.padding(.horizontal).padding(.top, 8).padding(.bottom, 24).frame(minHeight: UIScreen.main.bounds.height - 32)
             } }
         }
     // 详细介绍页面
@@ -866,3 +850,57 @@ struct ContentView: View {
     }
 }
 // rebuild
+
+private struct LanguageSheet: View {
+    @ObservedObject var lang: LanguageManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: AppLanguage = .system
+    var body: some View {
+        ZStack {
+            Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 16) {
+                Text(lang.lang == .zh ? "语言" : "Language").font(.system(size: 20, weight: .bold))
+                Button { selected = .system; lang.setting = .system } label: {
+                    HStack {
+                        Image(systemName: "globe").foregroundColor(.gray)
+                        VStack(alignment: .leading) {
+                            Text(lang.lang == .zh ? "跟随系统" : "System").foregroundColor(.black)
+                            Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray)
+                        }
+                        Spacer()
+                        if selected == .system { Image(systemName: "checkmark").foregroundColor(.blue) }
+                    }
+                    .padding().frame(maxWidth: .infinity).contentShape(Rectangle())
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                }
+                VStack(spacing: 0) {
+                    Button { selected = .zh; lang.setting = .zh } label: {
+                        HStack {
+                            Text("🇨🇳")
+                            VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }
+                            Spacer()
+                            if selected == .zh { Image(systemName: "checkmark").foregroundColor(.blue) }
+                        }.padding().frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }
+                    Divider()
+                    Button { selected = .en; lang.setting = .en } label: {
+                        HStack {
+                            Text("🇺🇸")
+                            VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }
+                            Spacer()
+                            if selected == .en { Image(systemName: "checkmark").foregroundColor(.blue) }
+                        }.padding().frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }
+                }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                Spacer()
+                Button { dismiss() } label: {
+                    Text(lang.lang == .zh ? "关闭" : "Close")
+                        .font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                        .frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle())
+                        .background(RoundedRectangle(cornerRadius: 20).fill(Color.blue))
+                }
+            }.padding()
+        }
+        .onAppear { selected = lang.setting }
+    }
+}

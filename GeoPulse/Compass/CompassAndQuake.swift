@@ -1021,7 +1021,7 @@ var body: some View {
                         .background(RoundedRectangle(cornerRadius: 28).fill(Color.white))
                         .contentShape(RoundedRectangle(cornerRadius: 28))
                 }.buttonStyle(.plain)
-                .sheet(isPresented: $showSOS) { SOSPage(lang: lang) }
+                .fullScreenCover(isPresented: $showSOS) { SOSPage(lang: lang) }
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) { ZStack { Image(systemName: "shield.fill").font(.system(size: 30)).foregroundColor(.red); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Spacer(); Button { showSafetyDetail.toggle() } label: { HStack(spacing: 4) { Text(lang.lang == .zh ? "查看详情" : "Details"); Image(systemName: "chevron.right") }.font(.system(size: 17)).foregroundColor(.gray).contentShape(Rectangle()) }.buttonStyle(.plain) }
                     HStack(spacing: 8) {
