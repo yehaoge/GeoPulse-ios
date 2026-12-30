@@ -25,6 +25,14 @@ import ContactsUI
 import UserNotifications
 
 struct SP7: View {
+    @ViewBuilder private var refreshGlassCircle: some View {
+        if #available(iOS 26.0, *) {
+            Circle().fill(.clear).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle).allowsHitTesting(false)
+        } else {
+            Circle().fill(.ultraThinMaterial).frame(width: 44, height: 44).allowsHitTesting(false)
+        }
+    }
+
     @ObservedObject var lang: LanguageManager
     @ObservedObject var engine: ST7
     @ObservedObject var info: NI7
@@ -71,10 +79,10 @@ struct SP7: View {
                         Spacer()
                         Button { info.refresh() } label: {
                             ZStack {
-                                Circle().fill(.ultraThinMaterial).frame(width: 44, height: 44).allowsHitTesting(false)
+                                refreshGlassCircle
                                 Image(systemName: "arrow.clockwise").font(.system(size: 20, weight: .bold)).foregroundColor(.black).rotationEffect(.degrees(info.isRefreshing ? 360 : 0)).animation(info.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: info.isRefreshing)
                             }.frame(width: 44, height: 44).contentShape(Rectangle())
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(.plain)
                     }
                     gaugeSection
                     startButton
@@ -586,7 +594,8 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
         .onChange(of: selectedTab) { t in
             AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait
-            if #available(iOS 16.0, *) { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.windows.first(where: { $0.isKeyWindow })?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            if #available(iOS 16.0, *) { let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first; scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations(); if t == 3 { scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .allButUpsideDown)) } }
+            UIViewController.attemptRotationToDeviceOrientation()
             if t != 3 {
                 if #available(iOS 16.0, *) {
                     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
@@ -734,6 +743,7 @@ struct ContentView: View {
             ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) {
                 Text(lang.lang == .zh ? "显示" : "Display").font(.system(size:20, weight:.bold))
                 VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                Group {
                 Text(lang.lang == .zh ? "灵动岛和锁屏显示" : "Lock Screen Content").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { lockAltitude }, set: { lockAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
@@ -759,6 +769,7 @@ struct ContentView: View {
                     HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
+                }.disabled(!lockScreen).opacity(lockScreen ? 1 : 0.45)
                 Spacer()
                 Button {
                     showLockScreen = false
