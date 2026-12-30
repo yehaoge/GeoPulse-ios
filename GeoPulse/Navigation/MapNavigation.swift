@@ -265,7 +265,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var remainingDistance = 0.0
     @Published var remainingTime = 0.0
     @Published var currentSpeedKmh = 0.0
-    @Published var headingDegrees = 0.0
+    var headingDegrees = 0.0
     @Published var destinationName = ""
     @Published var errorText = ""
     @Published var cameraText = ""
@@ -746,7 +746,7 @@ struct MapTapView: UIViewRepresentable {
     var cameraPoints: [(Double, Double, String)] = []
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView(); map.delegate = context.coordinator; map.showsUserLocation = true; map.setRegion(region, animated: false)
+        let map = MKMapView(); map.delegate = context.coordinator; context.coordinator.mapView = map; map.showsUserLocation = true; map.setRegion(region, animated: false)
         let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.longPressed(_:))); longPress.minimumPressDuration = 0.5; map.addGestureRecognizer(longPress)
         let singleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.singleTapped(_:))); singleTap.numberOfTapsRequired = 1; map.addGestureRecognizer(singleTap)
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.userMovedMap(_:))); pan.delegate = context.coordinator; map.addGestureRecognizer(pan)
@@ -830,7 +830,7 @@ struct MapTapView: UIViewRepresentable {
                 map.setUserTrackingMode(.none, animated: true)
             }
         }
-        if abs(context.coordinator.lastHeading - navHeading) > 2 {
+        if false && abs(context.coordinator.lastHeading - navHeading) > 2 {
             context.coordinator.lastHeading = navHeading
             let center = map.userLocation.coordinate
             if center.latitude.isFinite && center.longitude.isFinite && (center.latitude != 0 || center.longitude != 0) && navHeading.isFinite {
@@ -851,8 +851,26 @@ struct MapTapView: UIViewRepresentable {
             if navigating { for c in cameraPoints { let a = MKPointAnnotation(); a.coordinate = gcj02Coordinate(CLLocationCoordinate2D(latitude: c.0, longitude: c.1)); a.title = (c.2 == "light" || c.2 == "parking" || c.2 == "services") ? c.2 : "camera"; map.addAnnotation(a) } }
         }
     }
-    class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
-        var parent: MapTapView; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent }
+    class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
+        let headingManager = CLLocationManager()
+        weak var mapView: MKMapView?
+        var parent: MapTapView; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 2; headingManager.startUpdatingHeading() }
+        func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+            guard let map = mapView else { return }
+            let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+            guard heading >= 0, abs(lastHeading - heading) > 2 else { return }
+            lastHeading = heading
+            if parent.navigating {
+                let center = map.userLocation.coordinate
+                if center.latitude != 0 || center.longitude != 0 {
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: false)
+                }
+            } else {
+                let cam = map.camera
+                cam.heading = heading
+                map.setCamera(cam, animated: false)
+            }
+        }
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) { if gesture.state != .ended { return }; guard let map = gesture.view as? MKMapView else { return }; parent.onMark(map.convert(gesture.location(in: map), toCoordinateFrom: map)) }
         @objc func singleTapped(_ gesture: UITapGestureRecognizer) { if !parent.navigating, let map = gesture.view as? MKMapView { parent.onClear(map.convert(gesture.location(in: map), toCoordinateFrom: map)) } }
         @objc func userMovedMap(_ gesture: UIGestureRecognizer) { if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
@@ -1044,7 +1062,7 @@ struct MP7: View {
     @State private var sheetDragHeight: CGFloat? = nil
     @State private var sheetDragStartHeight: CGFloat = 104
     @FocusState private var searchFocused: Bool
-    @ObservedObject private var compass = CM7.shared
+    private let compass = CM7.shared
     @State private var homePlace = UserDefaults.standard.string(forKey: "mapHomePlace") ?? ""
     @State private var workPlace = UserDefaults.standard.string(forKey: "mapWorkPlace") ?? ""
     @State private var pinnedPlaces: [String] = UserDefaults.standard.stringArray(forKey: "mapPinnedPlaces") ?? []
@@ -1197,7 +1215,7 @@ struct MP7: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 440, 640][sheetLevel]))))
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 440, 560][sheetLevel]))))
             mapPlaceDetail
             if showAddToPlace, let item = selectedPlace, !navManager.navigating && !navManager.arrived {
                 addToPlacePanel(item)
