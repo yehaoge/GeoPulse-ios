@@ -808,7 +808,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.lastRecenterID = recenterID
             if navigating {
                 let center = map.userLocation.coordinate
-                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: smoothHeading), animated: true) }
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
                 map.setUserTrackingMode(.none, animated: false)
             }
         }
@@ -824,7 +824,7 @@ struct MapTapView: UIViewRepresentable {
             map.showsUserLocation = false; map.showsUserLocation = true
             if navigating {
                 let center = map.userLocation.coordinate
-                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: smoothHeading), animated: true) }
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
                 map.setUserTrackingMode(.none, animated: false)
             } else {
                 map.setUserTrackingMode(.none, animated: true)
