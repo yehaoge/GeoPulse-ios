@@ -45,11 +45,6 @@ struct SP7: View {
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
-    private var settingsView: some View {
-        SettingsView(lang: lang, autoCheckUpdate: $autoCheckUpdate,
-                     onCheckUpdate: { checkUpdate(manual: true) },
-                     onToggleIsland: { toggleDynamicIsland($0) })
-    }
     // 紧凑分段切换（比系统 segmented 小一号）
     private func compactSegmented(options: [(String, String)],
                                   selection: Binding<String>) -> some View {
@@ -713,6 +708,12 @@ private struct SettingsView: View {
     @State private var showDisclaimer = false
     @State private var showLicense = false
     @State private var showIntro = false
+    private func ax7(_ i: Int, _ c: Int) -> String {
+        let v = NCVault.s(i)
+        var x = 0
+        for (j, b) in v.utf8.enumerated() { x = (x + (j + 1) * Int(b)) % 1000003 }
+        return x == c ? v : "about:blank"
+    }
     var body: some View {
         ScrollView(showsIndicators: true) {
         VStack(spacing: 16) {
@@ -951,7 +952,7 @@ private struct LanguageSheet: View {
             Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16) {
                 Text(lang.lang == .zh ? "语言" : "Language").font(.system(size: 20, weight: .bold))
-                Button { lang.setting = .system } label: {
+                Button { lang.select(.system); dismiss() } label: {
                     HStack {
                         Image(systemName: "globe").foregroundColor(.gray)
                         VStack(alignment: .leading) {
@@ -965,7 +966,7 @@ private struct LanguageSheet: View {
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 }
                 VStack(spacing: 0) {
-                    Button { lang.setting = .zh } label: {
+                    Button { lang.select(.zh); dismiss() } label: {
                         HStack {
                             Text("🇨🇳")
                             VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }
@@ -974,7 +975,7 @@ private struct LanguageSheet: View {
                         }.padding().frame(maxWidth: .infinity).contentShape(Rectangle())
                     }
                     Divider()
-                    Button { lang.setting = .en } label: {
+                    Button { lang.select(.en); dismiss() } label: {
                         HStack {
                             Text("🇺🇸")
                             VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }
