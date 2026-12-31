@@ -114,6 +114,8 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     var eewWS: URLSessionWebSocketTask?
     var eewRetry = 1.0
     var lastWindFetch = Date.distantPast
+    var qweatherWindAt = Date.distantPast
+    var lastWeatherNotifyCheck = Date.distantPast
     private let altimeter = CMAltimeter()
     private let motion = CMMotionManager()
     private let manager = CLLocationManager()
@@ -178,6 +180,7 @@ return };
 if !weatherText.isEmpty && Date().timeIntervalSince(lastWeatherFetch) < 600 { return };
 if Date().timeIntervalSince(lastWeatherFetch) < 30 { return };
 lastWeatherFetch = Date();
+fetchQWeatherWind(c);
 guard let url = URL(string: NCVault.f(16219, ["\(c.latitude)", "\(c.longitude)"])) else { return };
 URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let temp = cur["temperature_2m"] as? Double, let code = cur["weather_code"] as? Int else { return };
 let hum = cur["relative_humidity_2m"] as? Double ?? 0;
@@ -185,20 +188,21 @@ let rain = cur["precipitation"] as? Double ?? 0;
 let wd = cur["wind_direction_10m"] as? Double ?? 0;
 let ws = cur["wind_speed_10m"] as? Double ?? 0;
 let wg = cur["wind_gusts_10m"] as? Double ?? 0;
-DispatchQueue.main.async { self?.windSpeed = ws;
+DispatchQueue.main.async { if Date().timeIntervalSince(self?.qweatherWindAt ?? Date.distantPast) > 600 { self?.windSpeed = ws;
 self?.windDir = wd;
-self?.windGust = wg };
+self?.windGust = wg } };
 let dirs = ["北","东北","东","东南","南","西南","西","西北"];
 let wdir = dirs[Int((wd + 22.5) / 45) % 8] + "风";
-DispatchQueue.main.async { let name = code == 0 ? "晴" : code <= 2 ? "多云" : code == 3 ? "阴" : code >= 71 && code <= 86 ? "雪" : code >= 51 ? "雨" : "多云";
+DispatchQueue.main.async { let name = code == 0 ? "晴" : code <= 2 ? "多云" : code == 3 ? "阴" : code >= 95 ? "雷阵雨" : code >= 71 && code <= 86 ? "雪" : code >= 51 ? "雨" : "多云";
 self?.humidity = self?.validWeatherNumber(hum, 0, 100) ?? -1;
 let humidityText = self?.validWeatherNumber(hum, 0, 100).map { "湿度 \(Int($0.rounded()))%" } ?? "湿度 --";
 let rainText = self?.validWeatherNumber(rain, 0, 9000).map { String(format: "%.1f", $0) } ?? "--";
 self?.weatherDetail = "\(humidityText)\n\(wdir)\n降水量 \(rainText)mm";
 self?.weatherText = "\(name) \(Int(temp.rounded()))°";
-self?.weatherIcon = name == "晴" ? "sun.max.fill" : name == "雨" ? "cloud.rain.fill" : name == "雪" ? "cloud.snow.fill" : name == "阴" ? "cloud.fill" : "cloud.sun.fill" } }.resume() }
+self?.weatherIcon = name == "晴" ? "sun.max.fill" : name == "雷阵雨" ? "cloud.bolt.rain.fill" : name == "雨" ? "cloud.rain.fill" : name == "雪" ? "cloud.snow.fill" : name == "阴" ? "cloud.fill" : "cloud.sun.fill" } }.resume() }
     func fw8(_ c: CLLocationCoordinate2D) { if Date().timeIntervalSince(lastWindFetch) < (windSpeed == 0 && windDir == 0 ? 30 : 600) { return };
 lastWindFetch = Date();
+fetchQWeatherWind(c);
 if aqi < 0 { let cached = UserDefaults.standard.double(forKey: "cachedAQI");
 if cached > 0 { aqi = cached } };
 if weatherText.isEmpty, let wt = UserDefaults.standard.string(forKey: "cachedWeatherText"), let wd = UserDefaults.standard.string(forKey: "cachedWeatherDetail"), !wt.contains("9999"), !wd.contains("9999") { weatherText = wt;
@@ -206,9 +210,9 @@ weatherDetail = wd;
 weatherIcon = UserDefaults.standard.string(forKey: "cachedWeatherIcon") ?? "cloud.sun.fill" };
 guard let url = URL(string: NCVault.f(16220, ["\(c.latitude)", "\(c.longitude)"])) else { return };
 URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any] else { return };
-DispatchQueue.main.async { self?.windDir = self?.validWeatherNumber((cur["wind_direction_10m"] as? NSNumber)?.doubleValue, 0, 360) ?? 0;
+DispatchQueue.main.async { if Date().timeIntervalSince(self?.qweatherWindAt ?? Date.distantPast) > 600 { self?.windDir = self?.validWeatherNumber((cur["wind_direction_10m"] as? NSNumber)?.doubleValue, 0, 360) ?? 0;
 self?.windSpeed = self?.validWeatherNumber((cur["wind_speed_10m"] as? NSNumber)?.doubleValue, 0, 400) ?? 0;
-self?.windGust = self?.validWeatherNumber((cur["wind_gusts_10m"] as? NSNumber)?.doubleValue, 0, 500) ?? 0;
+self?.windGust = self?.validWeatherNumber((cur["wind_gusts_10m"] as? NSNumber)?.doubleValue, 0, 500) ?? 0 };
 self?.feelsLike = self?.validWeatherNumber((cur["apparent_temperature"] as? NSNumber)?.doubleValue, -80, 60) ?? -999;
 if let hourly = obj["hourly"] as? [String: Any], let uvs = (hourly["uv_index"] as? [NSNumber])?.map { $0.doubleValue } { let h = Calendar.current.component(.hour, from: Date());
 if h < uvs.count { self?.uvIndex = self?.validWeatherNumber(uvs[h], 0, 20) ?? -1 };
@@ -235,6 +239,133 @@ if d < bd { bd = d;
 best = aq } } };
 DispatchQueue.main.async { if best >= 0 { self?.aqi = best;
 UserDefaults.standard.set(best, forKey: "cachedAQI") } } }.resume() } }
+    func weatherNotifyEnabled(_ key: String) -> Bool {
+        if UserDefaults.standard.object(forKey: "weather.notify.master") != nil
+            && !UserDefaults.standard.bool(forKey: "weather.notify.master") {
+            return false
+        }
+        if UserDefaults.standard.object(forKey: key) == nil { return true }
+        return UserDefaults.standard.bool(forKey: key)
+    }
+    func postWeatherNotification(category: String, titleZh: String, titleEn: String, bodyZh: String, bodyEn: String) {
+        let dayFormatter = DateFormatter()
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+        let today = dayFormatter.string(from: Date())
+        let sentKey = "weather.notify.sent." + category
+        if UserDefaults.standard.string(forKey: sentKey) == today { return }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized
+                || settings.authorizationStatus == .provisional else { return }
+            UserDefaults.standard.set(today, forKey: sentKey)
+            let zh = LanguageManager.current == .zh
+            let content = UNMutableNotificationContent()
+            content.title = zh ? titleZh : titleEn
+            content.body = zh ? bodyZh : bodyEn
+            content.sound = .default
+            let request = UNNotificationRequest(
+                identifier: "weather-" + category + "-" + today,
+                content: content,
+                trigger: nil
+            )
+            UNUserNotificationCenter.current().add(request)
+        }
+    }
+    func checkWeatherNotifications() {
+        if Date().timeIntervalSince(lastWeatherNotifyCheck) < 600 { return }
+        lastWeatherNotifyCheck = Date()
+        let text = weatherText
+        let placeText = place == "—" ? "" : place
+        var rainMm = -1.0
+        for line in weatherDetail.split(separator: "\n") {
+            if line.contains("降水量") {
+                let digits = line.filter { $0.isNumber || $0 == "." }
+                rainMm = Double(digits) ?? -1
+            }
+        }
+        if weatherNotifyEnabled("weather.notify.typhoon")
+            && (text.contains("台风") || windGust >= 89) {
+            postWeatherNotification(
+                category: "typhoon",
+                titleZh: "🌀 台风通知",
+                titleEn: "🌀 Typhoon Alert",
+                bodyZh: "\(placeText) \(text)，阵风 \(Int(windGust.rounded()))公里/时，请注意防风。",
+                bodyEn: "\(placeText) \(weatherNameEn(text)), gusts \(Int(windGust.rounded())) km/h. Stay safe from strong wind."
+            )
+        }
+        if weatherNotifyEnabled("weather.notify.rainstorm")
+            && (text.contains("暴雨") || text.contains("大雨") || rainMm >= 16) {
+            postWeatherNotification(
+                category: "rainstorm",
+                titleZh: "🌧 暴雨通知",
+                titleEn: "🌧 Heavy Rain Alert",
+                bodyZh: "\(placeText) \(text)，降水量 \(rainMm >= 0 ? String(format: "%.1f", rainMm) : "--")mm，请注意防汛。",
+                bodyEn: "\(placeText) \(weatherNameEn(text)). Watch for flooding."
+            )
+        }
+        if weatherNotifyEnabled("weather.notify.lightning")
+            && (text.contains("雷") || text.contains("闪电")) {
+            postWeatherNotification(
+                category: "lightning",
+                titleZh: "⚡ 闪电通知",
+                titleEn: "⚡ Lightning Alert",
+                bodyZh: "\(placeText) \(text)，请远离空旷地带和高处。",
+                bodyEn: "\(placeText) \(weatherNameEn(text)). Stay away from open areas and high ground."
+            )
+        }
+        if weatherNotifyEnabled("weather.notify.air") && aqi >= 150 {
+            postWeatherNotification(
+                category: "air",
+                titleZh: "😷 空气通知",
+                titleEn: "😷 Air Quality Alert",
+                bodyZh: "\(placeText) 空气质量 \(Int(aqi.rounded()))，污染较重，建议戴口罩、减少户外活动。",
+                bodyEn: "\(placeText) AQI \(Int(aqi.rounded())). Consider a mask and less outdoor activity."
+            )
+        }
+        if weatherNotifyEnabled("weather.notify.uv") && uvIndex >= 6 {
+            postWeatherNotification(
+                category: "uv",
+                titleZh: "☀️ 紫外线通知",
+                titleEn: "☀️ UV Alert",
+                bodyZh: "\(placeText) 紫外线 \(Int(uvIndex.rounded()))，较强，请注意防晒。",
+                bodyEn: "\(placeText) UV index \(Int(uvIndex.rounded())). Please use sun protection."
+            )
+        }
+    }
+    func fetchQWeatherWind(_ c: CLLocationCoordinate2D) {
+        let lat = String(format: "%.2f", c.latitude)
+        let lon = String(format: "%.2f", c.longitude)
+        guard let url = URL(string: NCVault.f(16235, [lat, lon])) else { return }
+        var request = URLRequest(url: url)
+        request.setValue(NCVault.s(16236), forHTTPHeaderField: "X-QW-Api-Key")
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
+            guard let data = data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let wind = obj["wind"] as? [String: Any],
+                  let direction = wind["direction"] as? [String: Any],
+                  let speed = wind["speed"] as? [String: Any],
+                  let degree = (direction["degree"] as? NSNumber)?.doubleValue,
+                  let speedValue = (speed["value"] as? NSNumber)?.doubleValue else { return }
+            let speedUnit = speed["unit"] as? String ?? "m/s"
+            let gust = obj["windGust"] as? [String: Any]
+            let gustValue = (gust?["value"] as? NSNumber)?.doubleValue
+            let gustUnit = gust?["unit"] as? String ?? speedUnit
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard let dir = self.validWeatherNumber(degree, 0, 360) else { return }
+                let speedKmh = speedUnit == "km/h" ? speedValue : speedValue * 3.6
+                guard let spd = self.validWeatherNumber(speedKmh, 0, 400) else { return }
+                self.windDir = dir
+                self.windSpeed = spd
+                if let gustValue = gustValue {
+                    let gustKmh = gustUnit == "km/h" ? gustValue : gustValue * 3.6
+                    if let gst = self.validWeatherNumber(gustKmh, 0, 500) {
+                        self.windGust = gst
+                    }
+                }
+                self.qweatherWindAt = Date()
+            }
+        }.resume()
+    }
     func fw9() { let placeText = place;
 if let cached = UserDefaults.standard.string(forKey: "nmcStation"), UserDefaults.standard.string(forKey: "nmcPlace") == placeText, let wURL = URL(string: NCVault.f(16224, ["\(cached)"])) { URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return };
 DispatchQueue.main.async { guard let self = self, self.validWeatherNumber(temp, -80, 60) != nil else { return };
@@ -268,7 +399,7 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
                 if let offline = GN7.nearest(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, zh: true) { place = offline; lastPlaceLat = loc.coordinate.latitude; lastPlaceLon = loc.coordinate.longitude }
                 if let offlineEn = GN7.nearest(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude, zh: false) { placeEn = offlineEn }
             }
-            fw7(loc.coordinate); pushIsland(); pollQuakeBackground()
+            fw7(loc.coordinate); checkWeatherNotifications(); pushIsland(); pollQuakeBackground()
             CLGeocoder().reverseGeocodeLocation(loc, preferredLocale: Locale(identifier: "zh_CN")) { [weak self] marks, err in
                 if err == nil, let m = marks?.first {
                     let t = [m.country, m.administrativeArea, m.locality, m.subLocality].compactMap { $0 }.joined(separator: " ")
@@ -499,6 +630,7 @@ struct CV7: View {
     @State private var showContactPicker = false
     @State private var showQuakeSMS = false
     @State private var showQuakeOffWarning = false
+    @State private var showWeatherNotify = false
     private func saveEmergencyContacts() { UserDefaults.standard.set(emergencyContacts, forKey: "quake.emergencyContacts") }
     private var quakeSMSText: String {
         let quake = (UserDefaults.standard.string(forKey: "quake.island") ?? "").replacingOccurrences(of: "距你", with: "距我")
@@ -643,6 +775,22 @@ DispatchQueue.main.async { quakeItems = items + extra;
                 HStack(alignment: .top, spacing: 10) {
                     Text(lang.lang == .zh ? "指南针" : "Compass").font(.system(size:28, weight:.bold)).foregroundColor(.white)
                     Spacer(minLength: 0)
+                    Button { showWeatherNotify = true } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bell.badge.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                            Text(lang.lang == .zh ? "天气预报通知" : "Weather Alerts")
+                                .font(.system(size: 14, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(Color.white.opacity(0.22)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.55), lineWidth: 1))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         Button { showQuakeDistance = true } label: { Image(systemName: "gearshape.fill").foregroundColor(.yellow).multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).frame(width: 34) }
@@ -887,6 +1035,7 @@ UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
 MN7.shared.resumeSpeakingAfterQuake() } label: { Text(lang.lang == .zh ? "知道了" : "OK").frame(width:240,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+        .fullScreenCover(isPresented: $showWeatherNotify) { WeatherNotifyPage(lang: lang) }
         .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
 Spacer();
@@ -925,6 +1074,142 @@ showQuakeDistance = false } } label: { Text(lang.lang == .zh ? "确定" : "OK").
 Text(lang.lang == .zh ? "建议：为了你的人生安全推荐默认500公里提醒距离！" : "Tip: for your safety, the default 500 km alert distance is recommended!").font(.system(size:18,weight:.bold)).foregroundColor(.white.opacity(0.8));
 Button(lang.lang == .zh ? "关闭" : "Close") { showQuakeDistance = false }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.padding() } } }
         .fullScreenCover(isPresented: $showQuakes) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(); VStack(spacing: 12) { HStack { Text(lang.lang == .zh ? "地震信息" : "Earthquakes").font(.system(size:20, weight:.bold)).foregroundColor(.white); Spacer(); Button(lang.lang == .zh ? "清空历史" : "Clear") { quakeItems = []; UserDefaults.standard.removeObject(forKey: "quakeHistory") }.foregroundColor(.white) }.padding(); ScrollView { VStack(spacing: 10) { ForEach((UserDefaults.standard.stringArray(forKey: "quakeRecords") ?? []) + quakeItems, id: \.self) { item in Text(item).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading).padding().background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.16))) } }.padding(.horizontal) }; Divider(); Button { showQuakes = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92))) }.padding(.horizontal, 24).padding(.vertical, 16) } } }
+    }
+}
+struct WeatherNotifyPage: View {
+    @ObservedObject var lang: LanguageManager
+    @ObservedObject private var compass = CM7.shared
+    @Environment(\.presentationMode) private var presentationMode
+    @AppStorage("weather.notify.master") private var master = true
+    @AppStorage("weather.notify.typhoon") private var typhoon = true
+    @AppStorage("weather.notify.rainstorm") private var rainstorm = true
+    @AppStorage("weather.notify.lightning") private var lightning = true
+    @AppStorage("weather.notify.air") private var air = true
+    @AppStorage("weather.notify.uv") private var uv = true
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current()
+            .requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+    private func row(icon: String, color: Color, titleZh: String, titleEn: String,
+                     detailZh: String, detailEn: String,
+                     isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 24))
+                .foregroundColor(color)
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(lang.lang == .zh ? titleZh : titleEn)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.white)
+                Text(lang.lang == .zh ? detailZh : detailEn)
+                    .font(.system(size: 14))
+                    .foregroundColor(.white.opacity(0.85))
+            }
+            Spacer()
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .tint(.orange)
+                .disabled(!master)
+                .opacity(master ? 1 : 0.4)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.16)))
+        .contentShape(Rectangle())
+    }
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.35, green: 0.60, blue: 1.0),
+                         Color(red: 0.0, green: 0.28, blue: 0.85)],
+                startPoint: .top,
+                endPoint: .bottom
+            ).ignoresSafeArea()
+            VStack(spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "bell.badge.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(.yellow)
+                    Text(lang.lang == .zh ? "天气预报通知" : "Weather Alerts")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(.white)
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lang.lang == .zh ? "总开关" : "All Alerts")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(.white)
+                        Text(lang.lang == .zh ? "关闭后下面全部不通知" : "Off stops every alert below")
+                            .font(.system(size: 14))
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                    Spacer()
+                    Toggle("", isOn: $master)
+                        .labelsHidden()
+                        .tint(.orange)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.22)))
+                .padding(.horizontal)
+                ScrollView {
+                    VStack(spacing: 10) {
+                        row(icon: "tropicalstorm", color: .cyan,
+                            titleZh: "台风通知", titleEn: "Typhoon",
+                            detailZh: "台风天气或阵风达到 89 公里/时提醒",
+                            detailEn: "Typhoon weather or gusts reaching 89 km/h",
+                            isOn: $typhoon)
+                        row(icon: "cloud.heavyrain.fill", color: .blue,
+                            titleZh: "暴雨通知", titleEn: "Heavy Rain",
+                            detailZh: "大雨、暴雨或降水量较大时提醒",
+                            detailEn: "Heavy rain or large rainfall",
+                            isOn: $rainstorm)
+                        row(icon: "cloud.bolt.rain.fill", color: .yellow,
+                            titleZh: "闪电通知", titleEn: "Lightning",
+                            detailZh: "雷阵雨、打雷时提醒",
+                            detailEn: "Thunderstorms and lightning",
+                            isOn: $lightning)
+                        row(icon: "aqi.medium", color: .orange,
+                            titleZh: "空气通知", titleEn: "Air Quality",
+                            detailZh: "空气质量达到 150 时提醒，当前 \(compass.aqi >= 0 ? String(Int(compass.aqi.rounded())) : "--")",
+                            detailEn: "When AQI reaches 150, now \(compass.aqi >= 0 ? String(Int(compass.aqi.rounded())) : "--")",
+                            isOn: $air)
+                        row(icon: "sun.max.fill", color: .yellow,
+                            titleZh: "紫外线通知", titleEn: "UV Index",
+                            detailZh: "紫外线达到 6 时提醒，当前 \(compass.uvIndex >= 0 ? String(Int(compass.uvIndex.rounded())) : "--")",
+                            detailEn: "When UV reaches 6, now \(compass.uvIndex >= 0 ? String(Int(compass.uvIndex.rounded())) : "--")",
+                            isOn: $uv)
+                    }
+                    .padding(.horizontal)
+                }
+                Text(lang.lang == .zh
+                     ? "提醒：天气预报通知和实时活动、后台APP刷新一定要打开始终允许，否则收不到通知！软件被杀掉后无法检查，每类每天最多通知一次。"
+                     : "Tip: keep notifications, Live Activities and Background App Refresh always allowed, or alerts cannot arrive. If the app is killed it cannot check. Each type alerts at most once a day.")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.yellow)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                Button { presentationMode.wrappedValue.dismiss() } label: {
+                    Text(lang.lang == .zh ? "关闭" : "Close")
+                        .font(.headline)
+                        .foregroundColor(.blue)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.92)))
+                        .contentShape(Rectangle())
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+            }
+        }
+        .onAppear { if master { requestNotificationPermission() } }
+        .onChange(of: master) { value in
+            if value { requestNotificationPermission() }
+        }
     }
 }
 struct RefreshCircleBackground: View {

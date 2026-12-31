@@ -76,10 +76,6 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var paused = false
     @Published var pressureHpa = 0.0
     @Published var steps = 0
-    @Published var heartRateBpm = 0
-    @Published var healthAuthFailed = false
-    @Published var avgHeartRateBpm = 0
-    @Published var maxHeartRateBpm = 0
     private let healthStore = HKHealthStore()
     private var healthAuthorized = false
     @Published var autoPaused = false
@@ -164,14 +160,13 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     func start() {
         manager.requestAlwaysAuthorization()
         recording = true
-        points = []; photoPoints = []; steps = 0; heartRateBpm = 0; avgHeartRateBpm = 0; maxHeartRateBpm = 0; elapsed = 0; paused = false; autoPaused = false; lastMoveAt = Date().timeIntervalSince1970; maxSpeedKmh = 0; lastKmAnnounced = 0; startedAt = Date().timeIntervalSince1970
+        points = []; photoPoints = []; steps = 0; elapsed = 0; paused = false; autoPaused = false; lastMoveAt = Date().timeIntervalSince1970; maxSpeedKmh = 0; lastKmAnnounced = 0; startedAt = Date().timeIntervalSince1970
         awaitingFreshFix = true
         freshFixDeadline = Date().timeIntervalSince1970 + 10
         manager.startUpdatingLocation()
         if CMPedometer.isStepCountingAvailable() { pedometer.startUpdates(from: Date()) { [weak self] data, _ in if let d = data { DispatchQueue.main.async { self?.steps = d.numberOfSteps.intValue } } } }
         if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in if let d = data { self?.pressureHpa = d.pressure.doubleValue * 10 } } }
         startTimer()
-        healthAuthFailed = false
         // 等定位授权弹窗先处理完，再弹健康授权，避免两个弹窗冲突失败。
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
             self?.requestHealthAuthorization()
@@ -209,7 +204,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             : points.map { $0.map { String($0) }.joined(separator: ",") }
                 .joined(separator: ";")
         history.insert(
-            "轨迹 \(dateText)|\(dateText)|\(String(format: "%.2f", distance / 1000))|\(elapsed)|\(Int(maxSpeedKmh.rounded()))|\(Int(elevationGain.rounded()))|\(steps)|\(photoPoints.count)|\(pts)|\(avgHeartRateBpm),\(maxHeartRateBpm)",
+            "轨迹 \(dateText)|\(dateText)|\(String(format: "%.2f", distance / 1000))|\(elapsed)|\(Int(maxSpeedKmh.rounded()))|\(Int(elevationGain.rounded()))|\(steps)|\(photoPoints.count)|\(pts)|0,0",
             at: 0
         )
         if history.count > 20 { history = Array(history.prefix(20)) }
@@ -223,26 +218,22 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     private func requestHealthAuthorization(retriesLeft: Int = 1) {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        guard let heartType = HKObjectType.quantityType(
-            forIdentifier: .heartRate
-        ) else { return }
         guard let stepType = HKObjectType.quantityType(
             forIdentifier: .stepCount
         ) else { return }
         healthStore.requestAuthorization(
             toShare: [],
-            read: [heartType, stepType]
+            read: [stepType]
         ) { [weak self] success, _ in
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 if success {
-                    self.healthAuthFailed = false
                     self.healthAuthorized = true
                     self.refreshHealthData()
                     return
                 }
                 // 失败可能是弹窗冲突，也可能是重签名丢了 HealthKit 权限；
-                // 先重试一次，仍失败才显示“心率未授权”。
+                // 先重试一次，仍失败就只用计步器步数，不显示未授权。
                 if retriesLeft > 0 && self.recording {
                     DispatchQueue.main.asyncAfter(
                         deadline: .now() + 3.0
@@ -251,8 +242,6 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
                             retriesLeft: retriesLeft - 1
                         )
                     }
-                } else {
-                    self.healthAuthFailed = true
                 }
             }
         }
@@ -265,53 +254,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             end: Date(),
             options: .strictStartDate
         )
-        refreshHeartRate(predicate)
         refreshHealthSteps(predicate)
-    }
-    private func refreshHeartRate(_ predicate: NSPredicate) {
-        guard let heartType = HKObjectType.quantityType(
-            forIdentifier: .heartRate
-        ) else { return }
-        let unit = HKUnit.count().unitDivided(by: .minute())
-        let statsQuery = HKStatisticsQuery(
-            quantityType: heartType,
-            quantitySamplePredicate: predicate,
-            options: [.discreteAverage, .discreteMax]
-        ) { [weak self] _, statistics, _ in
-            DispatchQueue.main.async {
-                if let average = statistics?.averageQuantity() {
-                    self?.avgHeartRateBpm = Int(
-                        average.doubleValue(for: unit).rounded()
-                    )
-                }
-                if let maximum = statistics?.maximumQuantity() {
-                    self?.maxHeartRateBpm = Int(
-                        maximum.doubleValue(for: unit).rounded()
-                    )
-                }
-            }
-        }
-        healthStore.execute(statsQuery)
-        let sort = NSSortDescriptor(
-            key: HKSampleSortIdentifierEndDate,
-            ascending: false
-        )
-        let latestQuery = HKSampleQuery(
-            sampleType: heartType,
-            predicate: predicate,
-            limit: 1,
-            sortDescriptors: [sort]
-        ) { [weak self] _, samples, _ in
-            let sample = samples?.first as? HKQuantitySample
-            DispatchQueue.main.async {
-                if let sample = sample {
-                    self?.heartRateBpm = Int(
-                        sample.quantity.doubleValue(for: unit).rounded()
-                    )
-                }
-            }
-        }
-        healthStore.execute(latestQuery)
     }
     private func refreshHealthSteps(_ predicate: NSPredicate) {
         guard let stepType = HKObjectType.quantityType(
@@ -1638,9 +1581,14 @@ struct MP7: View {
             ActivityView(items: [image])
         }
         .sheet(isPresented: $showTrackCamera) {
-            TrackCamera { image in
-                saveTrackPhoto(image)
-            }
+            TrackCamera(
+                done: { image in
+                    saveTrackPhoto(image)
+                },
+                cancel: {
+                    showTrackCamera = false
+                }
+            )
         }
         .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
         .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
@@ -1997,13 +1945,6 @@ struct MP7: View {
                                         VStack(alignment: .leading, spacing: 6) {
                                         HStack(spacing: 14) {
                                             Label(
-                                                trackRecorder.heartRateBpm > 0
-                                                    ? "\(trackRecorder.heartRateBpm) bpm"
-                                                    : (trackRecorder.healthAuthFailed ? (zh ? "心率未授权" : "Heart no auth") : (zh ? "心率 --" : "Heart --")),
-                                                systemImage: "heart.fill"
-                                            )
-                                            .foregroundColor(.red)
-                                            Label(
                                                 zh
                                                     ? "步数 \(trackRecorder.steps)"
                                                     : "Steps \(trackRecorder.steps)",
@@ -2029,6 +1970,17 @@ struct MP7: View {
                                                 systemImage: "flame.fill"
                                             )
                                             .foregroundColor(.pink)
+                                        }
+                                        Button {
+                                            showTrackCamera = true
+                                        } label: {
+                                            Label(
+                                                zh
+                                                    ? "拍照打点 · 已拍 \(trackRecorder.photoPoints.count) 张"
+                                                    : "Photo · \(trackRecorder.photoPoints.count) taken",
+                                                systemImage: "camera.fill"
+                                            )
+                                            .foregroundColor(.blue)
                                         }
                                         }
                                         .font(.subheadline.weight(.semibold))
@@ -2442,9 +2394,16 @@ struct MP7: View {
         })
     }
     private func saveTrackPhoto(_ image: UIImage) {
-        if let endPoint = trackRecorder.endPoint {
-            trackRecorder.photoPoints.append(endPoint)
-        }
+        // 还没有轨迹点时也要计数：以前只在有 endPoint 时才 append，
+        // 原地刚开始记录就拍照，照片存了但张数还是 0。
+        let photoPoint = trackRecorder.endPoint ?? [
+            0,
+            0,
+            Date().timeIntervalSince1970,
+            0,
+            trackRecorder.pressureHpa
+        ]
+        trackRecorder.photoPoints.append(photoPoint)
         if let data = image.jpegData(compressionQuality: 0.8),
            let directory = FileManager.default.urls(
                for: .documentDirectory,
@@ -2456,6 +2415,11 @@ struct MP7: View {
             )
         }
         showTrackCamera = false
+        showToast(
+            zh
+                ? "已拍照打点，共 \(trackRecorder.photoPoints.count) 张"
+                : "Photo added, \(trackRecorder.photoPoints.count) total"
+        )
     }
 
     @ViewBuilder func mapModeThumbnail(_ mode: Int) -> some View {
@@ -3951,19 +3915,6 @@ struct MP7: View {
             line2 = "Walked \(walkedMeters) m · Steps " + parts[6]
                 + " · Photos " + parts[7]
         }
-        let heartValues = parts.count > 9
-            ? parts[9].split(separator: ",").map(String.init)
-            : []
-        let avgHeart = heartValues.first ?? "0"
-        let maxHeart = heartValues.count > 1 ? heartValues[1] : "0"
-        let heartLine: String
-        if avgHeart != "0" || maxHeart != "0" {
-            heartLine = zh
-                ? "心率 平均 " + avgHeart + " bpm · 最高 " + maxHeart + " bpm"
-                : "Heart avg " + avgHeart + " bpm · Max " + maxHeart + " bpm"
-        } else {
-            heartLine = zh ? "心率 无数据" : "Heart no data"
-        }
         let historyKm = Double(parts[2]) ?? 0
         let historyElapsed = Double(parts[3]) ?? 0
         let historyPace = historyKm >= 0.01 && historyElapsed > 0
@@ -3983,7 +3934,6 @@ struct MP7: View {
             ? paceText + " · 预估热量 \(calories) 千卡"
             : paceText + " · Est. \(calories) kcal"
         return line1 + " · " + line2 + "\n" + paceLine
-            + "\n" + heartLine
             + "\n" + trackHistoryDetail(parts[8])
     }
     func trackHistoryDetail(_ pts: String) -> String {
@@ -4506,9 +4456,62 @@ struct MP7: View {
 extension UIImage: Identifiable { public var id: ObjectIdentifier { ObjectIdentifier(self) } }
 struct TrackChart: View { let values: [Double]; let color: Color; let title: String
     var body: some View { VStack(alignment: .leading, spacing: 2) { Text(title).font(.caption).foregroundColor(Color.white.opacity(0.85)); GeometryReader { g in Path { p in guard values.count > 1, let lo = values.min(), let hi = values.max(), hi > lo else { return }; for i in values.indices { let x = g.size.width * CGFloat(i) / CGFloat(values.count - 1); let y = g.size.height * (1 - CGFloat((values[i] - lo) / (hi - lo))); if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) } } }.stroke(color, lineWidth: 2) }.frame(height: 44) } } }
-struct TrackCamera: UIViewControllerRepresentable { let done: (UIImage) -> Void
-    func makeUIViewController(context: Context) -> UIImagePickerController { let c = UIImagePickerController(); c.sourceType = UIImagePickerController.isSourceTypeAvailable(.camera) ? .camera : .photoLibrary; c.delegate = context.coordinator; return c }
-    func updateUIViewController(_ c: UIImagePickerController, context: Context) {}
-    func makeCoordinator() -> Coord { Coord(done: done) }
-    final class Coord: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate { let done: (UIImage) -> Void; init(done: @escaping (UIImage) -> Void) { self.done = done }
-        func imagePickerController(_ p: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) { if let img = info[.originalImage] as? UIImage { done(img) } } } }
+struct TrackCamera: UIViewControllerRepresentable {
+    let done: (UIImage) -> Void
+    let cancel: () -> Void
+
+    func makeUIViewController(
+        context: Context
+    ) -> UIImagePickerController {
+        let controller = UIImagePickerController()
+        controller.sourceType =
+            UIImagePickerController.isSourceTypeAvailable(.camera)
+            ? .camera
+            : .photoLibrary
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(
+        _ controller: UIImagePickerController,
+        context: Context
+    ) {}
+
+    func makeCoordinator() -> Coord {
+        Coord(done: done, cancel: cancel)
+    }
+
+    final class Coord: NSObject,
+        UIImagePickerControllerDelegate,
+        UINavigationControllerDelegate {
+        let done: (UIImage) -> Void
+        let cancel: () -> Void
+
+        init(
+            done: @escaping (UIImage) -> Void,
+            cancel: @escaping () -> Void
+        ) {
+            self.done = done
+            self.cancel = cancel
+        }
+
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [
+                UIImagePickerController.InfoKey: Any
+            ]
+        ) {
+            if let image = info[.originalImage] as? UIImage {
+                done(image)
+            } else {
+                cancel()
+            }
+        }
+
+        func imagePickerControllerDidCancel(
+            _ picker: UIImagePickerController
+        ) {
+            cancel()
+        }
+    }
+}
