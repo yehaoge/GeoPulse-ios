@@ -4077,17 +4077,17 @@ final class NI7: ObservableObject {
         guard let techs = info.serviceCurrentRadioAccessTechnology,
               let tech = techs.values.first else { return "—" }
         switch tech {
-        case CTRadioAccessTechnologyNR, CTRadioAccessTechnologyNRNSA:
+        case "CTRadioAccessTechnologyNR", "CTRadioAccessTechnologyNRNSA":
             return "5G"
-        case CTRadioAccessTechnologyLTE:
+        case "CTRadioAccessTechnologyLTE":
             return "LTE (4G)"
-        case CTRadioAccessTechnologyWCDMA, CTRadioAccessTechnologyHSDPA,
-             CTRadioAccessTechnologyHSUPA, CTRadioAccessTechnologyCDMAEVDORev0,
-             CTRadioAccessTechnologyCDMAEVDORevA, CTRadioAccessTechnologyCDMAEVDORevB,
-             CTRadioAccessTechnologyeHRPD:
+        case "CTRadioAccessTechnologyWCDMA", "CTRadioAccessTechnologyHSDPA",
+             "CTRadioAccessTechnologyHSUPA", "CTRadioAccessTechnologyCDMAEVDORev0",
+             "CTRadioAccessTechnologyCDMAEVDORevA", "CTRadioAccessTechnologyCDMAEVDORevB",
+             "CTRadioAccessTechnologyeHRPD":
             return "3G"
-        case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge,
-             CTRadioAccessTechnologyCDMA1x:
+        case "CTRadioAccessTechnologyGPRS", "CTRadioAccessTechnologyEdge",
+             "CTRadioAccessTechnologyCDMA1x":
             return "2G"
         default:
             return "—"

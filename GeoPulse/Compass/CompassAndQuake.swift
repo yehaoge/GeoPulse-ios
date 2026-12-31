@@ -1265,6 +1265,38 @@ func quakeMessage(_ loc: String, _ mag: String, _ dist: Int) -> String {
     LanguageManager.current == .zh ? "\(loc) \(mag)级 距你\(dist)公里" : "\(loc) M\(mag), \(dist) km away"
 }
 func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=0 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") }; guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); let zh = LanguageManager.current == .zh; c.title = zh ? "⚠ 地震预警" : "⚠ Earthquake Warning"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? (zh ? "地震波还有：\(countdown)秒到达" : "Shaking arrives in \(countdown)s") : (zh ? "地震波已到达" : "Seismic wave has arrived")) + "\n" + (zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.");  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+// TimelineView needs iOS 15; a one-second timer drives the same
+// countdown text on iOS 14.
+struct QuakeCountdownText: View {
+    @ObservedObject var lang: LanguageManager
+    @State private var now = Date()
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    init(lang: LanguageManager) {
+        _lang = ObservedObject(wrappedValue: lang)
+    }
+
+    var body: some View {
+        let end = UserDefaults.standard.double(forKey: "quake.end")
+        let c = max(0, Int(ceil(end - now.timeIntervalSince1970)))
+        Text(countdownText(c))
+            .font(.system(size: 40, weight: .bold).monospacedDigit())
+            .foregroundColor(.yellow)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .compatAnimation(nil, value: c)
+            .onReceive(timer) { date in
+                now = date
+            }
+    }
+
+    private func countdownText(_ c: Int) -> String {
+        if c > 0 {
+            return lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival"
+        }
+        return lang.lang == .zh ? "地震波已到达" : "Wave arrived"
+    }
+}
 struct QP7: View { @ObservedObject var lang: LanguageManager;
 @AppStorage("feature.quakeNotify") private var notify = true;
 @State private var items: [String] = [];
@@ -1283,39 +1315,6 @@ var list: [String] = [];
 for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } };
 DispatchQueue.main.async { items = list } }.resume() };
 private var cardBG: some View { RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.93, blue: 0.93).opacity(0.96)) }
-// TimelineView needs iOS 15; a one-second timer drives the same
-// countdown text on iOS 14.
-struct QuakeCountdownText: View {
-    @ObservedObject var lang: LanguageManager
-    @State private var now = Date()
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-
-    init(lang: LanguageManager) {
-        _lang = ObservedObject(wrappedValue: lang)
-    }
-
-    var body: some View {
-        let end = UserDefaults.standard.double(forKey: "quake.end")
-        let c = max(0, Int(ceil(end - now.timeIntervalSince1970)))
-        Text(countdownText(c))
-            .font(.system(size: 40, weight: .bold))
-            .foregroundColor(.yellow)
-            .multilineTextAlignment(.center)
-            .monospacedDigit()
-            .frame(maxWidth: .infinity, alignment: .center)
-            .compatAnimation(nil, value: c)
-            .onReceive(timer) { date in
-                now = date
-            }
-    }
-
-    private func countdownText(_ c: Int) -> String {
-        if c > 0 {
-            return lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival"
-        }
-        return lang.lang == .zh ? "地震波已到达" : "Wave arrived"
-    }
-}
 // Canvas needs iOS 15; the same pictograms are drawn with Shape
 // paths so they also render on iOS 14.
 private struct SafetyGlyph: View {

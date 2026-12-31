@@ -1077,7 +1077,7 @@ struct MapTapView: UIViewRepresentable {
     var shelterPoints: [MapSearchResult] = []
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView(); map.delegate = context.coordinator; context.coordinator.mapView = map; map.showsUserLocation = true; map.setRegion(region, animated: false)
+        let map = MKMapView(frame: .zero); map.delegate = context.coordinator; context.coordinator.mapView = map; map.showsUserLocation = true; map.setRegion(region, animated: false)
         let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.longPressed(_:))); longPress.minimumPressDuration = 0.5; map.addGestureRecognizer(longPress)
         let singleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.singleTapped(_:))); singleTap.numberOfTapsRequired = 1; map.addGestureRecognizer(singleTap)
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.userMovedMap(_:))); pan.delegate = context.coordinator; map.addGestureRecognizer(pan)

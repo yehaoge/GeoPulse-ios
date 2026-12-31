@@ -119,8 +119,7 @@ struct GaugeView: View {
                 .frame(width: 30, height: 30)
             VStack(spacing: 2) {
                 Text(formatSpeed(value))
-                    .font(.system(size: 38, weight: .bold, design: .rounded))
-                    .monospacedDigit()
+                    .font(.system(size: 38, weight: .bold, design: .rounded).monospacedDigit())
                 Text(unit)
                     .font(.headline)
                     .foregroundColor(Color.secondary)

@@ -323,7 +323,7 @@ struct SP7: View {
             VStack(spacing: 4) {
                 Image(systemName: icon).foregroundColor(color)
                 Text(value > 0 || alwaysShow ? formatSpeed(value) : "—")
-                    .font(.headline).monospacedDigit().foregroundColor(.primary)
+                    .font(Font.headline.monospacedDigit()).foregroundColor(.primary)
                 Text(unit).font(.system(size: 13)).foregroundColor(Color.white)
                 Text(title).font(.system(size: 15)).foregroundColor(Color.white)
             }
@@ -428,7 +428,6 @@ struct SP7: View {
                         }
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(1)
-                        .labelStyle(.titleAndIcon)
                         if let dn = r.downloadNode, let un = r.uploadNode {
                             Group {
                                 Label(lang.lang == .zh ? "下载节点" : "Download node", systemImage: "arrow.down")
