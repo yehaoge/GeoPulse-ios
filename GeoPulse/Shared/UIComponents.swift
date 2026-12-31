@@ -330,17 +330,7 @@ struct IQ7: View {
         failed = false
         defer { querying = false }
 
-        if lang.lang == .zh, let off = await IPR7.lookup(ip), off.0 == "中国" {
-            var rows: [(String, String)] = [("IP", ip)]
-            let parts = [off.0, off.1, off.2].filter { !$0.isEmpty && $0 != "0" }
-            rows.append((t(.ipLocation), parts.joined(separator: " · ")))
-            if !off.3.isEmpty && off.3 != "0" {
-                rows.append((t(.isp), off.3))
-            }
-            result = rows
-            return
-        }
-
+        // 在线接口优先：离线 ip2region 库会误标城市（如云浮标韶关），离线只作兜底。
         if lang.lang == .zh, let cnURL = URL(string: NCVault.f(16210, ["\(encoded)"])),
            let (cnData, _) = try? await URLSession.shared.data(from: cnURL),
            let cnObj = try? JSONSerialization.jsonObject(with: cnData) as? [String: Any],
@@ -367,6 +357,17 @@ struct IQ7: View {
             result = rows
             return
         }
+        if lang.lang == .zh, let off = await IPR7.lookup(ip), off.0 == "中国" {
+            var rows: [(String, String)] = [("IP", ip)]
+            let parts = [off.0, off.1, off.2].filter { !$0.isEmpty && $0 != "0" }
+            rows.append((t(.ipLocation), parts.joined(separator: " · ")))
+            if !off.3.isEmpty && off.3 != "0" {
+                rows.append((t(.isp), off.3))
+            }
+            result = rows
+            return
+        }
+
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               obj["ip"] != nil else {

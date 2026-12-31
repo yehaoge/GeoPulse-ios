@@ -197,18 +197,8 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm"
         let dateText = formatter.string(from: Date())
-        let avg = elapsed > 0 ? distance / Double(elapsed) * 3.6 : 0
-        var recs = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []
-        let tripText = String(
-            format: "%.2f公里 %d分钟",
-            distance / 1000,
-            elapsed / 60
-        )
-        recs.insert(
-            "起点：轨迹|终点：轨迹|\(dateText)|\(tripText)|平均速度 \(String(format: "%.1f", avg))km/h",
-            at: 0
-        )
-        UserDefaults.standard.set(recs, forKey: "mapTripRecords")
+        // 轨迹只写入 mapTrackHistory；导航记录 mapTripRecords 只由导航结束写入，
+        // 两者不能混。以前这里误把轨迹写进导航记录，显示成“起点：轨迹”。
         // 没有任何定位点时用暂停标记占位，保证记录格式仍是 9 段能正常显示。
         let pts = points.isEmpty
             ? "0,0,0,0"
@@ -925,7 +915,8 @@ struct MapTapView: UIViewRepresentable {
         context.coordinator.parent = self
         let hour = Calendar.current.component(.hour, from: Date())
         let isNight = hour >= 19 || hour < 6
-        map.overrideUserInterfaceStyle = (navigating && isNight) ? .dark : .light
+        // 地图和导航都按时间：白天浅色，晚上（19点到早上6点）深色。
+        map.overrideUserInterfaceStyle = isNight ? .dark : .light
         map.mapType = mapMode == 3 ? .hybrid : (mapMode == 2 ? .mutedStandard : .standard)
         map.showsTraffic = mapMode == 1 || navigating
         let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)"
@@ -1582,7 +1573,7 @@ struct MP7: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); loadTripRecords(); locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .fileImporter(
             isPresented: $showGPXImport,
             allowedContentTypes: [.data]
@@ -1996,9 +1987,9 @@ struct MP7: View {
                                     ForEach(Array(trackRecorder.history.prefix(10).enumerated()), id: \.offset) { pair in
                                         trackHistoryRow(pair.offset, pair.element)
                                     }
-                                    Text(zh ? "出行记录" : "Trip records").font(.system(size:20, weight:.bold))
+                                    Text(zh ? "导航记录" : "Navigation records").font(.system(size:20, weight:.bold))
                                     if tripRecords.isEmpty {
-                                        Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your trip route is saved here").foregroundColor(.gray)
+                                        Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your navigation route is saved here").foregroundColor(.gray)
                                     } else {
                                         VStack(spacing: 12) {
                                             ForEach(Array(tripRecords.prefix(10).enumerated()), id: \.offset) { pair in tripRow(pair) }
@@ -2490,6 +2481,19 @@ struct MP7: View {
         guard let loc = locationManager.location else { message = zh ? "还没拿到你的位置" : "Location not available yet"; sheetLevel = 1; return }
         sheetLevel = 1; markPin(loc.coordinate); locateMe()
     }
+    func loadTripRecords() {
+        let saved = UserDefaults.standard.stringArray(
+            forKey: "mapTripRecords"
+        ) ?? []
+        // 清掉旧版本停止轨迹时误写入导航记录的轨迹条目，只留导航记录。
+        let cleaned = saved.filter {
+            !$0.hasPrefix("起点：轨迹|终点：轨迹|")
+        }
+        if cleaned.count != saved.count {
+            UserDefaults.standard.set(cleaned, forKey: "mapTripRecords")
+        }
+        tripRecords = cleaned
+    }
     func tripRecordParts(_ record: String) -> [String] { record.split(separator: "|", maxSplits: 8).map(String.init) }
     func tripRecordStart(_ record: String) -> String {
         let parts = tripRecordParts(record)
@@ -2572,7 +2576,7 @@ struct MP7: View {
     func tripRecordTitle(_ record: String) -> String {
         let parts = tripRecordParts(record)
         guard parts.count > 1 && !parts[1].isEmpty else {
-            return zh ? "出行轨迹" : "Trip"
+            return zh ? "导航轨迹" : "Navigation"
         }
         // 轨迹记录的终点段带“终点：”前缀，去掉避免和行首标签重复。
         if parts[1].hasPrefix("终点：") {

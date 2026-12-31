@@ -4208,24 +4208,26 @@ final class NI7: ObservableObject {
     }
 
     func fetchChinaLocation(_ ip: String) async {
-        if let off = await IPR7.lookup(ip), off.0 == "中国" {
-            let parts = [off.0, off.1, off.2].filter { !$0.isEmpty && $0 != "0" }
-            await MainActor.run {
-                if !parts.isEmpty {
-                    self.location = parts.joined(separator: " · ")
-                    UserDefaults.standard.set(self.location, forKey: "cache.loc")
-                }
-                if !off.3.isEmpty && off.3 != "0" {
-                    self.isp = off.3
-                    UserDefaults.standard.set(off.3, forKey: "cache.isp")
+        // 在线接口优先：离线 ip2region 库段位粗/旧，会把云浮误标韶关；离线只作兜底。
+        guard let data = await Self.fetchData(NCVault.f(16210, ["\(ip)"]), timeout: 4),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let dd = obj["data"] as? [String: Any],
+              let country = dd["country"] as? String, country == "中国" else {
+            if let off = await IPR7.lookup(ip), off.0 == "中国" {
+                let parts = [off.0, off.1, off.2].filter { !$0.isEmpty && $0 != "0" }
+                await MainActor.run {
+                    if !parts.isEmpty {
+                        self.location = parts.joined(separator: " · ")
+                        UserDefaults.standard.set(self.location, forKey: "cache.loc")
+                    }
+                    if !off.3.isEmpty && off.3 != "0" {
+                        self.isp = off.3
+                        UserDefaults.standard.set(off.3, forKey: "cache.isp")
+                    }
                 }
             }
             return
         }
-        guard let data = await Self.fetchData(NCVault.f(16210, ["\(ip)"]), timeout: 4),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let dd = obj["data"] as? [String: Any],
-              let country = dd["country"] as? String, country == "中国" else { return }
         let parts = [dd["country"], dd["province"], dd["city"]]
             .compactMap { $0 as? String }
             .filter { !$0.isEmpty && $0 != "0" }
