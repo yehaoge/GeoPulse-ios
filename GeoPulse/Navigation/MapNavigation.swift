@@ -336,7 +336,9 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.distanceFilter = 5
-        manager.headingFilter = 5
+        manager.headingFilter = 1
+        manager.requestWhenInUseAuthorization()
+        manager.startUpdatingHeading()
         manager.pausesLocationUpdatesAutomatically = false
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
@@ -501,7 +503,6 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         errorText = ""
         clearLaneGuidance()
         manager.stopUpdatingLocation()
-        manager.stopUpdatingHeading()
         synthesizer.stopSpeaking(at: .immediate)
         pushNavIsland(force: true)
     }
@@ -530,7 +531,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
         let request = MKDirections.Request()
-        request.source = MKMapItem(placemark: MKPlacemark(coordinate: current.coordinate))
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(current.coordinate)))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
         request.transportType = transport == 0 ? .automobile : .walking
         if transport != 0 { request.requestsAlternateRoutes = false }

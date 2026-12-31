@@ -611,7 +611,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in languageRefresh += 1 }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
-            DispatchQueue.main.async { UIApplication.shared.windows.forEach { hideTabBars($0) } }
+            for d in [0.0,0.3,1.0] { DispatchQueue.main.asyncAfter(deadline: .now()+d) { UIApplication.shared.windows.forEach { hideTabBars($0) } } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
         .onChange(of: selectedTab) { t in
@@ -626,7 +626,7 @@ struct ContentView: View {
             }
         }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
-            .fullScreenCover(isPresented: $showLanguage, onDismiss: { languageRefresh += 1; selectedTab = 0; DispatchQueue.main.async { selectedTab = 4 } }) { LanguageSheet(lang: lang) }
+            .fullScreenCover(isPresented: $showLanguage, onDismiss: { languageRefresh += 1 }) { LanguageSheet(lang: lang) }
             .sheet(isPresented: $showAbout) {
                 aboutSheet
             }
@@ -794,7 +794,7 @@ struct ContentView: View {
                 }
                 .disabled(!displayOn)
                 .allowsHitTesting(displayOn)
-                .opacity(displayOn ? 1 : 0.35)
+                .opacity(displayOn ? 1 : 0.35).id(displayOn)
                 Spacer()
                 Button {
                     showLockScreen = false
