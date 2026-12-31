@@ -58,11 +58,7 @@ struct CompassAttributes: ActivityAttributes {
 @main
 struct CompassWidgetBundle: WidgetBundle {
     var body: some Widget {
-        if #available(iOS 18.0, *) {
-            CompassLiveActivity18()
-        } else {
-            CompassLiveActivity()
-        }
+        CompassLiveActivity()
     }
 }
 
@@ -93,7 +89,12 @@ struct MediumLockView: View {
 
 @available(iOS 16.1, *)
 struct CompassLiveActivity: Widget {
-    var body: some WidgetConfiguration { config }
+    var body: some WidgetConfiguration {
+        if #available(iOS 18.0, *) {
+            return config.supplementalActivityFamilies([.medium])
+        }
+        return config
+    }
     var config: some WidgetConfiguration {
         ActivityConfiguration(for: CompassAttributes.self) { context in
             Group { if #available(iOS 18.0, *) { MediumLockView(context: context) } else { LockView(context: context) } }
