@@ -631,6 +631,7 @@ struct CV7: View {
     @State private var showQuakeSMS = false
     @State private var showQuakeOffWarning = false
     @State private var showWeatherNotify = false
+    @StateObject private var quakeFlash = SOSFlash()
     private func saveEmergencyContacts() { UserDefaults.standard.set(emergencyContacts, forKey: "quake.emergencyContacts") }
     private var quakeSMSText: String {
         let quake = (UserDefaults.standard.string(forKey: "quake.island") ?? "").replacingOccurrences(of: "距你", with: "距我")
@@ -1021,7 +1022,9 @@ Text(lang.lang == .zh ? "地震经纬度：北纬" + String(format: "%.2f", User
 TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
-Button { showQuakeAlert = false;
+FlashlightSOSButton(lang: lang, flash: quakeFlash);
+Button { quakeFlash.stop();
+showQuakeAlert = false;
 QuakeSound.shared.stop();
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
 UNUserNotificationCenter.current().removeAllPendingNotificationRequests();
@@ -1034,7 +1037,7 @@ if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四�
 UserDefaults.standard.set(Array(qh.prefix(50)), forKey: "quakeRecords") };
 UserDefaults.standard.set("", forKey: "quake.island");
 CM7.shared.pushIsland(force: true);
-MN7.shared.resumeSpeakingAfterQuake() } label: { Text(lang.lang == .zh ? "知道了" : "OK").frame(width:240,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) } }
+MN7.shared.resumeSpeakingAfterQuake() } label: { Text(lang.lang == .zh ? "知道了" : "OK").frame(width:240,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.sheet(isPresented: $showQuakeSMS) { QuakeSMSView(recipients: emergencyContacts.compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: quakeSMSText) }.onDisappear { quakeFlash.stop() } }
         .fullScreenCover(isPresented: $showWeatherNotify) { WeatherNotifyPage(lang: lang) }
         .fullScreenCover(isPresented: $showEmergencyContacts) { ZStack { LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();
 VStack(spacing: 14) { HStack { Text(lang.lang == .zh ? "紧急联系人" : "Emergency Contacts").font(.system(size:20, weight:.bold)).foregroundColor(.white);
@@ -1417,6 +1420,40 @@ var body: some View {
                         .contentShape(RoundedRectangle(cornerRadius: 28))
                 }.buttonStyle(.plain)
                 .fullScreenCover(isPresented: $showSOS) { SOSPage(lang: lang) }
+                Button {
+                    UserDefaults.standard.set(
+                        true,
+                        forKey: "shelter.pending"
+                    )
+                    NotificationCenter.default.post(
+                        name: Notification.Name("shelterShowMap"),
+                        object: nil
+                    )
+                } label: {
+                    HStack {
+                        Spacer()
+                        Image(systemName: "house.fill")
+                        Text(
+                            lang.lang == .zh
+                                ? "地震后避难所"
+                                : "Earthquake shelters"
+                        )
+                        .font(.system(size: 24, weight: .bold))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                    .foregroundColor(.white)
+                    .padding(.vertical, 18)
+                    .padding(.horizontal, 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 28)
+                            .fill(Color.green)
+                    )
+                    .contentShape(
+                        RoundedRectangle(cornerRadius: 28)
+                    )
+                }
+                .buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) { ZStack { Image(systemName: "shield.fill").font(.system(size: 30)).foregroundColor(.red); Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "地震避险要点" : "Safety").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Spacer(); Button { showSafetyDetail.toggle() } label: { HStack(spacing: 4) { Text(lang.lang == .zh ? "查看详情" : "Details"); Image(systemName: "chevron.right") }.font(.system(size: 17)).foregroundColor(.gray).contentShape(Rectangle()) }.buttonStyle(.plain) }
                     HStack(spacing: 8) {
@@ -1473,21 +1510,240 @@ Button { showOffWarning=false } label: { Text(lang.lang == .zh ? "否" : "No").f
         }
     }
 }
-struct SOSPage: View { @ObservedObject var lang: LanguageManager; @Environment(\.presentationMode) var presentationMode; @State private var showSMS = false
-    var body: some View { ZStack { Color(red: 0.75, green: 0, blue: 0).ignoresSafeArea(); VStack(spacing: 24) {
-        Text(lang.lang == .zh ? "紧急求救" : "Emergency").font(.system(size: 36, weight: .bold)).foregroundColor(.white)
-        ZStack { Circle().fill(Color.white).frame(width: 200, height: 200); Text("SOS").font(.system(size: 64, weight: .bold)).foregroundColor(.red) }
-        Text(lang.lang == .zh ? "点下面发位置给家人" : "Send your location to family").font(.system(size: 20)).foregroundColor(.white)
-        Text(CM7.shared.place).foregroundColor(.white)
-        Button { if MFMessageComposeViewController.canSendText() { showSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(maxWidth: .infinity).padding(.vertical, 18).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size: 20, weight: .bold)).foregroundColor(.white).background(Capsule().fill(Color.green)).contentShape(Capsule()).padding(.horizontal, 30)
-        Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.buttonStyle(.plain).padding(.horizontal, 30)
+// SOS 闪光灯求救：按摩尔斯电码 ··· －－－ ··· 循环闪烁后置闪光灯。
+// 没有闪光灯的设备只闪屏幕上的 SOS 圆圈。关闭页面或点停止都会熄灯。
+final class SOSFlash: ObservableObject {
+    @Published var isOn = false
+    @Published var isLit = false
+    private var work: DispatchWorkItem?
+    private var index = 0
+    // (亮/灭, 秒)：短闪 0.2、长闪 0.6、间隔 0.2、字母间隔 0.6、循环间隔 1.4
+    private let pattern: [(Bool, Double)] = [
+        (true, 0.2), (false, 0.2), (true, 0.2), (false, 0.2), (true, 0.2), (false, 0.6),
+        (true, 0.6), (false, 0.2), (true, 0.6), (false, 0.2), (true, 0.6), (false, 0.6),
+        (true, 0.2), (false, 0.2), (true, 0.2), (false, 0.2), (true, 0.2), (false, 1.4)
+    ]
+
+    func toggle() {
+        if isOn {
+            stop()
+        } else {
+            start()
+        }
+    }
+
+    func start() {
+        guard !isOn else { return }
+        isOn = true
+        index = 0
+        UIApplication.shared.isIdleTimerDisabled = true
+        step()
+    }
+
+    func stop() {
+        isOn = false
+        work?.cancel()
+        work = nil
+        setTorch(false)
+        isLit = false
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func step() {
+        guard isOn else { return }
+        let item = pattern[index % pattern.count]
+        index += 1
+        setTorch(item.0)
+        isLit = item.0
+        let next = DispatchWorkItem { [weak self] in
+            self?.step()
+        }
+        work = next
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + item.1,
+            execute: next
+        )
+    }
+
+    private func setTorch(_ on: Bool) {
+        guard let device = AVCaptureDevice.default(for: .video) else {
+            return
+        }
+        guard device.hasTorch else { return }
+        do {
+            try device.lockForConfiguration()
+            device.torchMode = on ? .on : .off
+            device.unlockForConfiguration()
+        } catch {
+        }
+    }
+
+    deinit {
+        work?.cancel()
+        setTorch(false)
+    }
+}
+
+// 地震预警页共用闪光灯求救按钮，和 SOS 页同一套闪烁。
+struct FlashlightSOSButton: View {
+    @ObservedObject var lang: LanguageManager
+    @ObservedObject var flash: SOSFlash
+
+    var body: some View {
+        Button {
+            flash.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                Image(
+                    systemName: flash.isOn
+                        ? "flashlight.on.fill"
+                        : "flashlight.off.fill"
+                )
+                Text(buttonTitle)
+            }
+            .frame(width: 280, height: 56)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 20, weight: .bold))
+        .foregroundColor(.white)
+        .frame(width: 280, height: 56)
+        .background(Capsule().fill(Color.orange))
+        .contentShape(Capsule())
+    }
+
+    var buttonTitle: String {
+        if flash.isOn {
+            return lang.lang == .zh
+                ? "停止闪光灯求救"
+                : "Stop flashlight SOS"
+        }
+        return lang.lang == .zh
+            ? "闪光灯求救"
+            : "Flashlight SOS"
+    }
+}
+
+struct SOSPage: View {
+    @ObservedObject var lang: LanguageManager
+    @Environment(\.presentationMode) var presentationMode
+    @State private var showSMS = false
+    @StateObject private var flash = SOSFlash()
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.75, green: 0, blue: 0).ignoresSafeArea()
+            VStack(spacing: 24) {
+                Text(lang.lang == .zh ? "紧急求救" : "Emergency")
+                    .font(.system(size: 36, weight: .bold))
+                    .foregroundColor(.white)
+                ZStack {
+                    Circle()
+                        .fill(flash.isLit ? Color.yellow : Color.white)
+                        .frame(width: 200, height: 200)
+                    Text("SOS")
+                        .font(.system(size: 64, weight: .bold))
+                        .foregroundColor(.red)
+                }
+                .onDisappear {
+                    flash.stop()
+                }
+                Text(
+                    lang.lang == .zh
+                        ? "点下面发位置给家人"
+                        : "Send your location to family"
+                )
+                .font(.system(size: 20))
+                .foregroundColor(.white)
+                Text(CM7.shared.place)
+                    .foregroundColor(.white)
+                Button {
+                    if MFMessageComposeViewController.canSendText() {
+                        showSMS = true
+                    }
+                } label: {
+                    Text(lang.lang == .zh ? "发送短信给家人" : "Text family")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+                .background(Capsule().fill(Color.green))
+                .contentShape(Capsule())
+                .padding(.horizontal, 30)
+                flashButton
+                if flash.isOn {
+                    Text(
+                        lang.lang == .zh
+                            ? "闪光灯正按 SOS 闪烁：··· －－－ ···"
+                            : "Flashing SOS: ··· −−− ···"
+                    )
+                    .font(.system(size: 16))
+                    .foregroundColor(.white)
+                }
+                Button {
+                    flash.stop()
+                    presentationMode.wrappedValue.dismiss()
+                } label: {
+                    Text(lang.lang == .zh ? "关闭" : "Close")
+                        .font(.headline)
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(Capsule().fill(Color.white))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 30)
     }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("SOS Emergency!\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) } }
 }
+extension SOSPage {
+    var flashButton: some View {
+        Button {
+            flash.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: flashButtonIcon)
+                Text(flashButtonTitle)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 20, weight: .bold))
+        .foregroundColor(.white)
+        .background(Capsule().fill(Color.orange))
+        .contentShape(Capsule())
+        .padding(.horizontal, 30)
+    }
+
+    var flashButtonIcon: String {
+        return flash.isOn
+            ? "flashlight.on.fill"
+            : "flashlight.off.fill"
+    }
+
+    var flashButtonTitle: String {
+        if flash.isOn {
+            return lang.lang == .zh
+                ? "停止闪光灯求救"
+                : "Stop flashlight SOS"
+        }
+        return lang.lang == .zh
+            ? "闪光灯求救"
+            : "Flashlight SOS"
+    }
+}
+
 struct QuakeAlertPage: View {
     @ObservedObject var lang: LanguageManager
     @Binding var countdown: Int
     @Binding var showAlert: Bool
     @State private var showSMS = false
+    @StateObject private var flash = SOSFlash()
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     var body: some View {
         ZStack {
@@ -1501,7 +1757,9 @@ struct QuakeAlertPage: View {
                 TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) }
                 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button { showSMS = true } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
+                FlashlightSOSButton(lang: lang, flash: flash)
                 Button {
+                    flash.stop()
                     showAlert = false
                     QuakeSound.shared.stop()
                     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -1512,7 +1770,7 @@ struct QuakeAlertPage: View {
                 .buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule())
             }
             .frame(maxWidth: .infinity, alignment: .center)
-        }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
+        }.onDisappear { flash.stop() }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
     }
 }
 struct EmergencyContactsPage: View {

@@ -25,7 +25,9 @@ targets:
         NSLocationWhenInUseUsageDescription: 用于显示 GPS 经纬度、地图定位、导航和记录行动轨迹
         NSMotionUsageDescription: 用于指南针水平仪和气压
         NSHealthShareUsageDescription: 用于在行动轨迹中显示步数
-        NSCameraUsageDescription: 用于轨迹拍照打点
+        NSCameraUsageDescription: 用于轨迹拍照打点和停车拍照
+        NSPhotoLibraryAddUsageDescription: 用于把拍照打点和停车照片保存到相册
+        NSPhotoLibraryUsageDescription: 用于选择照片
         NSMicrophoneUsageDescription: 用于地图听写搜索地点
         NSSpeechRecognitionUsageDescription: 用于把你说出的地点转成搜索文字
         NSLocationAlwaysAndWhenInUseUsageDescription: 用于后台更新指南针灵动岛、导航和记录行动轨迹
@@ -135,6 +137,12 @@ targets:
           $PB -c "Add :NSMicrophoneUsageDescription string 用于地图听写搜索地点" "$APP/Info.plist"
           $PB -c "Delete :NSSpeechRecognitionUsageDescription" "$APP/Info.plist" 2>/dev/null || true
           $PB -c "Add :NSSpeechRecognitionUsageDescription string 用于把你说出的地点转成搜索文字" "$APP/Info.plist"
+          $PB -c "Delete :NSCameraUsageDescription" "$APP/Info.plist" 2>/dev/null || true
+          $PB -c "Add :NSCameraUsageDescription string 用于轨迹拍照打点和停车拍照" "$APP/Info.plist"
+          $PB -c "Delete :NSPhotoLibraryAddUsageDescription" "$APP/Info.plist" 2>/dev/null || true
+          $PB -c "Add :NSPhotoLibraryAddUsageDescription string 用于把拍照打点和停车照片保存到相册" "$APP/Info.plist"
+          $PB -c "Delete :NSPhotoLibraryUsageDescription" "$APP/Info.plist" 2>/dev/null || true
+          $PB -c "Add :NSPhotoLibraryUsageDescription string 用于选择照片" "$APP/Info.plist"
           $PB -c "Delete :NSAppTransportSecurity" "$APP/Info.plist" 2>/dev/null || true
           $PB -c "Add :NSAppTransportSecurity dict" "$APP/Info.plist"
           $PB -c "Add :NSAppTransportSecurity:NSExceptionDomains dict" "$APP/Info.plist"

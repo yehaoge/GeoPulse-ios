@@ -656,6 +656,21 @@ struct ContentView: View {
             for d in [0.0,0.3,1.0] { DispatchQueue.main.asyncAfter(deadline: .now()+d) { UIApplication.shared.windows.forEach { hideTabBars($0) } } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: Notification.Name("shelterShowMap")
+            )
+        ) { _ in
+            selectedTab = 3
+            DispatchQueue.main.asyncAfter(
+                deadline: .now() + 0.4
+            ) {
+                NotificationCenter.default.post(
+                    name: Notification.Name("shelterSearch"),
+                    object: nil
+                )
+            }
+        }
         .onChange(of: selectedTab) { t in
             updateTabTitles()
             AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait
