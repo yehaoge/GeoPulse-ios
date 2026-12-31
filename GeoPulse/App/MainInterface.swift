@@ -503,15 +503,42 @@ struct SP7: View {
         .minimumScaleFactor(0.75)
     }
 }
+// 导航时隐藏系统悬浮菜单：SwiftUI 每次更新都会重置 UITabBar.isHidden，
+// 所以在 updateUIView 里每次都重新设置；结束导航 hidden 变 false 自动恢复。
+// 非全面屏（假菜单机型）系统标签栏始终隐藏，只显示假菜单。
+private struct TabBarHider: UIViewRepresentable {
+    var hidden: Bool
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        let fakeMenuDevice = UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0
+        let shouldHide = hidden || fakeMenuDevice
+        DispatchQueue.main.async {
+            func apply(_ view: UIView) {
+                if let bar = view as? UITabBar {
+                    bar.isHidden = shouldHide
+                }
+                for sub in view.subviews { apply(sub) }
+            }
+            for window in UIApplication.shared.windows { apply(window) }
+        }
+    }
+}
 // 第一次显示时才创建地图，不依赖 selectedTab
 private struct LazyMapTab: View {
     @ObservedObject var lang: LanguageManager
+    @ObservedObject private var navMgr = MN7.shared
     @State private var opened = false
     var body: some View {
         ZStack {
             Color(UIColor.systemBackground).ignoresSafeArea()
             if opened { MP7(lang: lang) }
         }
+        // toolbar 隐藏必须声明在标签页内容内部，加在 TabView 外层不生效
+        .modifier(TabBarHidden(hidden: navMgr.navigating))
         .onAppear {
             opened = true
             AppDelegate.mask = .allButUpsideDown
@@ -616,13 +643,13 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
             LazyMapTab(lang: lang)
             .tag(3)
-                .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
             settingsView.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
-        }.modifier(TabBarHidden(hidden: navMgr.navigating)); if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
+        }
+        .background(TabBarHider(hidden: navMgr.navigating))
+        if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         
-        .modifier(TabBarHidden(hidden: navMgr.navigating))
         .onReceive(lang.objectWillChange) { _ in updateTabTitles() }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
@@ -667,7 +694,7 @@ struct ContentView: View {
                 return
             }
             let latest = tag.replacingOccurrences(of: "v", with: "")
-            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.3"
+            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.5"
             let a = latest.split(separator: ".").map { Int($0) ?? 0 }
             let b = current.split(separator: ".").map { Int($0) ?? 0 }
             var newer = false
@@ -765,7 +792,7 @@ private struct SettingsView: View {
                         HStack(spacing: 12) {
                             Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(lang.t(.title)); Text((lang.lang == .zh ? "版本号：" : "Version: ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.gray)
+                                Text(lang.t(.title)); Text((lang.lang == .zh ? "版本号：" : "Version: ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.5")).foregroundColor(.gray)
                             }
                         }
                         Divider()

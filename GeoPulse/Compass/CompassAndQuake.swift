@@ -407,7 +407,7 @@ struct UpdatePageView: View {
             VStack(spacing: 16) {
                 ZStack { Circle().fill(Color.white.opacity(0.18)).frame(width: 84, height: 84); Circle().stroke(Color.white.opacity(0.45), lineWidth: 1).frame(width: 84, height: 84); Image(systemName: "arrow.down.circle.fill").font(.system(size: 44)).foregroundColor(.white) }
                 Text((zh ? "发现新版本 " : "New version ") + version).font(.system(size: 26, weight: .bold)).foregroundColor(.white)
-                Text((zh ? "当前版本 " : "Current version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.white.opacity(0.8))
+                Text((zh ? "当前版本 " : "Current version ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.5")).foregroundColor(.white.opacity(0.8))
                 ScrollView { Text(notes).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.16))).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.4), lineWidth: 1))
                 Link(destination: URL(string: link)!) { Text(zh ? "更新" : "Update").font(.headline).foregroundColor(Color(red: 0.0, green: 0.3, blue: 0.9)).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.92))) }

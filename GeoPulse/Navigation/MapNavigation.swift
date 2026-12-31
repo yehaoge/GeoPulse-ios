@@ -77,6 +77,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var pressureHpa = 0.0
     @Published var steps = 0
     @Published var heartRateBpm = 0
+    @Published var healthAuthFailed = false
     @Published var avgHeartRateBpm = 0
     @Published var maxHeartRateBpm = 0
     private let healthStore = HKHealthStore()
@@ -238,8 +239,9 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             toShare: [],
             read: [heartType, stepType]
         ) { [weak self] success, _ in
-            guard success else { return }
             DispatchQueue.main.async {
+                self?.healthAuthFailed = !success
+                guard success else { return }
                 self?.healthAuthorized = true
                 self?.refreshHealthData()
             }
@@ -965,6 +967,8 @@ struct MapTapView: UIViewRepresentable {
         if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; context.coordinator.suppressHeadingUntil = Date().addingTimeInterval(1.2); let span = region.span.latitudeDelta > 0 ? region.span : MKCoordinateSpan(latitudeDelta: min(map.region.span.latitudeDelta, 0.03), longitudeDelta: min(map.region.span.longitudeDelta, 0.03)); map.setRegion(MKCoordinateRegion(center: region.center, span: span), animated: true) }
         if context.coordinator.lastRecenterID != recenterID {
             context.coordinator.lastRecenterID = recenterID
+            context.coordinator.previewToken += 1
+            context.coordinator.suppressHeadingUntil = .distantPast
             if navigating {
                 let center = map.userLocation.coordinate
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
@@ -974,18 +978,76 @@ struct MapTapView: UIViewRepresentable {
         if context.coordinator.lastOverviewID != overviewID {
             context.coordinator.lastOverviewID = overviewID
             if navigating, let route = route {
+                // 手动预览期间暂停方向拉回定位，不然预览会被立刻冲掉。
+                context.coordinator.previewToken += 1
+                context.coordinator.suppressHeadingUntil =
+                    Date().addingTimeInterval(2.8)
                 map.setUserTrackingMode(.none, animated: false)
-                map.setVisibleMapRect(route.polyline.boundingMapRect, edgePadding: UIEdgeInsets(top: 190, left: 45, bottom: 230, right: 45), animated: true)
+                map.setVisibleMapRect(
+                    route.polyline.boundingMapRect,
+                    edgePadding: UIEdgeInsets(
+                        top: 190, left: 45, bottom: 230, right: 45
+                    ),
+                    animated: true
+                )
             }
         }
         if context.coordinator.lastNavigating != navigating {
             context.coordinator.lastNavigating = navigating
-            map.showsUserLocation = false; map.showsUserLocation = true
+            map.showsUserLocation = false
+            map.showsUserLocation = true
+            context.coordinator.didStartPreview = false
             if navigating {
-                if let route = route { map.setVisibleMapRect(route.polyline.boundingMapRect, edgePadding: UIEdgeInsets(top: 190, left: 45, bottom: 230, right: 45), animated: true); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { let center = map.userLocation.coordinate; if center.latitude != 0 || center.longitude != 0 { map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: navHeading), animated: true) } } }
                 map.setUserTrackingMode(.none, animated: false)
             } else {
+                context.coordinator.previewToken += 1
+                context.coordinator.suppressHeadingUntil = .distantPast
                 map.setUserTrackingMode(.none, animated: true)
+            }
+        }
+        // 开始导航时路线是异步算出来的，navigating 先变 true、route 后到，
+        // 所以全路线预览要等 route 真正出现时才做，只做一次。
+        // 重新规划不重复预览。预览期间暂停方向更新拉回定位，
+        // 2.5 秒后自动回到自己的定位，和高德一样。
+        if navigating, let route = route,
+           !context.coordinator.didStartPreview {
+            context.coordinator.didStartPreview = true
+            context.coordinator.previewToken += 1
+            let token = context.coordinator.previewToken
+            context.coordinator.suppressHeadingUntil =
+                Date().addingTimeInterval(2.8)
+            map.setUserTrackingMode(.none, animated: false)
+            map.setVisibleMapRect(
+                route.polyline.boundingMapRect,
+                edgePadding: UIEdgeInsets(
+                    top: 190, left: 45, bottom: 230, right: 45
+                ),
+                animated: true
+            )
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                [weak map, weak coordinator = context.coordinator] in
+                guard let map, let coordinator,
+                      coordinator.previewToken == token,
+                      coordinator.parent.navigating else {
+                    return
+                }
+                let center = map.userLocation.coordinate
+                guard center.latitude.isFinite,
+                      center.longitude.isFinite,
+                      center.latitude != 0 || center.longitude != 0 else {
+                    return
+                }
+                coordinator.suppressHeadingUntil = .distantPast
+                let heading = coordinator.parent.navHeading
+                map.setCamera(
+                    MKMapCamera(
+                        lookingAtCenter: center,
+                        fromDistance: 600,
+                        pitch: 60,
+                        heading: heading.isFinite ? heading : 0
+                    ),
+                    animated: true
+                )
             }
         }
         if false && abs(context.coordinator.lastHeading - navHeading) > 2 {
@@ -1012,6 +1074,8 @@ struct MapTapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
+        var didStartPreview = false
+        var previewToken = 0
         var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
@@ -1287,6 +1351,35 @@ struct MapCompassSpeedBadge: View {
         }
         .onReceive(CM7.shared.$heading) { heading = $0 }
         .onReceive(CM7.shared.$speedKmh) { speedKmh = $0 }
+    }
+}
+struct NavCompassDial: View {
+    let zh: Bool
+    let compact: Bool
+    @State private var heading: Double = CM7.shared.heading
+
+    private var directionText: String {
+        let names = zh
+            ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]
+            : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((heading + 22.5) / 45) % 8
+        return names[index]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: "location.north.fill")
+                .font(.system(size: compact ? 20 : 24, weight: .bold))
+                .foregroundColor(.blue)
+                .rotationEffect(.degrees(-heading))
+            Text(directionText)
+                .font(.caption)
+                .foregroundColor(.black)
+        }
+        .frame(width: compact ? 56 : 76, height: compact ? 56 : 76)
+        .background(Circle().fill(.ultraThinMaterial))
+        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+        .onReceive(CM7.shared.$heading) { heading = $0 }
     }
 }
 struct MP7: View {
@@ -1863,7 +1956,7 @@ struct MP7: View {
                                             Label(
                                                 trackRecorder.heartRateBpm > 0
                                                     ? "\(trackRecorder.heartRateBpm) bpm"
-                                                    : (zh ? "心率 --" : "Heart --"),
+                                                    : (trackRecorder.healthAuthFailed ? (zh ? "心率未授权" : "Heart no auth") : (zh ? "心率 --" : "Heart --")),
                                                 systemImage: "heart.fill"
                                             )
                                             .foregroundColor(.red)
@@ -2149,22 +2242,9 @@ struct MP7: View {
                     }
                     HStack {
                         Button { navRecenterID += 1 } label: {
-                            ZStack {
-                                Circle().fill(Color(red: 0.10, green: 0.38, blue: 0.42).opacity(0.88))
-                                ZStack {
-                                    ForEach(0..<12, id: \.self) { i in
-                                        Rectangle().fill(Color.white.opacity(i % 3 == 0 ? 0.95 : 0.65)).frame(width: 2, height: i % 3 == 0 ? 9 : 6).offset(y: navCompact ? -21 : -29).rotationEffect(.degrees(Double(i * 30)))
-                                    }
-                                    Image(systemName: "triangle.fill").font(.system(size: 10, weight: .bold)).foregroundColor(.red).offset(y: navCompact ? -22 : -30)
-                                }
-                                .rotationEffect(.degrees(-navManager.headingDegrees))
-                                Text((zh ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])[Int((navManager.headingDegrees + 22.5) / 45) % 8]).font(.system(size: navCompact ? 18 : 24, weight: .semibold)).foregroundColor(.white)
-                            }
-                            .frame(width: navCompact ? 56 : 76, height: navCompact ? 56 : 76)
-                            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
-                            .shadow(color: Color.black.opacity(0.22), radius: 10, x: 0, y: 4)
+                            NavCompassDial(zh: zh, compact: navCompact)
                         }
-                        .accessibilityLabel(zh ? "方向 \((["北", "东北", "东", "东南", "南", "西南", "西", "西北"])[Int((navManager.headingDegrees + 22.5) / 45) % 8])" : "Direction")
+                        .accessibilityLabel(zh ? "方向" : "Direction")
                         Spacer()
                             VStack(spacing: 0) {
                                 Text("\(Int(navManager.currentSpeedKmh.rounded()))").font(.system(size: navCompact ? 26 : 36, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
