@@ -2507,7 +2507,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         if parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) {
             let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return
+            sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)); return
         }
         openAddPlace(mode: isHome ? 1 : 2)
     }
@@ -4187,7 +4187,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         guard parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) else { return }
         let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-        sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0))
+        sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
     }
     func encodePlace(_ item: MapSearchResult) -> String { "\(item.latitude)|\(item.longitude)|\(item.name)" }
     func decodePlace(_ value: String) -> MapSearchResult? {
@@ -4201,6 +4201,7 @@ struct MP7: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if toastText == text { toastText = "" } }
     }
     func openPlace(_ item: MapSearchResult, moveMap: Bool = true) {
+        quakeInfo = ""
         markedDetail = false
         selectedPlace = item
         searchFocused = false; sheetLevel = 1
