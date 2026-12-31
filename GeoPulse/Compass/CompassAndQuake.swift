@@ -544,12 +544,12 @@ struct UpdatePageView: View {
     let version: String
     let notes: String
     let link: String
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.presentationMode) private var presentationMode
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.0, green: 0.45, blue: 1.0), Color(red: 0.05, green: 0.65, blue: 1.0), Color(red: 0.45, green: 0.85, blue: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
             Circle().fill(Color.white.opacity(0.14)).frame(width: 280, height: 280).offset(x: 150, y: -320)
-            Circle().fill(Color.cyan.opacity(0.18)).frame(width: 220, height: 220).offset(x: -160, y: 300)
+            Circle().fill(Color(red: 0.0, green: 0.78, blue: 0.85).opacity(0.18)).frame(width: 220, height: 220).offset(x: -160, y: 300)
             VStack(spacing: 16) {
                 ZStack { Circle().fill(Color.white.opacity(0.18)).frame(width: 84, height: 84); Circle().stroke(Color.white.opacity(0.45), lineWidth: 1).frame(width: 84, height: 84); Image(systemName: "arrow.down.circle.fill").font(.system(size: 44)).foregroundColor(.white) }
                 Text((zh ? "发现新版本 " : "New version ") + version).font(.system(size: 26, weight: .bold)).foregroundColor(.white)
@@ -557,7 +557,7 @@ struct UpdatePageView: View {
                 ScrollView { Text(notes).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(18).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.16))).overlay(RoundedRectangle(cornerRadius: 24).stroke(Color.white.opacity(0.4), lineWidth: 1))
                 Link(destination: URL(string: link)!) { Text(zh ? "更新" : "Update").font(.headline).foregroundColor(Color(red: 0.0, green: 0.3, blue: 0.9)).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.92))) }
-                Button { dismiss() } label: { Text(zh ? "关闭" : "Close").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.18))).overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1)) }
+                Button { presentationMode.wrappedValue.dismiss() } label: { Text(zh ? "关闭" : "Close").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white.opacity(0.18))).overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1)) }
             }
             .padding(24)
         }
@@ -797,7 +797,7 @@ DispatchQueue.main.async { quakeItems = items + extra;
                         Button { showQuakeDistance = true } label: { Image(systemName: "gearshape.fill").foregroundColor(.yellow).multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).frame(width: 34) }
                         Text(lang.lang == .zh ? "地震预警" : "Quake Alert").font(.system(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(1).fixedSize(horizontal: true, vertical: false).offset(x: 0)
                         Spacer()
-                        Toggle("", isOn: Binding(get: { quakeAlert }, set: { value in if value { quakeAlert = true } else { showQuakeOffWarning = true } })).labelsHidden().tint(.red).scaleEffect(1.0)
+                        Toggle("", isOn: Binding(get: { quakeAlert }, set: { value in if value { quakeAlert = true } else { showQuakeOffWarning = true } })).labelsHidden().accentColor(.red).scaleEffect(1.0)
                     }
                     HStack(spacing: 6) {
                         Button(lang.lang == .zh ? "模拟" : "Test") { QuakeSound.shared.stop(); quakeCountdown = 20; UserDefaults.standard.set("四川雅安 5.3级 距你320公里", forKey: "quake.island"); UserDefaults.standard.set(20, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + 20, forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false,forKey:"quake.arrivedPosted"); UserDefaults.standard.set(false,forKey:"quake.arrivedNotified"); showQuakeAlert = true; postQuakeNotification("四川雅安 5.3级 距你320公里", 20); CM7.shared.pushIsland(force: true); MN7.shared.stopSpeakingForQuake();  quakeAlertText = "四川雅安 5.3级 距你320公里 \(quakeCountdown)秒后到达 地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" }.font(.system(size: 15, weight: .semibold)).foregroundColor(.yellow).offset(x: 0)
@@ -870,7 +870,7 @@ DispatchQueue.main.async { quakeItems = items + extra;
                         if let galaxy = galaxy {
                             Image(systemName: "sparkles").font(.system(size: 24)).foregroundColor(Color(red: 0.75, green: 0.9, blue: 1.0)).offset(y: -118).rotationEffect(.degrees(galaxy.az))
                         }
-                    }.rotationEffect(.degrees(-compass.heading)).animation(nil, value: compass.heading)
+                    }.rotationEffect(.degrees(-compass.heading)).compatAnimation(nil, value: compass.heading)
                     if targetHeading != nil && abs(hd7) > 0.5 {
                         Path { p in
                             p.addArc(center: CGPoint(x: 140, y: 140), radius: 117, startAngle: .degrees(-90), endAngle: .degrees(-90 + hd7), clockwise: hd7 < 0)
@@ -890,9 +890,9 @@ DispatchQueue.main.async { quakeItems = items + extra;
                 .onTapGesture {
                     if targetHeading == nil { targetHeading = compass.heading } else { targetHeading = nil }
                 }
-                Text("\(Int(compass.heading))°").font(.system(size: 56, weight: .semibold)).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .center).animation(nil, value: compass.heading)
+                Text("\(Int(compass.heading))°").font(.system(size: 56, weight: .semibold)).foregroundColor(.white).frame(maxWidth: .infinity, alignment: .center).compatAnimation(nil, value: compass.heading)
                 ZStack {
-                    VStack(spacing: 10) { Text(direction).font(.system(size: 23, weight: .semibold)).foregroundColor(.white).animation(nil, value: compass.heading).animation(nil, value: direction); Text((tubeLevel ? abs(ta7) : compass.tiltAngle) < 0.5 ? (lang.lang == .zh ? (tubeLevel && tv8 ? "已垂直" : "已水平") : (tubeLevel && tv8 ? "Vertical" : "Level")) : (lang.lang == .zh ? "倾角 \(String(format: "%.1f", tubeLevel ? abs(ta7) : compass.tiltAngle))°" : "Tilt \(String(format: "%.1f", tubeLevel ? abs(ta7) : compass.tiltAngle))°")).font(.system(size: 23, weight: .semibold)).foregroundColor((tubeLevel ? abs(ta7) : compass.tiltAngle) < 0.5 ? .green : .white) }
+                    VStack(spacing: 10) { Text(direction).font(.system(size: 23, weight: .semibold)).foregroundColor(.white).compatAnimation(nil, value: compass.heading).compatAnimation(nil, value: direction); Text((tubeLevel ? abs(ta7) : compass.tiltAngle) < 0.5 ? (lang.lang == .zh ? (tubeLevel && tv8 ? "已垂直" : "已水平") : (tubeLevel && tv8 ? "Vertical" : "Level")) : (lang.lang == .zh ? "倾角 \(String(format: "%.1f", tubeLevel ? abs(ta7) : compass.tiltAngle))°" : "Tilt \(String(format: "%.1f", tubeLevel ? abs(ta7) : compass.tiltAngle))°")).font(.system(size: 23, weight: .semibold)).foregroundColor((tubeLevel ? abs(ta7) : compass.tiltAngle) < 0.5 ? .green : .white) }
                     HStack { Spacer(); HStack(spacing: 0) {
                         Button { tubeLevel = false } label: { Text(lang.lang == .zh ? "牛眼" : "Bull").font(.system(size: 13, weight: .semibold)).foregroundColor(tubeLevel ? .white : .black).frame(width: 52, height: 28).background(tubeLevel ? Color.clear : Color.white).clipShape(Capsule()) }
                         Button { tubeLevel = true } label: { Text(lang.lang == .zh ? "管式" : "Tube").font(.system(size: 13, weight: .semibold)).foregroundColor(tubeLevel ? .black : .white).frame(width: 52, height: 28).background(tubeLevel ? Color.white : Color.clear).clipShape(Capsule()) }
@@ -1019,7 +1019,7 @@ Text(lang.lang == .zh ? "地震预警" : "Earthquake Alert").font(.system(size: 
 Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal,16);
 Text(lang.lang == .zh ? "地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里" : "Depth: " + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + " km").foregroundColor(.white);
 Text(lang.lang == .zh ? "地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) : "Epicenter: " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + ", " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
-TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
+QuakeCountdownText(lang: lang);
 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
 FlashlightSOSButton(lang: lang, flash: quakeFlash);
@@ -1112,7 +1112,7 @@ struct WeatherNotifyPage: View {
             Spacer()
             Toggle("", isOn: isOn)
                 .labelsHidden()
-                .tint(.orange)
+                .accentColor(.orange)
                 .disabled(!master)
                 .opacity(master ? 1 : 0.4)
         }
@@ -1153,7 +1153,7 @@ struct WeatherNotifyPage: View {
                     Spacer()
                     Toggle("", isOn: $master)
                         .labelsHidden()
-                        .tint(.orange)
+                        .accentColor(.orange)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -1161,7 +1161,7 @@ struct WeatherNotifyPage: View {
                 .padding(.horizontal)
                 ScrollView {
                     VStack(spacing: 10) {
-                        row(icon: "tropicalstorm", color: .cyan,
+                        row(icon: compatSymbol("tropicalstorm", "cloud.bolt.rain.fill"), color: Color(red: 0.0, green: 0.78, blue: 0.85),
                             titleZh: "台风通知", titleEn: "Typhoon",
                             detailZh: "台风天气或阵风达到 89 公里/时提醒",
                             detailEn: "Typhoon weather or gusts reaching 89 km/h",
@@ -1176,7 +1176,7 @@ struct WeatherNotifyPage: View {
                             detailZh: "雷阵雨、打雷时提醒",
                             detailEn: "Thunderstorms and lightning",
                             isOn: $lightning)
-                        row(icon: "aqi.medium", color: .orange,
+                        row(icon: compatSymbol("aqi.medium", "wind"), color: .orange,
                             titleZh: "空气通知", titleEn: "Air Quality",
                             detailZh: "空气质量达到 150 时提醒，当前 \(compass.aqi >= 0 ? String(Int(compass.aqi.rounded())) : "--")",
                             detailEn: "When AQI reaches 150, now \(compass.aqi >= 0 ? String(Int(compass.aqi.rounded())) : "--")",
@@ -1245,7 +1245,7 @@ struct MetricTapBounce<Content: View>: View {
     }
 }
 struct TabBarHidden: ViewModifier { var hidden: Bool; func body(content: Content) -> some View { if #available(iOS 16.0, *) { content.toolbar(hidden ? .hidden : .visible, for: .tabBar) } else { content } } }
-struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String] = ["fuelpump.fill", "fork.knife", "bag.fill", "cup.and.saucer.fill", "takeoutbag.and.cup.and.straw.fill", "storefront.fill", "desktopcomputer", "cart.fill"]; let colors: [Color] = [.blue, .orange, .yellow, .brown, .orange, .green, .pink, .yellow]; Image(systemName: icons[i]).foregroundColor(colors[i]).frame(width: 34) } }
+struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String] = ["fuelpump.fill", "fork.knife", "bag.fill", "cup.and.saucer.fill", compatSymbol("takeoutbag.and.cup.and.straw.fill", "bag.fill"), "storefront.fill", "desktopcomputer", "cart.fill"]; let colors: [Color] = [.blue, .orange, .yellow, Color(red: 0.64, green: 0.42, blue: 0.25), .orange, .green, .pink, .yellow]; Image(systemName: icons[i]).foregroundColor(colors[i]).frame(width: 34) } }
 struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
@@ -1283,40 +1283,156 @@ var list: [String] = [];
 for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { list.append("\(loc)  \(mag)级\n震源深度\(depth)公里\n北纬\(lat) 东经\(lon)\n\(time)|\(lat)|\(lon)") } };
 DispatchQueue.main.async { items = list } }.resume() };
 private var cardBG: some View { RoundedRectangle(cornerRadius: 24).fill(Color(red: 1, green: 0.93, blue: 0.93).opacity(0.96)) }
+// TimelineView needs iOS 15; a one-second timer drives the same
+// countdown text on iOS 14.
+struct QuakeCountdownText: View {
+    @ObservedObject var lang: LanguageManager
+    @State private var now = Date()
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    init(lang: LanguageManager) {
+        _lang = ObservedObject(wrappedValue: lang)
+    }
+
+    var body: some View {
+        let end = UserDefaults.standard.double(forKey: "quake.end")
+        let c = max(0, Int(ceil(end - now.timeIntervalSince1970)))
+        Text(countdownText(c))
+            .font(.system(size: 40, weight: .bold))
+            .foregroundColor(.yellow)
+            .multilineTextAlignment(.center)
+            .monospacedDigit()
+            .frame(maxWidth: .infinity, alignment: .center)
+            .compatAnimation(nil, value: c)
+            .onReceive(timer) { date in
+                now = date
+            }
+    }
+
+    private func countdownText(_ c: Int) -> String {
+        if c > 0 {
+            return lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival"
+        }
+        return lang.lang == .zh ? "地震波已到达" : "Wave arrived"
+    }
+}
+// Canvas needs iOS 15; the same pictograms are drawn with Shape
+// paths so they also render on iOS 14.
 private struct SafetyGlyph: View {
     let kind: String
     var body: some View {
-        Canvas { ctx, size in
-            let c = Color(red: 0.62, green: 0.03, blue: 0.06)
-            func poly(_ pts: [(CGFloat, CGFloat)], _ color: Color) {
-                var p = Path(); p.move(to: CGPoint(x: pts[0].0, y: pts[0].1))
-                for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
-                p.closeSubpath(); ctx.fill(p, with: .color(color))
-            }
-            func circ(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ color: Color) { ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color)) }
-            func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) { ctx.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(color)) }
-            if kind == "勿慌乱" {
-                circ(43, 15, 7, c)
-                poly([(38,20),(24,28),(16,44),(16,52),(28,52),(30,40),(38,34),(44,44),(44,52),(52,52),(52,36),(44,24)], c)
-                poly([(24,30),(12,42),(18,47),(30,36)], c)
-            } else if kind == "先躲避" {
-                rect(42, 8, 14, 46, c)
-                circ(24, 14, 6, c)
-                poly([(22,20),(14,34),(20,38),(26,28),(34,34),(40,30),(30,20)], c)
-                poly([(20,36),(8,50),(14,54),(26,42),(30,52),(38,52),(32,36)], c)
-            } else if kind == "后撤离" {
-                rect(14, 8, 10, 46, c); rect(14, 8, 34, 9, c); rect(40, 8, 8, 46, c)
-                circ(34, 26, 5, c)
-                poly([(32,31),(26,44),(30,47),(35,38),(38,48),(43,48),(38,31)], c)
-            } else {
-                var p = Path()
-                p.move(to: CGPoint(x: 31, y: 6)); p.addLine(to: CGPoint(x: 50, y: 13)); p.addLine(to: CGPoint(x: 50, y: 30))
-                p.addQuadCurve(to: CGPoint(x: 31, y: 56), control: CGPoint(x: 50, y: 48))
-                p.addQuadCurve(to: CGPoint(x: 12, y: 30), control: CGPoint(x: 12, y: 48))
-                p.addLine(to: CGPoint(x: 12, y: 13)); p.closeSubpath(); ctx.fill(p, with: .color(c))
-                rect(28, 20, 6, 20, .white); rect(21, 27, 20, 6, .white)
-            }
-        }.frame(width: 62, height: 62)
+        ZStack {
+            SafetyGlyphShape(kind: kind, crossOnly: false)
+                .fill(Color(red: 0.62, green: 0.03, blue: 0.06))
+            SafetyGlyphShape(kind: kind, crossOnly: true)
+                .fill(Color.white)
+        }
+        .frame(width: 62, height: 62)
+    }
+}
+
+private struct SafetyGlyphShape: Shape {
+    let kind: String
+    let crossOnly: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        if crossOnly {
+            addCross(to: &path)
+            return path
+        }
+        if kind == "勿慌乱" {
+            addCircle(to: &path, x: 43, y: 15, r: 7)
+            addPolygon(to: &path, points: [
+                (38, 20), (24, 28), (16, 44), (16, 52),
+                (28, 52), (30, 40), (38, 34), (44, 44),
+                (44, 52), (52, 52), (52, 36), (44, 24)
+            ])
+            addPolygon(to: &path, points: [
+                (24, 30), (12, 42), (18, 47), (30, 36)
+            ])
+        } else if kind == "先躲避" {
+            addRect(to: &path, x: 42, y: 8, w: 14, h: 46)
+            addCircle(to: &path, x: 24, y: 14, r: 6)
+            addPolygon(to: &path, points: [
+                (22, 20), (14, 34), (20, 38), (26, 28),
+                (34, 34), (40, 30), (30, 20)
+            ])
+            addPolygon(to: &path, points: [
+                (20, 36), (8, 50), (14, 54), (26, 42),
+                (30, 52), (38, 52), (32, 36)
+            ])
+        } else if kind == "后撤离" {
+            addRect(to: &path, x: 14, y: 8, w: 10, h: 46)
+            addRect(to: &path, x: 14, y: 8, w: 34, h: 9)
+            addRect(to: &path, x: 40, y: 8, w: 8, h: 46)
+            addCircle(to: &path, x: 34, y: 26, r: 5)
+            addPolygon(to: &path, points: [
+                (32, 31), (26, 44), (30, 47), (35, 38),
+                (38, 48), (43, 48), (38, 31)
+            ])
+        } else {
+            addShield(to: &path)
+        }
+        return path
+    }
+
+    private func addCross(to path: inout Path) {
+        let knownKinds = ["勿慌乱", "先躲避", "后撤离"]
+        if knownKinds.contains(kind) {
+            return
+        }
+        addRect(to: &path, x: 28, y: 20, w: 6, h: 20)
+        addRect(to: &path, x: 21, y: 27, w: 20, h: 6)
+    }
+
+    private func addShield(to path: inout Path) {
+        path.move(to: CGPoint(x: 31, y: 6))
+        path.addLine(to: CGPoint(x: 50, y: 13))
+        path.addLine(to: CGPoint(x: 50, y: 30))
+        path.addQuadCurve(
+            to: CGPoint(x: 31, y: 56),
+            control: CGPoint(x: 50, y: 48)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: 12, y: 30),
+            control: CGPoint(x: 12, y: 48)
+        )
+        path.addLine(to: CGPoint(x: 12, y: 13))
+        path.closeSubpath()
+    }
+
+    private func addPolygon(
+        to path: inout Path,
+        points: [(CGFloat, CGFloat)]
+    ) {
+        guard let first = points.first else { return }
+        path.move(to: CGPoint(x: first.0, y: first.1))
+        for point in points.dropFirst() {
+            path.addLine(to: CGPoint(x: point.0, y: point.1))
+        }
+        path.closeSubpath()
+    }
+
+    private func addCircle(
+        to path: inout Path,
+        x: CGFloat,
+        y: CGFloat,
+        r: CGFloat
+    ) {
+        path.addEllipse(
+            in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+        )
+    }
+
+    private func addRect(
+        to path: inout Path,
+        x: CGFloat,
+        y: CGFloat,
+        w: CGFloat,
+        h: CGFloat
+    ) {
+        path.addRect(CGRect(x: x, y: y, width: w, height: h))
     }
 }
 private func safetyIcon(_ icon: String, _ text: String, _ label: String) -> some View {
@@ -1359,7 +1475,7 @@ var body: some View {
                         HStack(spacing: 6) { Image(systemName: "antenna.radiowaves.left.and.right"); Text(notify ? (lang.lang == .zh ? "地震预警已开启" : "Alerts on") : (lang.lang == .zh ? "地震预警已关闭" : "Alerts off")).font(.system(size: 17, weight: .bold)) }
                             .foregroundColor(.white).padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.red))
                         Spacer()
-                        Toggle("", isOn: Binding(get: { notify }, set: { v in if v { notify = true; UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } } else { showOffWarning = true } })).labelsHidden().tint(.red)
+                        Toggle("", isOn: Binding(get: { notify }, set: { v in if v { notify = true; UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in } } else { showOffWarning = true } })).labelsHidden().accentColor(.red)
                     }
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "megaphone.fill").foregroundColor(.red)
@@ -1596,8 +1712,8 @@ struct FlashlightSOSButton: View {
             HStack(spacing: 8) {
                 Image(
                     systemName: flash.isOn
-                        ? "flashlight.on.fill"
-                        : "flashlight.off.fill"
+                        ? compatSymbol("flashlight.on.fill", "lightbulb.fill")
+                        : compatSymbol("flashlight.off.fill", "lightbulb")
                 )
                 Text(buttonTitle)
             }
@@ -1722,8 +1838,8 @@ extension SOSPage {
 
     var flashButtonIcon: String {
         return flash.isOn
-            ? "flashlight.on.fill"
-            : "flashlight.off.fill"
+            ? compatSymbol("flashlight.on.fill", "lightbulb.fill")
+            : compatSymbol("flashlight.off.fill", "lightbulb")
     }
 
     var flashButtonTitle: String {
@@ -1754,7 +1870,7 @@ struct QuakeAlertPage: View {
                 Text(lang.lang == .zh ? "四川雅安 5.3级 距你320公里" : "Ya'an, Sichuan M5.3, 320 km away").font(.system(size:20, weight:.bold)).foregroundColor(.white)
                 Text(lang.lang == .zh ? "地震震源深度：10公里" : "Depth: 10 km").foregroundColor(.white)
                 Text(lang.lang == .zh ? "地震经纬度：北纬29.98 东经103.01" : "Epicenter: 29.98, 103.01").foregroundColor(.white)
-                TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) }
+                QuakeCountdownText(lang: lang)
                 Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Button { showSMS = true } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 FlashlightSOSButton(lang: lang, flash: flash)

@@ -49,7 +49,7 @@ struct ValhallaLaneService {
             )
         )
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.compatData(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw ValhallaLaneServiceError.invalidResponse
         }

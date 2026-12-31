@@ -3752,7 +3752,7 @@ final class ST7: ObservableObject {
                 req.httpMethod = "HEAD"
                 req.timeoutInterval = 3
                 let t0 = CFAbsoluteTimeGetCurrent()
-                if (try? await session.data(for: req)) != nil {
+                if (try? await session.compatData(for: req)) != nil {
                     let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000
                     if ms < best { best = ms; chosen = cand }
                 }
@@ -3771,7 +3771,7 @@ final class ST7: ObservableObject {
             if node.pingUsesHead { req.httpMethod = "HEAD" }
             let t0 = CFAbsoluteTimeGetCurrent()
             do {
-                _ = try await session.data(for: req)
+                _ = try await session.compatData(for: req)
             } catch {
                 if i == 0 { throw error }
                 failures += 1
@@ -4105,7 +4105,7 @@ final class NI7: ObservableObject {
         config.waitsForConnectivity = false
         let session = URLSession(configuration: config)
         defer { session.finishTasksAndInvalidate() }
-        return try? await session.data(for: req).0
+        return try? await session.compatData(for: req).0
     }
 
     func fetchPublicInfo() {

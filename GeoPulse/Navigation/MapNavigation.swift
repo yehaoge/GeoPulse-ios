@@ -24,22 +24,121 @@ import UserNotifications
 import HealthKit
 import Photos
 
-struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 20) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 0).background(Capsule().fill(Color.white.opacity(0.45))).background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1)).shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
+struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 20) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 0).background(Capsule().fill(Color.white.opacity(0.45))).materialBackground(in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1)).shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
 struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; let share: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }, share: { share(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
-struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; let share: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Menu { Button { share() } label: { Label("共享", systemImage: "square.and.arrow.up") }; Button(role: .destructive) { del() } label: { Label("清除", systemImage: "minus.circle") } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
+struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; let share: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Menu { Button { share() } label: { Label("共享", systemImage: "square.and.arrow.up") }; Button { del() } label: { Label("清除", systemImage: "minus.circle").foregroundColor(.red) } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
-struct SearchBar: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
+// FocusState needs iOS 15; this text field syncs focus through a
+// plain Bool binding so search focus works the same on iOS 14.
+struct FocusTextField: UIViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    @Binding var focused: Bool
+    var autocapitalizationNone = false
+    var headline = false
+    var onCommit: () -> Void = {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.placeholder = placeholder
+        field.delegate = context.coordinator
+        field.addTarget(
+            context.coordinator,
+            action: #selector(Coordinator.editingChanged(_:)),
+            for: .editingChanged
+        )
+        field.autocapitalizationType = autocapitalizationNone ? .none : .sentences
+        field.autocorrectionType = autocapitalizationNone ? .no : .default
+        field.font = headline
+            ? UIFont.systemFont(ofSize: 17, weight: .semibold)
+            : UIFont.systemFont(ofSize: 17)
+        field.textColor = .label
+        field.returnKeyType = .default
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if field.text != text {
+            field.text = text
+        }
+        if focused && !field.isFirstResponder {
+            let coordinator = context.coordinator
+            DispatchQueue.main.async {
+                if coordinator.parent.focused && !field.isFirstResponder {
+                    field.becomeFirstResponder()
+                }
+            }
+        } else if !focused && field.isFirstResponder {
+            field.resignFirstResponder()
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: FocusTextField
+
+        init(_ parent: FocusTextField) {
+            self.parent = parent
+        }
+
+        @objc func editingChanged(_ field: UITextField) {
+            parent.text = field.text ?? ""
+        }
+
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            if !parent.focused {
+                DispatchQueue.main.async {
+                    self.parent.focused = true
+                }
+            }
+        }
+
+        func textFieldDidEndEditing(_ field: UITextField) {
+            if parent.focused {
+                DispatchQueue.main.async {
+                    self.parent.focused = false
+                }
+            }
+        }
+
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            parent.onCommit()
+            return true
+        }
+    }
+}
+struct SearchBar: View { let zh: Bool; @Binding var query: String; @Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
 struct PinActions: View { let zh: Bool; let route: ()->Void; let nav: ()->Void; let save: ()->Void; let share: ()->Void; let nearby: ()->Void; var body: some View { HStack(spacing: 8) { Button { route() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nav() } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { save() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { share() } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) } } }}
 struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
-struct SearchField: View { let zh: Bool; @Binding var query: String; @FocusState.Binding var focused: Bool; let onCommit: ()->Void; var body: some View { TextField(zh ? "搜索地点或经纬度" : "Search place or coordinates", text: $query, onCommit: onCommit).focused($focused).autocapitalization(.none).disableAutocorrection(true) } }
+struct SearchField: View {
+    let zh: Bool
+    @Binding var query: String
+    @Binding var focused: Bool
+    let onCommit: () -> Void
+    var body: some View {
+        FocusTextField(
+            placeholder: zh ? "搜索地点或经纬度" : "Search place or coordinates",
+            text: $query,
+            focused: $focused,
+            autocapitalizationNone: true,
+            onCommit: onCommit
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: 22)
+    }
+}
 struct SearchIcon: View { var body: some View { Image(systemName: "magnifyingglass").foregroundColor(.gray) } }
 struct CloseSearchButton: View { let action: ()->Void; var body: some View { Button(action: action) { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 38, height: 38).background(Circle().fill(Color.gray.opacity(0.14))) } } }
 struct FavoritesList: View { let favorites: [String]; let zh: Bool; let onTap: (String)->Void; let onDelete: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in HStack(spacing: 12) { Button { onTap(item) } label: { FavoriteRow(item: item) }; Button { onDelete(item) } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }; Image(systemName: "chevron.right").foregroundColor(.gray) }.padding(.vertical, 10); if item != favorites.last { Divider().padding(.leading, 42) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct FavoriteRow: View { let item: String; var body: some View { HStack(spacing: 12) { Image(systemName: "star.circle.fill").font(.system(size: 30)).foregroundColor(.orange); Text(item).font(.headline).foregroundColor(.primary); Spacer() } } }
 //
 //  GeoPulse.swift
-//  网络测速 / Speed Test（单文件版，iOS 15+，中文 / English）
+//  网络测速 / Speed Test（单文件版，iOS 14+，中文 / English）
 //
 //  使用方法：
 //  1. Xcode 新建 iOS App（Interface: SwiftUI, Language: Swift）
@@ -1347,7 +1446,7 @@ struct MapTapView: UIViewRepresentable {
                 let id = "camlight"; var v = mapView.dequeueReusableAnnotationView(withIdentifier: id)
                 if v == nil { v = MKAnnotationView(annotation: annotation, reuseIdentifier: id); v?.frame = CGRect(x: 0, y: 0, width: 34, height: 34); v?.layer.cornerRadius = 17; v?.layer.borderWidth = 2.5; v?.layer.borderColor = UIColor.white.cgColor; let iv = UIImageView(frame: CGRect(x: 6, y: 6, width: 22, height: 22)); iv.tintColor = .white; iv.contentMode = .scaleAspectFit; iv.tag = 7; v?.addSubview(iv) }
                 v?.annotation = annotation; v?.backgroundColor = annotation.title == "light" ? .systemGreen : (annotation.title == "parking" ? .systemBlue : (annotation.title == "services" ? .systemOrange : .systemRed))
-                (v?.viewWithTag(7) as? UIImageView)?.image = UIImage(systemName: annotation.title == "light" ? "trafficlight.fill" : (annotation.title == "parking" ? "p.square.fill" : (annotation.title == "services" ? "fuelpump.fill" : "video.fill")))
+                (v?.viewWithTag(7) as? UIImageView)?.image = UIImage(systemName: annotation.title == "light" ? compatSymbol("trafficlight.fill", "exclamationmark.circle.fill") : (annotation.title == "parking" ? "p.square.fill" : (annotation.title == "services" ? "fuelpump.fill" : "video.fill")))
                 v?.displayPriority = .required; return v
             }
             let id = "标记"; var view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
@@ -1513,7 +1612,7 @@ struct MapCompassSpeedBadge: View {
                     .foregroundColor(.black)
             }
             .frame(width: 72, height: 72)
-            .background(Circle().fill(.ultraThinMaterial))
+            .materialBackground(in: Circle())
             .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
             VStack(spacing: 0) {
                 Text("\(Int(speedKmh.rounded()))")
@@ -1524,7 +1623,7 @@ struct MapCompassSpeedBadge: View {
                     .foregroundColor(.gray)
             }
             .frame(width: 72, height: 72)
-            .background(Circle().fill(.ultraThinMaterial))
+            .materialBackground(in: Circle())
             .overlay(Circle().stroke(Color.blue, lineWidth: 3))
             .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
         }
@@ -1556,7 +1655,7 @@ struct NavCompassDial: View {
                 .foregroundColor(.black)
         }
         .frame(width: compact ? 56 : 76, height: compact ? 56 : 76)
-        .background(Circle().fill(.ultraThinMaterial))
+        .materialBackground(in: Circle())
         .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
         .onReceive(CM7.shared.$heading) { heading = $0 }
     }
@@ -1596,7 +1695,7 @@ struct MP7: View {
     @State private var sheetLevel = 0
     @State private var sheetDragHeight: CGFloat? = nil
     @State private var sheetDragStartHeight: CGFloat = 104
-    @FocusState private var searchFocused: Bool
+    @State private var searchFocused = false
     private let compass = CM7.shared
     @State private var homePlace = UserDefaults.standard.string(forKey: "mapHomePlace") ?? ""
     @State private var workPlace = UserDefaults.standard.string(forKey: "mapWorkPlace") ?? ""
@@ -1607,7 +1706,7 @@ struct MP7: View {
     @State private var workDriveText = ""
     @State private var addQuery = ""
     @State private var addResults: [MapSearchResult] = []
-    @FocusState private var addFocused: Bool
+    @State private var addFocused = false
     @State private var schoolPlace = UserDefaults.standard.string(forKey: "mapSchoolPlace") ?? ""
     @State private var selectedAddResult: MapSearchResult? = nil
     @State private var detailLabel = ""
@@ -1657,8 +1756,8 @@ struct MP7: View {
     @State private var guideAddResults: [MapSearchResult] = []
     @State private var deleteGuideIndex = -1
     @State private var showDeleteGuide = false
-    @FocusState private var nameFocused: Bool
-    @FocusState private var newGuideFocused: Bool
+    @State private var nameFocused = false
+    @State private var newGuideFocused = false
     @State private var lastViewed = UserDefaults.standard.string(forKey: "mapLastViewed") ?? ""
     @State private var placeNote = ""
     @State private var placeDriveText = ""
@@ -1941,7 +2040,7 @@ struct MP7: View {
                 }
                 .padding(.horizontal, 18).padding(.vertical, 13)
                 .background(Capsule().fill(Color.white.opacity(0.92)))
-                .background(.ultraThinMaterial, in: Capsule())
+                .materialBackground(in: Capsule())
                 .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 8)
@@ -1952,11 +2051,11 @@ struct MP7: View {
             mapNavPanel
             mapRoutePanel
         }
-        .animation(.easeInOut(duration: 0.25), value: showModes)
-        .animation(.easeInOut(duration: 0.25), value: showNavigation)
-        .animation(.easeInOut(duration: 0.25), value: navManager.navigating)
-        .animation(.easeInOut(duration: 0.25), value: showNavPanel)
-        .animation(.easeInOut(duration: 0.25), value: dictation.listening)
+        .compatAnimation(.easeInOut(duration: 0.25), value: showModes)
+        .compatAnimation(.easeInOut(duration: 0.25), value: showNavigation)
+        .compatAnimation(.easeInOut(duration: 0.25), value: navManager.navigating)
+        .compatAnimation(.easeInOut(duration: 0.25), value: showNavPanel)
+        .compatAnimation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -2063,8 +2162,8 @@ struct MP7: View {
                     detailBottomBar(item)
                 }
                 .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
-                .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
+                .materialBackground(in: RoundedRectangle(cornerRadius: 36))
+                .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                 .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
                 .frame(width: mapLandscape ? (guideDragWidth ?? guideSheetWidth) : nil, alignment: .leading)
                     .frame(maxWidth: mapLandscape ? nil : .infinity, maxHeight: mapLandscape ? .infinity : (guideDragHeight ?? guideSheetHeight), alignment: .bottom)
@@ -2083,8 +2182,8 @@ struct MP7: View {
                     Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
                     guideDetailContent
                     .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 36))
-                    .overlay(alignment: .top) { Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8) }
+                    .materialBackground(in: RoundedRectangle(cornerRadius: 36))
+                    .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                     .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
                     .simultaneousGesture(DragGesture(minimumDistance: 6)
                         .onChanged { value in
@@ -2127,8 +2226,14 @@ struct MP7: View {
                     Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { showNameDialog = false; nameFocused = false }
                     VStack(spacing: 16) {
                         Text(nameAction == 3 ? (zh ? "命名此指南" : "Name this guide") : (zh ? "命名此位置" : "Name this place")).font(.headline).foregroundColor(.black)
-                        TextField(zh ? "名称" : "Name", text: $nameText, onCommit: { confirmNameDialog() })
-                            .focused($nameFocused)
+                        FocusTextField(
+                            placeholder: zh ? "名称" : "Name",
+                            text: $nameText,
+                            focused: $nameFocused,
+                            onCommit: { confirmNameDialog() }
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
                             .padding(.horizontal, 16).padding(.vertical, 13)
                             .background(Capsule().fill(Color.gray.opacity(0.16)))
                         HStack(spacing: 14) {
@@ -2194,7 +2299,7 @@ struct MP7: View {
                     }
                     .padding(mapLandscape ? 14 : 20)
                     .background(RoundedRectangle(cornerRadius: 34).fill(LinearGradient(colors: [Color.white.opacity(0.86), Color(red: 0.88, green: 0.96, blue: 0.92).opacity(0.82), Color(red: 0.86, green: 0.93, blue: 1).opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34))
+                    .materialBackground(in: RoundedRectangle(cornerRadius: 34))
                     .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                     .frame(maxWidth: mapLandscape ? 560 : nil)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -2245,7 +2350,7 @@ struct MP7: View {
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(Capsule().fill(Color.white.opacity(0.78)))
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .materialBackground(in: Capsule())
                         .overlay(Capsule().stroke(Color.white.opacity(0.55), lineWidth: 1))
                     }
                     .contentShape(Rectangle())
@@ -2333,7 +2438,7 @@ struct MP7: View {
                                         .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in if homePlace.isEmpty { openAddPlace(mode: 1) } else { unpinTarget = 1 } })
                                         Button { tapSavedPlace(isHome: false) } label: {
                                             VStack(spacing: 8) {
-                                                Image(systemName: "briefcase.fill").font(.system(size: 38)).foregroundColor(workPlace.isEmpty ? .blue : .white).frame(width: 92, height: 92).background(Circle().fill(workPlace.isEmpty ? Color.blue.opacity(0.14) : Color.brown))
+                                                Image(systemName: "briefcase.fill").font(.system(size: 38)).foregroundColor(workPlace.isEmpty ? .blue : .white).frame(width: 92, height: 92).background(Circle().fill(workPlace.isEmpty ? Color.blue.opacity(0.14) : Color(red: 0.64, green: 0.42, blue: 0.25)))
                                                 Text(zh ? "工作" : "Work").font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
                                                 Text(workPlace.isEmpty ? (zh ? "添加" : "Add") : (workDriveText.isEmpty ? placeDistanceText(workPlace) : workDriveText)).font(.caption).foregroundColor(workPlace.isEmpty ? .blue : .gray).lineLimit(1)
                                             }
@@ -2342,7 +2447,7 @@ struct MP7: View {
                                         if !schoolPlace.isEmpty {
                                             Button { tapPinnedPlace(schoolPlace) } label: {
                                                 VStack(spacing: 8) {
-                                                    Image(systemName: "graduationcap.fill").font(.system(size: 36)).foregroundColor(.white).frame(width: 82, height: 82).background(Circle().fill(Color.brown))
+                                                    Image(systemName: "graduationcap.fill").font(.system(size: 36)).foregroundColor(.white).frame(width: 82, height: 82).background(Circle().fill(Color(red: 0.64, green: 0.42, blue: 0.25)))
                                                     Text(savedPlaceName(schoolPlace)).font(.headline).foregroundColor(.primary).lineLimit(1).frame(width: 92)
                                                     Text(placeDistanceText(schoolPlace)).font(.caption).foregroundColor(.gray)
                                                 }
@@ -2497,7 +2602,7 @@ struct MP7: View {
                                         } label: {
                                             Label(
                                                 zh ? "停车找车" : "Find my car",
-                                                systemImage: "parkingsign.circle.fill"
+                                                systemImage: compatSymbol("parkingsign.circle.fill", "p.circle.fill")
                                             )
                                             .font(.headline)
                                             .frame(maxWidth: .infinity)
@@ -2532,13 +2637,34 @@ struct MP7: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchFocused ? .bottomLeading : .leading) : .bottom)
             }
             .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
-            .animation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
+            .compatAnimation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
             .onChange(of: searchFocused) { focused in if focused { sheetLevel = 2; showHistory = true } else { showHistory = false } }
             .onChange(of: query) { _ in if searchFocused { searchLive() } }
-            .confirmationDialog(zh ? "置顶地点" : "Pinned place", isPresented: Binding(get: { unpinTarget != 0 }, set: { if !$0 { unpinTarget = 0 } })) {
-                Button(zh ? "编辑详细信息" : "Edit details") { let t = unpinTarget; unpinTarget = 0; openAddPlace(mode: t) }
-                Button(zh ? "取消置顶" : "Unpin", role: .destructive) { if unpinTarget == 1 { homePlace = ""; homeDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapHomePlace") } else if unpinTarget == 2 { workPlace = ""; workDriveText = ""; UserDefaults.standard.removeObject(forKey: "mapWorkPlace") }; unpinTarget = 0; showToast(zh ? "已取消置顶" : "Unpinned") }
-                Button(zh ? "取消" : "Cancel", role: .cancel) { unpinTarget = 0 }
+            .actionSheet(isPresented: Binding(get: { unpinTarget != 0 }, set: { if !$0 { unpinTarget = 0 } })) {
+                ActionSheet(
+                    title: Text(zh ? "置顶地点" : "Pinned place"),
+                    buttons: [
+                        .default(Text(zh ? "编辑详细信息" : "Edit details")) {
+                            let t = unpinTarget
+                            unpinTarget = 0
+                            openAddPlace(mode: t)
+                        },
+                        .destructive(Text(zh ? "取消置顶" : "Unpin")) {
+                            if unpinTarget == 1 {
+                                homePlace = ""
+                                homeDriveText = ""
+                                UserDefaults.standard.removeObject(forKey: "mapHomePlace")
+                            } else if unpinTarget == 2 {
+                                workPlace = ""
+                                workDriveText = ""
+                                UserDefaults.standard.removeObject(forKey: "mapWorkPlace")
+                            }
+                            unpinTarget = 0
+                            showToast(zh ? "已取消置顶" : "Unpinned")
+                        },
+                        .cancel(Text(zh ? "取消" : "Cancel")) { unpinTarget = 0 }
+                    ]
+                )
             }
             }
         })
@@ -2557,9 +2683,15 @@ struct MP7: View {
                     }
                     HStack(spacing: 10) {
                         SearchIcon()
-                        TextField(zh ? "搜索地点" : "Search places", text: $addQuery, onCommit: searchAddPlaces)
-                            .focused($addFocused)
-                            .autocapitalization(.none).disableAutocorrection(true)
+                        FocusTextField(
+                            placeholder: zh ? "搜索地点" : "Search places",
+                            text: $addQuery,
+                            focused: $addFocused,
+                            autocapitalizationNone: true,
+                            onCommit: searchAddPlaces
+                        )
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
                         Button { if dictation.listening && dictationTarget == 1 { dictation.stop(finish: true) } else { startDictation(target: 1) } } label: { Image(systemName: "mic.fill").font(.headline).foregroundColor(dictation.listening && dictationTarget == 1 ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(dictation.listening && dictationTarget == 1 ? Color.blue : Color.clear)) }
                         .accessibilityLabel(zh ? "听写搜索" : "Dictate search")
                         if !addQuery.isEmpty {
@@ -2637,7 +2769,7 @@ struct MP7: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(zh ? "标签" : "Label").font(.subheadline).foregroundColor(.gray)
                         HStack(spacing: 12) {
-                            Image(systemName: detailType == 1 ? "house.fill" : (detailType == 2 ? "briefcase.fill" : (detailType == 3 ? "graduationcap.fill" : "mappin.circle.fill"))).font(.system(size: 34)).foregroundColor(detailType == 1 ? Color(red: 0.05, green: 0.65, blue: 0.85) : (detailType == 0 ? .red : .brown))
+                            Image(systemName: detailType == 1 ? "house.fill" : (detailType == 2 ? "briefcase.fill" : (detailType == 3 ? "graduationcap.fill" : "mappin.circle.fill"))).font(.system(size: 34)).foregroundColor(detailType == 1 ? Color(red: 0.05, green: 0.65, blue: 0.85) : (detailType == 0 ? .red : Color(red: 0.64, green: 0.42, blue: 0.25)))
                             TextField(zh ? "标签" : "Label", text: $detailLabel).font(.headline)
                         }
                         .padding(14)
@@ -2655,7 +2787,7 @@ struct MP7: View {
                             ForEach(0..<4, id: \.self) { i in
                                 Button { detailType = i } label: {
                                     HStack(spacing: 14) {
-                                        Image(systemName: ["mappin.circle.fill", "house.fill", "briefcase.fill", "graduationcap.fill"][i]).font(.system(size: 32)).foregroundColor([Color.red, Color(red: 0.05, green: 0.65, blue: 0.85), Color.brown, Color.brown][i])
+                                        Image(systemName: ["mappin.circle.fill", "house.fill", "briefcase.fill", "graduationcap.fill"][i]).font(.system(size: 32)).foregroundColor([Color.red, Color(red: 0.05, green: 0.65, blue: 0.85), Color(red: 0.64, green: 0.42, blue: 0.25), Color(red: 0.64, green: 0.42, blue: 0.25)][i])
                                         Text([zh ? "地点" : "Place", zh ? "我的家" : "My home", zh ? "我的工作地点" : "My work", zh ? "我的学校" : "My school"][i]).font(.headline).foregroundColor(.primary)
                                         Spacer()
                                         if detailType == i { Image(systemName: "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.blue) }
@@ -3266,7 +3398,7 @@ struct MP7: View {
                 HStack {
                     Label(
                         zh ? "停车找车" : "Find my car",
-                        systemImage: "parkingsign.circle.fill"
+                        systemImage: compatSymbol("parkingsign.circle.fill", "p.circle.fill")
                     )
                     .font(.title2.weight(.bold))
                     Spacer()
@@ -3322,7 +3454,7 @@ struct MP7: View {
                 } label: {
                     Label(
                         zh ? "保存当前停车位置" : "Save parking spot here",
-                        systemImage: "parkingsign.circle.fill"
+                        systemImage: compatSymbol("parkingsign.circle.fill", "p.circle.fill")
                     )
                     .font(.headline)
                     .foregroundColor(.white)
@@ -3365,7 +3497,7 @@ struct MP7: View {
                                 .fill(Color.green)
                         )
                     }
-                    Button(role: .destructive) {
+                    Button {
                         clearParkingSpot()
                     } label: {
                         Label(
@@ -3373,6 +3505,7 @@ struct MP7: View {
                             systemImage: "trash"
                         )
                         .font(.headline)
+                        .foregroundColor(.red)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
                         .background(
@@ -3892,7 +4025,7 @@ struct MP7: View {
             Image(systemName: "square.and.arrow.up")
                 .font(.headline).foregroundColor(.black)
                 .frame(width: 48, height: 48)
-                .background(Circle().fill(.ultraThinMaterial))
+                .materialBackground(in: Circle())
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
         }
     }
@@ -3993,15 +4126,24 @@ struct MP7: View {
         }, more: {
             showPlaceMore = true
         })
-        .confirmationDialog(item.name, isPresented: $showPlaceMore, titleVisibility: .visible) {
-            Button(zh ? "驾车" : "Drive") { navTransport = 0; showNavigation = true }
-            Button(zh ? "添加到指南" : "Add to guide") { openAddToPlace(0) }
-            Button(zh ? "常用" : "Favorites") { toggleCommonGuide(item) }
-            Button(zh ? "置顶" : "Pin") { isPinned(item) ? removePinnedPlace(item) : addPinnedPlace(item) }
-            Button(zh ? "共享" : "Share") { message = item.name + "\n" + item.subtitle; showShare = true }
-            Button(zh ? "报告问题" : "Report") { message = item.name + "\n" + item.subtitle; showShare = true }
-            Button(zh ? "从地点删除" : "Remove", role: .destructive) { searchHistory.removeAll { $0 == item.name }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory"); selectedPlace = nil }
-            Button(zh ? "取消" : "Cancel", role: .cancel) { }
+        .actionSheet(isPresented: $showPlaceMore) {
+            ActionSheet(
+                title: Text(item.name),
+                buttons: [
+                    .default(Text(zh ? "驾车" : "Drive")) { navTransport = 0; showNavigation = true },
+                    .default(Text(zh ? "添加到指南" : "Add to guide")) { openAddToPlace(0) },
+                    .default(Text(zh ? "常用" : "Favorites")) { toggleCommonGuide(item) },
+                    .default(Text(zh ? "置顶" : "Pin")) { isPinned(item) ? removePinnedPlace(item) : addPinnedPlace(item) },
+                    .default(Text(zh ? "共享" : "Share")) { message = item.name + "\n" + item.subtitle; showShare = true },
+                    .default(Text(zh ? "报告问题" : "Report")) { message = item.name + "\n" + item.subtitle; showShare = true },
+                    .destructive(Text(zh ? "从地点删除" : "Remove")) {
+                        searchHistory.removeAll { $0 == item.name }
+                        UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory")
+                        selectedPlace = nil
+                    },
+                    .cancel(Text(zh ? "取消" : "Cancel"))
+                ]
+            )
         }
     }
     private func reportPlaceButton(_ item: MapSearchResult) -> some View {
@@ -4238,8 +4380,8 @@ struct MP7: View {
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.black)
                 .frame(width: 56, height: 56)
-                .background(Circle().fill(.ultraThinMaterial))
-                .background(.ultraThinMaterial, in: Circle())
+                .materialBackground(in: Circle())
+                .materialBackground(in: Circle())
                 .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
         }
         .padding(.trailing, mapLandscape ? 0 : 26)
@@ -4298,7 +4440,7 @@ struct MP7: View {
                 .font(.headline)
                 .foregroundColor(.black)
                 .frame(width: size, height: size)
-                .background(Circle().fill(.ultraThinMaterial))
+                .materialBackground(in: Circle())
                 .shadow(
                     color: shadow ? Color.black.opacity(0.10) : Color.clear,
                     radius: shadow ? 8 : 0,
@@ -4459,8 +4601,8 @@ struct MP7: View {
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.black)
                     .frame(width: 56, height: 56)
-                    .background(Circle().fill(.ultraThinMaterial))
-                    .background(.ultraThinMaterial, in: Circle())
+                    .materialBackground(in: Circle())
+                    .materialBackground(in: Circle())
                     .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
             }
         }
@@ -4515,7 +4657,7 @@ struct MP7: View {
         .padding(.horizontal, 22)
         .padding(.vertical, 3)
         .background(Capsule().fill(Color.white.opacity(0.45)))
-        .background(.ultraThinMaterial, in: Capsule())
+        .materialBackground(in: Capsule())
         .overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1))
         .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5)
         .padding(.bottom, 14)
@@ -4846,9 +4988,14 @@ struct MP7: View {
                         .fill(Color.gray.opacity(0.12))
                 )
             VStack(alignment: .leading, spacing: 2) {
-                TextField(zh ? "列表" : "List", text: $newGuideName)
-                    .font(.headline)
-                    .focused($newGuideFocused)
+                FocusTextField(
+                    placeholder: zh ? "列表" : "List",
+                    text: $newGuideName,
+                    focused: $newGuideFocused,
+                    headline: true
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
                 Text(newGuidePlaceCountText)
                     .font(.subheadline)
                     .foregroundColor(.gray)
@@ -5007,7 +5154,7 @@ struct MP7: View {
                 .font(.headline)
                 .foregroundColor(.black)
                 .frame(width: 48, height: 48)
-                .background(Circle().fill(.ultraThinMaterial))
+                .materialBackground(in: Circle())
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
         }
         .accessibilityLabel(zh ? "关闭" : "Close")
@@ -5055,7 +5202,7 @@ struct MP7: View {
                     Spacer()
                 }
             }
-            Menu { Button { message = viewed.name + "\n" + String(format: "%.6f, %.6f", viewed.latitude, viewed.longitude); showShare = true } label: { Label(zh ? "共享" : "Share", systemImage: "square.and.arrow.up") }; Button(role: .destructive) { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Label(zh ? "清除" : "Clear", systemImage: "minus.circle") } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
+            Menu { Button { message = viewed.name + "\n" + String(format: "%.6f, %.6f", viewed.latitude, viewed.longitude); showShare = true } label: { Label(zh ? "共享" : "Share", systemImage: "square.and.arrow.up") }; Button { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Label(zh ? "清除" : "Clear", systemImage: "minus.circle").foregroundColor(.red) } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
         }
         .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
     }
@@ -5095,7 +5242,7 @@ struct MP7: View {
                 }
                 Button { nameText = histTitle; trackRenameIndex = index; nameAction = 4; showNameDialog = true } label: { Label(zh ? "改名" : "Rename", systemImage: "pencil") }
                 Button { message = trackRecorder.gpx(index); showShare = true } label: { Label(zh ? "分享 GPX" : "Share GPX", systemImage: "square.and.arrow.up") }
-                Button(role: .destructive) { trackRecorder.deleteHistory(index) } label: { Label(zh ? "删除" : "Delete", systemImage: "trash") }
+                Button { trackRecorder.deleteHistory(index) } label: { Label(zh ? "删除" : "Delete", systemImage: "trash").foregroundColor(.red) }
             } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
         }.padding(14).background(RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: [Color(red: 0, green: 0.35, blue: 0.24), Color(red: 0, green: 0.67, blue: 0.43)], startPoint: .topLeading, endPoint: .bottomTrailing)))
     }

@@ -97,7 +97,7 @@ struct GaugeView: View {
                     style: StrokeStyle(lineWidth: 24, lineCap: .round)
                 )
                 .rotationEffect(.degrees(135))
-                .animation(.easeOut(duration: 0.3), value: fraction)
+                .compatAnimation(.easeOut(duration: 0.3), value: fraction)
 
             ForEach(tickLabels.indices, id: \.self) { idx in
                 let tick = tickLabels[idx]
@@ -113,7 +113,7 @@ struct GaugeView: View {
                 .fill(Color(red: 0.13, green: 0.15, blue: 0.22))
                 .frame(width: 26, height: 190)
                 .rotationEffect(.degrees(-135 + 270 * max(0, min(1, fraction))))
-                .animation(.easeOut(duration: 0.3), value: fraction)
+                .compatAnimation(.easeOut(duration: 0.3), value: fraction)
             Circle()
                 .fill(Color(red: 0.13, green: 0.15, blue: 0.22))
                 .frame(width: 30, height: 30)
@@ -214,9 +214,36 @@ struct FrostedSheetBackground: ViewModifier {
         }
     }
 }
+private struct KeyboardDoneToolbar: ViewModifier {
+    let title: String
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 15.0, *) {
+            content.toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button {
+                        UIApplication.shared.sendAction(
+                            #selector(UIResponder.resignFirstResponder),
+                            to: nil,
+                            from: nil,
+                            for: nil
+                        )
+                    } label: {
+                        Text(title)
+                            .foregroundColor(.black)
+                            .font(.system(size: 20, weight: .bold))
+                    }
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
 struct IQ7: View {
     @ObservedObject var lang: LanguageManager
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.presentationMode) private var presentationMode
     @State private var input: String
     @State private var querying = false
     @State private var failed = false
@@ -241,8 +268,8 @@ struct IQ7: View {
                     HStack {
                         TextField(t(.ipInputHint), text: $input)
                             .keyboardType(.numbersAndPunctuation)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
+                            .disableAutocorrection(true)
+                            .autocapitalization(.none)
                             .font(.system(.body, design: .monospaced))
                         Button { Task { await lookup() } } label: { Text(querying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)).padding(.vertical, 12).padding(.leading, 24).contentShape(Rectangle()) }
                         .disabled(querying || input.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -260,7 +287,7 @@ struct IQ7: View {
                                     Spacer()
                                     Text(result[i].1)
                                         .multilineTextAlignment(.trailing)
-                                        .textSelection(.enabled)
+                                        .compatTextSelection()
                                 }
                             }
                         }
@@ -271,7 +298,7 @@ struct IQ7: View {
                     HStack {
                         TextField(t(.phoneInputHint), text: $phoneInput)
                             .keyboardType(.phonePad)
-                            .autocorrectionDisabled()
+                            .disableAutocorrection(true)
                             .font(.system(.body, design: .monospaced))
                         Button { Task { await lq8() } } label: { Text(phoneQuerying ? t(.querying) : t(.query)).foregroundColor(.black).font(.system(size:20, weight:.bold)).padding(.vertical, 12).padding(.leading, 24).contentShape(Rectangle()) }
                         .disabled(phoneQuerying || phoneInput.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -289,7 +316,7 @@ struct IQ7: View {
                                     Spacer()
                                     Text(phoneResult[i].1)
                                         .multilineTextAlignment(.trailing)
-                                        .textSelection(.enabled)
+                                        .compatTextSelection()
                                 }
                             }
                         }
@@ -299,7 +326,7 @@ struct IQ7: View {
                 }
                 .padding()
             }
-            Button { dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.system(size: 20, weight: .bold)).foregroundColor(.white).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 18).fill(Color.blue)).padding(.horizontal).padding(.bottom, 24)
+            Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.system(size: 20, weight: .bold)).foregroundColor(.white).frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle()) }.background(RoundedRectangle(cornerRadius: 18).fill(Color.blue)).padding(.horizontal).padding(.bottom, 24)
             }
             .onAppear {
                 Task { await Self.lp7() }
@@ -312,12 +339,7 @@ struct IQ7: View {
         .navigationTitle(t(.ipQueryTitle))
         .navigationBarTitleDisplayMode(.inline)
         .navigationViewStyle(.stack)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } label: { Text(t(.done)).foregroundColor(.black).font(.system(size:20, weight:.bold)) }
-            }
-        }
+        .modifier(KeyboardDoneToolbar(title: t(.done)))
         }
         .modifier(FrostedSheetBackground())
     }
@@ -332,7 +354,7 @@ struct IQ7: View {
 
         // 在线接口优先：离线 ip2region 库会误标城市（如云浮标韶关），离线只作兜底。
         if lang.lang == .zh, let cnURL = URL(string: NCVault.f(16210, ["\(encoded)"])),
-           let (cnData, _) = try? await URLSession.shared.data(from: cnURL),
+           let (cnData, _) = try? await URLSession.shared.compatData(from: cnURL),
            let cnObj = try? JSONSerialization.jsonObject(with: cnData) as? [String: Any],
            let d = cnObj["data"] as? [String: Any],
            let country = d["country"] as? String, !country.isEmpty {
@@ -343,7 +365,7 @@ struct IQ7: View {
             rows.append((t(.ipLocation), parts.joined(separator: " · ")))
             if let isp = d["isp"] as? String, !isp.isEmpty, isp != "0" {
                 rows.append((t(.isp), isp))
-            } else if let (wData, _) = try? await URLSession.shared.data(from: url),
+            } else if let (wData, _) = try? await URLSession.shared.compatData(from: url),
                       let wObj = try? JSONSerialization.jsonObject(with: wData) as? [String: Any],
                       let org = wObj["org"] as? String {
                 let seg = org.split(separator: " ", maxSplits: 1)
@@ -368,7 +390,7 @@ struct IQ7: View {
             return
         }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
+        guard let (data, _) = try? await URLSession.shared.compatData(from: url),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               obj["ip"] != nil else {
 
@@ -443,7 +465,7 @@ struct IQ7: View {
 
             if body.hasPrefix("1"), body.count == 11,
                let usURL = URL(string: NCVault.f(16212, ["\(String(body.dropFirst()))"])),
-               let (usData, _) = try? await URLSession.shared.data(from: usURL),
+               let (usData, _) = try? await URLSession.shared.compatData(from: usURL),
                let usObj = try? JSONSerialization.jsonObject(with: usData) as? [String: Any],
                let loc = usObj["location"] as? [String: Any] {
                 var rows: [(String, String)] = [(t(.phoneNumber), number)]
@@ -481,7 +503,7 @@ struct IQ7: View {
         phoneFailed = false
         defer { phoneQuerying = false }
         var rows: [(String, String)] = [(t(.phoneNumber), number)]
-        if let (data, _) = try? await URLSession.shared.data(from: url),
+        if let (data, _) = try? await URLSession.shared.compatData(from: url),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            (obj[NCVault.s(16214)] as? Int) == 0,
            let d = obj[NCVault.s(16215)] as? [String: Any] {
@@ -526,7 +548,7 @@ struct IQ7: View {
             return
         }
         guard let url = URL(string: NCVault.s(16216)),
-              let (data, _) = try? await URLSession.shared.data(from: url),
+              let (data, _) = try? await URLSession.shared.compatData(from: url),
               data.count > 100000 else { return }
         phoneDataCache = data
         try? data.write(to: file)
@@ -582,7 +604,7 @@ enum IPR7 {
             return
         }
         guard let url = URL(string: NCVault.s(16217)),
-              let (data, _) = try? await URLSession.shared.data(from: url),
+              let (data, _) = try? await URLSession.shared.compatData(from: url),
               data.count > 1000000 else { return }
         cache = data
         try? data.write(to: file)
@@ -673,5 +695,93 @@ extension View {
         } else {
             self.liquidGlassLite(corner: corner)
         }
+    }
+}
+
+// MARK: - iOS 14 compatibility helpers
+// Newer SF Symbols are blank on older systems, so fall back at runtime.
+func compatSymbol(_ name: String, _ fallback: String) -> String {
+    UIImage(systemName: name) == nil ? fallback : name
+}
+
+extension View {
+    @ViewBuilder
+    func compatAnimation<V: Equatable>(_ animation: Animation?, value: V) -> some View {
+        if #available(iOS 15.0, *) {
+            self.animation(animation, value: value)
+        } else {
+            self.animation(animation)
+        }
+    }
+
+    @ViewBuilder
+    func materialBackground<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 15.0, *) {
+            self.background(.ultraThinMaterial, in: shape)
+        } else {
+            self.background(shape.fill(Color.white.opacity(0.82)))
+        }
+    }
+
+    @ViewBuilder
+    func compatTextSelection() -> some View {
+        if #available(iOS 15.0, *) {
+            self.textSelection(.enabled)
+        } else {
+            self
+        }
+    }
+}
+
+extension URLSession {
+    // URLSession async data APIs need iOS 15; this keeps the same
+    // behaviour (including task cancellation) on iOS 14.
+    func compatData(from url: URL) async throws -> (Data, URLResponse) {
+        try await compatData(for: URLRequest(url: url))
+    }
+
+    func compatData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let box = CompatDataTaskBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = dataTask(with: request) { data, response, error in
+                    if let error = error {
+                        continuation.resume(throwing: error)
+                    } else if let data = data, let response = response {
+                        continuation.resume(returning: (data, response))
+                    } else {
+                        continuation.resume(throwing: URLError(.badServerResponse))
+                    }
+                }
+                box.set(task)
+                task.resume()
+            }
+        } onCancel: {
+            box.cancel()
+        }
+    }
+}
+
+private final class CompatDataTaskBox {
+    private let lock = NSLock()
+    private var task: URLSessionDataTask?
+    private var cancelled = false
+
+    func set(_ task: URLSessionDataTask) {
+        lock.lock()
+        self.task = task
+        let shouldCancel = cancelled
+        lock.unlock()
+        if shouldCancel {
+            task.cancel()
+        }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let task = self.task
+        lock.unlock()
+        task?.cancel()
     }
 }

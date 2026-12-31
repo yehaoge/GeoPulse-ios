@@ -2,7 +2,7 @@ name: GeoPulse
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "14.0"
 targets:
   GeoPulse:
     type: application
