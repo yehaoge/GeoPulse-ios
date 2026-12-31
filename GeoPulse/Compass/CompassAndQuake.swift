@@ -24,6 +24,51 @@ import MessageUI
 import ContactsUI
 import UserNotifications
 
+// 天气名英文翻译：weatherText 存的是中文（中央气象台 info 或 Open-Meteo 映射），
+// 英文模式显示前统一走这里。长词在前，避免“雷阵雨”先被“阵雨/雨”替换坏。
+func weatherNameEn(_ text: String) -> String {
+    let pairs: [(String, String)] = [
+        ("雷阵雨伴有冰雹", "Thunderstorm with hail"),
+        ("特大暴雨", "Extreme rainstorm"),
+        ("强沙尘暴", "Severe sandstorm"),
+        ("大暴雨", "Heavy rainstorm"),
+        ("雷阵雨", "Thunderstorms"),
+        ("晴间多云", "Partly cloudy"),
+        ("沙尘暴", "Sandstorm"),
+        ("毛毛雨", "Drizzle"),
+        ("雨夹雪", "Sleet"),
+        ("冻雨", "Freezing rain"),
+        ("暴雨", "Rainstorm"),
+        ("大雨", "Heavy rain"),
+        ("中雨", "Moderate rain"),
+        ("小雨", "Light rain"),
+        ("阵雨", "Showers"),
+        ("雷雨", "Thunderstorms"),
+        ("暴雪", "Blizzard"),
+        ("大雪", "Heavy snow"),
+        ("中雪", "Moderate snow"),
+        ("小雪", "Light snow"),
+        ("阵雪", "Snow showers"),
+        ("大雾", "Dense fog"),
+        ("浮尘", "Dust"),
+        ("扬沙", "Blowing sand"),
+        ("冰雹", "Hail"),
+        ("多云", "Cloudy"),
+        ("晴", "Sunny"),
+        ("阴", "Overcast"),
+        ("雾", "Fog"),
+        ("霾", "Haze"),
+        ("雨", "Rain"),
+        ("雪", "Snow"),
+        ("转", " to ")
+    ]
+    var result = text
+    for (zh, en) in pairs {
+        result = result.replacingOccurrences(of: zh, with: en)
+    }
+    return result
+}
+
 final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static let shared = CM7(); var islandTimer: Timer?
     @Published var heading: Double = 0
     @Published var trueHeading: Double = -1
@@ -561,7 +606,7 @@ var extra: [String] = [];
 for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } };
 DispatchQueue.main.async { quakeItems = items + extra;
  } }.resume() } }.resume() }
-    private var wt7: String { lang.lang == .zh ? compass.weatherText : compass.weatherText.replacingOccurrences(of: "多云", with: "Cloudy") }
+    private var wt7: String { lang.lang == .zh ? compass.weatherText : weatherNameEn(compass.weatherText) }
     private var wd7: String { let base = lang.lang == .zh ? compass.weatherDetail : compass.weatherDetail.replacingOccurrences(of: "湿度", with: "Humidity").replacingOccurrences(of: "降水量", with: "Rain").replacingOccurrences(of: "西南风", with: "SW wind").replacingOccurrences(of: "西北风", with: "NW wind").replacingOccurrences(of: "东南风", with: "SE wind").replacingOccurrences(of: "东北风", with: "NE wind").replacingOccurrences(of: "南风", with: "S wind").replacingOccurrences(of: "北风", with: "N wind").replacingOccurrences(of: "西风", with: "W wind").replacingOccurrences(of: "东风", with: "E wind").replacingOccurrences(of: "无风向", with: "No wind direction").replacingOccurrences(of: "微风", with: "light breeze").replacingOccurrences(of: "级", with: " force"); let aqi = compass.aqi >= 0 ? (lang.lang == .zh ? "\n空气质量 \(Int(compass.aqi.rounded()))" : "\nAQI \(Int(compass.aqi.rounded()))") : ""; let uv = compass.uvIndex >= 0 ? (lang.lang == .zh ? "\n紫外线 \(Int(compass.uvIndex.rounded()))" : "\nUV \(Int(compass.uvIndex.rounded()))") : ""; let feels = compass.feelsLike > -900 ? (lang.lang == .zh ? "\n体感温度 \(Int(compass.feelsLike.rounded()))°" : "\nFeels like \(Int(compass.feelsLike.rounded()))°") : ""; let vis = compass.visibilityKm >= 0 ? (lang.lang == .zh ? "\n能见度 \(String(format: "%.1f", compass.visibilityKm))公里" : "\nVisibility \(String(format: "%.1f", compass.visibilityKm)) km") : ""; return base + aqi + uv + feels + vis }
     private var direction: String {
         let dirsZh = ["北","北偏东","东北","东偏北","东","东偏南","东南","南偏东","南","南偏西","西南","西偏南","西","西偏北","西北","北偏西"]
@@ -1108,7 +1153,7 @@ struct SOSPage: View { @ObservedObject var lang: LanguageManager; @Environment(\
         Text(CM7.shared.place).foregroundColor(.white)
         Button { if MFMessageComposeViewController.canSendText() { showSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(maxWidth: .infinity).padding(.vertical, 18).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size: 20, weight: .bold)).foregroundColor(.white).background(Capsule().fill(Color.green)).contentShape(Capsule()).padding(.horizontal, 30)
         Button { presentationMode.wrappedValue.dismiss() } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(Capsule().fill(Color.white)).contentShape(Capsule()) }.buttonStyle(.plain).padding(.horizontal, 30)
-    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("SOS Emergency!\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(CM7.shared.weatherText.replacingOccurrences(of: "多云", with: "Cloudy"))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) } }
+    }.padding() }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("紧急求救！\n我现在在\(CM7.shared.place)，请注意安全\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("SOS Emergency!\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please help\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) } }
 }
 struct QuakeAlertPage: View {
     @ObservedObject var lang: LanguageManager
@@ -1139,7 +1184,7 @@ struct QuakeAlertPage: View {
                 .buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule())
             }
             .frame(maxWidth: .infinity, alignment: .center)
-        }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(CM7.shared.weatherText.replacingOccurrences(of: "多云", with: "Cloudy"))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
+        }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
     }
 }
 struct EmergencyContactsPage: View {
