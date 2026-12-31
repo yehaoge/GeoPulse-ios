@@ -794,7 +794,6 @@ struct MapTapView: UIViewRepresentable {
             route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
             map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count), level: .aboveRoads)
             map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count), level: .aboveRoads)
-            }
         }
         }
         if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; map.setRegion(region, animated: true) }
