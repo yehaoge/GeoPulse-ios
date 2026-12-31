@@ -1081,7 +1081,8 @@ final class MapDictationManager: NSObject, ObservableObject {
 }
 struct MapSearchResult: Identifiable { let id = UUID(); let name: String; let subtitle: String; let latitude: Double; let longitude: Double }
 struct MP7: View {
-    let zh: Bool
+    @ObservedObject var lang: LanguageManager
+    private var zh: Bool { lang.lang == .zh }
     @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 39.9042, longitude: 116.4074), span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
     @State private var 标记: MapPin? = nil
     @State private var query = ""

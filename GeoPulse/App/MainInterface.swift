@@ -505,12 +505,12 @@ struct SP7: View {
 }
 // 第一次显示时才创建地图，不依赖 selectedTab
 private struct LazyMapTab: View {
-    let zh: Bool
+    @ObservedObject var lang: LanguageManager
     @State private var opened = false
     var body: some View {
         ZStack {
             Color(UIColor.systemBackground).ignoresSafeArea()
-            if opened { MP7(zh: zh) }
+            if opened { MP7(lang: lang) }
         }
         .onAppear {
             opened = true
@@ -583,22 +583,21 @@ struct ContentView: View {
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
-    // 切换语言后系统标签栏可能不刷新标题，直接更新 UIKit 的标题（不重建页面）
-    private func refreshTabTitles(_ language: Lang) {
-        let titles = language == .zh
-            ? ["地震", "指南针", "测速", "地图", "设置"]
-            : ["Quake", "Compass", "Speed", "Map", "Settings"]
-        func apply(_ vc: UIViewController) {
-            if let tab = vc as? UITabBarController, let items = tab.tabBar.items, items.count == titles.count {
-                for (item, title) in zip(items, titles) { item.title = title }
-            }
-            for child in vc.children { apply(child) }
-        }
-        for delay in [0.0, 0.5] {
+    // 切换语言后系统标签栏不刷新标题（#281 实测有效）：遍历视图层级找到 UITabBar 直接改标题，不重建页面。
+    // Claude 版遍历 viewController.children 找 UITabBarController 找不到（SwiftUI TabView 的标签栏不在 children 链里），#282 菜单不英文。
+    private func updateTabTitles() {
+        for delay in [0.0, 0.35, 0.8] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                for window in UIApplication.shared.windows {
-                    if let root = window.rootViewController { apply(root) }
+                let titles = lang.lang == .zh
+                    ? ["地震", "指南针", "测速", "地图", "设置"]
+                    : ["Quake", "Compass", "Speed", "Map", "Settings"]
+                func apply(_ view: UIView) {
+                    if let bar = view as? UITabBar, let items = bar.items {
+                        for (item, title) in zip(items, titles) { item.title = title }
+                    }
+                    for sub in view.subviews { apply(sub) }
                 }
+                for window in UIApplication.shared.windows { apply(window) }
             }
         }
     }
@@ -615,7 +614,7 @@ struct ContentView: View {
                 .tabItem { Label(lang.lang == .zh ? "指南针" : "Compass", systemImage: "location.north.fill") }
             speedBody.tag(2)
                 .tabItem { Label(lang.lang == .zh ? "测速" : "Speed", systemImage: "gauge.with.dots.needle.33percent") }
-            LazyMapTab(zh: lang.lang == .zh)
+            LazyMapTab(lang: lang)
             .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
@@ -624,13 +623,14 @@ struct ContentView: View {
         }.modifier(TabBarHidden(hidden: navMgr.navigating)); if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         
         .modifier(TabBarHidden(hidden: navMgr.navigating))
-        .onChange(of: lang.lang) { refreshTabTitles($0) }
+        .onReceive(lang.objectWillChange) { _ in updateTabTitles() }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
             for d in [0.0,0.3,1.0] { DispatchQueue.main.asyncAfter(deadline: .now()+d) { UIApplication.shared.windows.forEach { hideTabBars($0) } } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeShowMap"))) { _ in selectedTab = 3; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: Notification.Name("quakeLocate"), object: nil) } }
         .onChange(of: selectedTab) { t in
+            updateTabTitles()
             AppDelegate.mask = t == 3 ? .allButUpsideDown : .portrait
             if #available(iOS 16.0, *) { let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first; func upd(_ vc: UIViewController?) { vc?.setNeedsUpdateOfSupportedInterfaceOrientations(); vc?.children.forEach { upd($0) }; if let p = vc?.presentedViewController { upd(p) } }; upd(scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController); if t == 3 { scene?.requestGeometryUpdate(.iOS(interfaceOrientations: .allButUpsideDown)) } }
             UIViewController.attemptRotationToDeviceOrientation()
@@ -641,7 +641,7 @@ struct ContentView: View {
                 UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
             }
         }
-        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
+        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() }; updateTabTitles() }
             .sheet(isPresented: $showAbout) {
                 settingsView
             }
