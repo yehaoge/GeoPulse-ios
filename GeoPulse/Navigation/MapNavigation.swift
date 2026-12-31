@@ -171,7 +171,11 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
         if CMPedometer.isStepCountingAvailable() { pedometer.startUpdates(from: Date()) { [weak self] data, _ in if let d = data { DispatchQueue.main.async { self?.steps = d.numberOfSteps.intValue } } } }
         if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in if let d = data { self?.pressureHpa = d.pressure.doubleValue * 10 } } }
         startTimer()
-        requestHealthAuthorization()
+        healthAuthFailed = false
+        // 等定位授权弹窗先处理完，再弹健康授权，避免两个弹窗冲突失败。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            self?.requestHealthAuthorization()
+        }
         save()
     }
     func stop() {
@@ -217,7 +221,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
         save()
     }
 
-    private func requestHealthAuthorization() {
+    private func requestHealthAuthorization(retriesLeft: Int = 1) {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         guard let heartType = HKObjectType.quantityType(
             forIdentifier: .heartRate
@@ -230,10 +234,26 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             read: [heartType, stepType]
         ) { [weak self] success, _ in
             DispatchQueue.main.async {
-                self?.healthAuthFailed = !success
-                guard success else { return }
-                self?.healthAuthorized = true
-                self?.refreshHealthData()
+                guard let self = self else { return }
+                if success {
+                    self.healthAuthFailed = false
+                    self.healthAuthorized = true
+                    self.refreshHealthData()
+                    return
+                }
+                // 失败可能是弹窗冲突，也可能是重签名丢了 HealthKit 权限；
+                // 先重试一次，仍失败才显示“心率未授权”。
+                if retriesLeft > 0 && self.recording {
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + 3.0
+                    ) { [weak self] in
+                        self?.requestHealthAuthorization(
+                            retriesLeft: retriesLeft - 1
+                        )
+                    }
+                } else {
+                    self.healthAuthFailed = true
+                }
             }
         }
     }
@@ -794,12 +814,44 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let lim = Double(speedLimitText), currentSpeedKmh > lim + 10, Date().timeIntervalSince(lastOverspeed) > 30 { lastOverspeed = Date(); speak(zh ? "您已超速，请减速" : "You are speeding, slow down") }
         if let n = nearest { cameraText = n.1 == "light" ? (zh ? "前方 \(Int(n.0)) 米红绿灯" : "Traffic light \(Int(n.0)) m ahead") : (zh ? "前方 \(Int(n.0)) 米测速摄像头" : "Speed camera \(Int(n.0)) m ahead") + (n.1.isEmpty ? "" : (zh ? " · 限速 \(n.1)" : " · limit \(n.1)")) } else { cameraText = "" }
     }
+    private func navigationFemaleVoice() -> AVSpeechSynthesisVoice? {
+        let language = zh ? "zh-CN" : "en-US"
+        let preferredNames = zh ? ["Tingting", "婷婷"] : ["Samantha"]
+        let voices = AVSpeechSynthesisVoice.speechVoices()
+
+        // 优先普通话婷婷女声（英文 Samantha），同名取最高音质；
+        // 旧写法取第一个中文女声，可能取到港台口音或低质量音色。
+        let namedVoices = voices.filter { voice in
+            voice.language == language
+                && preferredNames.contains { name in
+                    voice.name == name || voice.identifier.contains(name)
+                }
+        }
+        if let bestNamed = namedVoices.max(by: {
+            $0.quality.rawValue < $1.quality.rawValue
+        }) {
+            return bestNamed
+        }
+
+        let femaleVoices = voices.filter { voice in
+            voice.language == language && voice.gender == .female
+        }
+        if let bestFemale = femaleVoices.max(by: {
+            $0.quality.rawValue < $1.quality.rawValue
+        }) {
+            return bestFemale
+        }
+
+        return AVSpeechSynthesisVoice(language: language)
+    }
+
     private func speak(_ text: String) {
         guard voiceOn, !text.isEmpty, (UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty else { return }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix(zh ? "zh" : "en") && $0.gender == .female } ?? AVSpeechSynthesisVoice(language: zh ? "zh-CN" : "en-US")
+        utterance.voice = navigationFemaleVoice()
+        utterance.pitchMultiplier = 1.05
         utterance.rate = 0.5
         synthesizer.speak(utterance)
     }
@@ -1491,7 +1543,7 @@ struct MP7: View {
                     }
                     Spacer()
                 }
-                .padding(.top, mapLandscape ? 110 : 175)
+                .padding(.top, mapLandscape ? 64 : 175)
                 .padding(.leading, 16)
                 .allowsHitTesting(false)
             }
