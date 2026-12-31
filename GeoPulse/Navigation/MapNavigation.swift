@@ -557,16 +557,27 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let laneManager = LaneGuidanceManager()
     private var laneTask: Task<Void, Never>?
     private var laneLoadNeeded = false
-    private var weatherAlerted = false
+    private var routeWeatherLastCheck = Date.distantPast
+    private var routeWeatherGeneration = 0
+    private var routeWeatherAlertedCities: Set<String> = []
     private var cameras: [(Double, Double, String)] = []
     private var cameraFetchAt = Date.distantPast
     private var cameraAlerted: Set<String> = []
     private var lastOverspeed = Date.distantPast
     @Published var voiceOn = UserDefaults.standard.object(forKey: "mapNavigationVoice") == nil ? true : UserDefaults.standard.bool(forKey: "mapNavigationVoice")
+    // 导航语音语言：mandarin 普通话（Lilian 优先），
+    // cantonese 粤语（Sin-ji 优先）。默认普通话，存本机。
+    @Published var voiceLanguage =
+        UserDefaults.standard.string(
+            forKey: "mapNavigationVoiceLanguage"
+        ) == "cantonese" ? "cantonese" : "mandarin"
     private let manager = CLLocationManager()
     private let synthesizer = AVSpeechSynthesizer()
     private var steps: [MKRoute.Step] = []
     private var stepIndex = 0
+    private var advanceStepIndex = -1
+    private var announcedAdvanceThresholds: Set<Int> = []
+    private var previousDistanceToTurn: Double?
     private var destination: CLLocationCoordinate2D?
     private var transport = 0
     private var zh = true
@@ -714,6 +725,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         self.zh = zh
         arrived = false
         errorText = ""
+        weatherText = ""
+        routeWeatherLastCheck = Date.distantPast
+        routeWeatherGeneration += 1
+        routeWeatherAlertedCities = []
         currentSpeedKmh = CM7.shared.speedKmh
         headingDegrees = CM7.shared.heading
         navigating = true
@@ -731,6 +746,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         routeCumulative = []
         steps = []
         stepIndex = 0
+        resetAdvanceAnnouncements()
         awaitingStartFix = false
         clearLaneGuidance()
         laneLoadNeeded = transport == 0
@@ -794,12 +810,15 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         route = nil
         steps = []
         stepIndex = 0
+        resetAdvanceAnnouncements()
         instruction = ""
         distanceToTurn = 0
         remainingDistance = 0
         remainingTime = 0
         currentSpeedKmh = 0
         errorText = ""
+        weatherText = ""
+        routeWeatherGeneration += 1
         clearLaneGuidance()
         manager.stopUpdatingLocation()
         synthesizer.stopSpeaking(at: .immediate)
@@ -810,11 +829,32 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         UserDefaults.standard.set(voiceOn, forKey: "mapNavigationVoice")
         if !voiceOn { synthesizer.stopSpeaking(at: .immediate) }
     }
+    func setVoiceLanguage(_ language: String) {
+        let value = language == "cantonese"
+            ? "cantonese"
+            : "mandarin"
+        guard voiceLanguage != value else { return }
+        voiceLanguage = value
+        UserDefaults.standard.set(
+            value,
+            forKey: "mapNavigationVoiceLanguage"
+        )
+        // 没在导航时试听一句，确认选的是哪种声音；
+        // 导航中不打断当前播报，下一句自动换。
+        if !navigating {
+            speak(
+                value == "cantonese"
+                    ? "粤语导航语音"
+                    : "普通话导航语音"
+            )
+        }
+    }
     private func applyRoute(_ newRoute: MKRoute, announce: Bool) {
         calculateRetries = 0
         route = newRoute
         steps = newRoute.steps.filter { !$0.instructions.isEmpty }
         stepIndex = 0
+        resetAdvanceAnnouncements()
         remainingDistance = newRoute.distance
         // 只记首次规划的路线全长，重新规划不改导航里程。
         if tripPlannedDistance <= 0 {
@@ -826,6 +866,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         distanceToTurn = steps.first?.distance ?? newRoute.distance
         prepareRouteCoordinates(newRoute)
         pushNavIsland(force: true)
+        checkRouteWeatherIfNeeded()
         if announce {
             speak((zh ? "开始导航，" : "Starting navigation. ") + instruction)
         }
@@ -900,28 +941,357 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let last = coordinates.last else { return nil }
         return CLLocation(latitude: last.latitude, longitude: last.longitude)
     }
+    private func resetAdvanceAnnouncements() {
+        advanceStepIndex = -1
+        announcedAdvanceThresholds = []
+        previousDistanceToTurn = nil
+    }
+
+    // 当前步骤的指令对应步骤终点的动作。距离从 500 米、200 米
+    // 阈值外跨到阈值内时各提前播报一次；同一步骤不重复播报。
+    // 新路线或新步骤第一次拿到距离时只记录，不补播已经越过的阈值，
+    // 避免开始导航或刚转弯时立刻重复播报同一句指令。
+    private func checkAdvanceAnnouncement(
+        distance: Double,
+        routeMatched: Bool
+    ) {
+        guard navigating,
+              !arrived,
+              steps.indices.contains(stepIndex),
+              !instruction.isEmpty else {
+            return
+        }
+        if advanceStepIndex != stepIndex {
+            advanceStepIndex = stepIndex
+            announcedAdvanceThresholds = []
+            previousDistanceToTurn = nil
+        }
+        defer {
+            previousDistanceToTurn = distance
+        }
+        guard let previousDistance = previousDistanceToTurn else {
+            return
+        }
+        let thresholds = [500, 200]
+        let crossedThresholds = thresholds.filter { threshold in
+            previousDistance > Double(threshold)
+                && distance <= Double(threshold)
+                && !announcedAdvanceThresholds.contains(threshold)
+        }
+        guard let threshold = crossedThresholds.min() else {
+            return
+        }
+        // GPS 一次跳过两个阈值时只播较近的一个，另一个视为已过。
+        // 语音关闭或地震预警期间 speak 会拦截，这次机会也不再补播；
+        // 地震结束后已有恢复播报当前指令的逻辑。
+        announcedAdvanceThresholds.formUnion(
+            thresholds.filter { $0 >= threshold }
+        )
+        // 偏离路线或正在重新规划时不播旧指令，也不把这次跨过阈值
+        // 留到回到路线后补播，避免距离已经明显小于播报数字。
+        guard routeMatched, !calculating else {
+            return
+        }
+        let announcement = zh
+            ? "前方\(threshold)米，\(instruction)"
+            : "In \(threshold) meters, \(instruction)"
+        speak(announcement)
+    }
+
     func stopSpeakingForQuake() { synthesizer.stopSpeaking(at: .immediate) }
     func resumeSpeakingAfterQuake() { if navigating, !instruction.isEmpty { speak(instruction) } }
+
+    // MARK: - 沿途经过城市天气提醒
+    // 按路线距离采样经过的城市，逐个反查城市名再查当前天气。
+    // 横幅显示沿途各城市温度；经过城市有雨、雪、雾或雷雨时语音提醒。
+    // 每 30 分钟复查一次，同一城市不重复语音提醒。
+    private struct RouteWeatherPoint {
+        let coordinate: CLLocationCoordinate2D
+        var name: String
+        var isDestination: Bool
+    }
+
+    private struct RouteWeatherResult {
+        let name: String
+        let temperature: Double
+        let code: Int
+        let isDestination: Bool
+    }
+
+    private func checkRouteWeatherIfNeeded() {
+        guard navigating, !routeCoordinates.isEmpty else { return }
+        guard Date().timeIntervalSince(routeWeatherLastCheck) > 1800 else { return }
+        routeWeatherLastCheck = Date()
+        routeWeatherGeneration += 1
+        let generation = routeWeatherGeneration
+        let points = routeWeatherSamplePoints()
+        guard !points.isEmpty else { return }
+        resolveRouteWeatherCities(
+            points,
+            index: 0,
+            resolved: [],
+            generation: generation
+        )
+    }
+
+    private func routeWeatherSamplePoints() -> [RouteWeatherPoint] {
+        let total = routeCumulative.last ?? route?.distance ?? 0
+        guard total > 0, !routeCoordinates.isEmpty else { return [] }
+        let fractions: [Double]
+        if total < 30000 {
+            fractions = [0.5, 1.0]
+        } else if total < 100000 {
+            fractions = [0.25, 0.5, 0.75, 1.0]
+        } else {
+            fractions = [0.15, 0.32, 0.49, 0.66, 0.83, 1.0]
+        }
+        var samples: [RouteWeatherPoint] = []
+        for (offset, fraction) in fractions.enumerated() {
+            let target = total * fraction
+            let index = routeCumulative.firstIndex(where: { $0 >= target })
+                ?? routeCoordinates.count - 1
+            let coordinate = routeCoordinates[index]
+            let isDestination = offset == fractions.count - 1
+            if let previous = samples.last {
+                let previousLocation = CLLocation(
+                    latitude: previous.coordinate.latitude,
+                    longitude: previous.coordinate.longitude
+                )
+                let location = CLLocation(
+                    latitude: coordinate.latitude,
+                    longitude: coordinate.longitude
+                )
+                if previousLocation.distance(from: location) < 5000 {
+                    if isDestination {
+                        samples[samples.count - 1] = RouteWeatherPoint(
+                            coordinate: coordinate,
+                            name: "",
+                            isDestination: true
+                        )
+                    }
+                    continue
+                }
+            }
+            samples.append(
+                RouteWeatherPoint(
+                    coordinate: coordinate,
+                    name: "",
+                    isDestination: isDestination
+                )
+            )
+        }
+        return samples
+    }
+
+    private func resolveRouteWeatherCities(
+        _ points: [RouteWeatherPoint],
+        index: Int,
+        resolved: [RouteWeatherPoint],
+        generation: Int
+    ) {
+        guard navigating, routeWeatherGeneration == generation else { return }
+        guard index < points.count else {
+            fetchRouteWeather(
+                resolved,
+                index: 0,
+                results: [],
+                generation: generation
+            )
+            return
+        }
+        let point = points[index]
+        let location = CLLocation(
+            latitude: point.coordinate.latitude,
+            longitude: point.coordinate.longitude
+        )
+        let locale = Locale(identifier: zh ? "zh_CN" : "en_US")
+        CLGeocoder().reverseGeocodeLocation(
+            location,
+            preferredLocale: locale
+        ) { [weak self] placemarks, _ in
+            guard let self = self,
+                  self.navigating,
+                  self.routeWeatherGeneration == generation else { return }
+            let placemark = placemarks?.first
+            var name = placemark?.locality
+                ?? placemark?.subLocality
+                ?? placemark?.administrativeArea
+                ?? ""
+            if name.isEmpty {
+                if point.isDestination, !self.destinationName.isEmpty {
+                    name = self.destinationName
+                } else {
+                    name = self.zh ? "沿途" : "Along route"
+                }
+            }
+            var next = resolved
+            if let existing = next.firstIndex(where: { $0.name == name }) {
+                if point.isDestination {
+                    next[existing].isDestination = true
+                }
+            } else {
+                next.append(
+                    RouteWeatherPoint(
+                        coordinate: point.coordinate,
+                        name: name,
+                        isDestination: point.isDestination
+                    )
+                )
+            }
+            self.resolveRouteWeatherCities(
+                points,
+                index: index + 1,
+                resolved: next,
+                generation: generation
+            )
+        }
+    }
+
+    private func fetchRouteWeather(
+        _ points: [RouteWeatherPoint],
+        index: Int,
+        results: [RouteWeatherResult],
+        generation: Int
+    ) {
+        guard navigating, routeWeatherGeneration == generation else { return }
+        guard index < points.count else {
+            applyRouteWeather(results, generation: generation)
+            return
+        }
+        let point = points[index]
+        let host = ["api", "open-meteo", "com"].joined(separator: ".")
+        let urlText = NCVault.f(
+            1,
+            [
+                host,
+                "\(point.coordinate.latitude)",
+                "\(point.coordinate.longitude)"
+            ]
+        )
+        guard let url = URL(string: urlText) else {
+            fetchRouteWeather(
+                points,
+                index: index + 1,
+                results: results,
+                generation: generation
+            )
+            return
+        }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            var next = results
+            if let data = data,
+               let object = try? JSONSerialization.jsonObject(with: data)
+                as? [String: Any],
+               let current = object["current"] as? [String: Any],
+               let code = current["weather_code"] as? Int,
+               let temperature = current["temperature_2m"] as? Double {
+                next.append(
+                    RouteWeatherResult(
+                        name: point.name,
+                        temperature: temperature,
+                        code: code,
+                        isDestination: point.isDestination
+                    )
+                )
+            }
+            DispatchQueue.main.async {
+                guard let self = self,
+                      self.navigating,
+                      self.routeWeatherGeneration == generation else { return }
+                self.fetchRouteWeather(
+                    points,
+                    index: index + 1,
+                    results: next,
+                    generation: generation
+                )
+            }
+        }.resume()
+    }
+
+    private func routeWeatherSeverity(_ code: Int) -> String? {
+        if code >= 95 {
+            return zh ? "雷雨" : "thunderstorms"
+        }
+        if (71...77).contains(code) || code == 85 || code == 86 {
+            return zh ? "有雪" : "snow"
+        }
+        if code == 45 || code == 48 {
+            return zh ? "有雾" : "fog"
+        }
+        if (51...67).contains(code) || (80...82).contains(code) {
+            return zh ? "有雨" : "rain"
+        }
+        return nil
+    }
+
+    private func applyRouteWeather(
+        _ results: [RouteWeatherResult],
+        generation: Int
+    ) {
+        guard navigating, routeWeatherGeneration == generation else { return }
+        guard !results.isEmpty else {
+            // 全部查询失败时 5 分钟后再试，不记成已提醒。
+            routeWeatherLastCheck = Date().addingTimeInterval(-1500)
+            return
+        }
+        let adverse = results.filter {
+            routeWeatherSeverity($0.code) != nil
+        }
+        if adverse.isEmpty {
+            let parts = results.map { result in
+                "\(result.name) \(Int(result.temperature.rounded()))°"
+            }
+            let prefix = zh ? "沿途：" : "Along route: "
+            weatherText = prefix + parts.joined(separator: " · ")
+            return
+        }
+        let adverseParts = adverse.prefix(2).map { result in
+            let severity = routeWeatherSeverity(result.code) ?? ""
+            return zh
+                ? "\(result.name)\(severity)"
+                : "\(severity) in \(result.name)"
+        }
+        var text = zh
+            ? "经过\(adverseParts.joined(separator: "、"))，请慢行"
+            : "Slow down: \(adverseParts.joined(separator: ", "))"
+        let destinationResult = results.first(where: { $0.isDestination })
+        let destinationAdverse = adverse.contains(where: { $0.isDestination })
+        if let destinationResult = destinationResult, !destinationAdverse {
+            let temperature = Int(destinationResult.temperature.rounded())
+            text += zh
+                ? " · 目的地 \(temperature)°C"
+                : " · Destination \(temperature)°C"
+        }
+        weatherText = text
+        let newAdverse = adverse.filter {
+            !routeWeatherAlertedCities.contains($0.name)
+        }
+        for result in adverse {
+            routeWeatherAlertedCities.insert(result.name)
+        }
+        guard !newAdverse.isEmpty else { return }
+        let newParts = newAdverse.prefix(2).map { result in
+            let severity = routeWeatherSeverity(result.code) ?? ""
+            return zh
+                ? "\(result.name)\(severity)"
+                : "\(severity) in \(result.name)"
+        }
+        let speech = zh
+            ? "前方经过\(newParts.joined(separator: "、"))，请慢行"
+            : "Bad weather ahead: \(newParts.joined(separator: ", ")). Slow down."
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self = self,
+                  self.navigating,
+                  self.routeWeatherGeneration == generation else { return }
+            self.speak(speech)
+        }
+    }
     private func checkCameras(_ raw: CLLocation) { gpsText = raw.horizontalAccuracy < 0 ? (zh ? "手机卫星信号弱" : "GPS weak") : (raw.horizontalAccuracy <= 10 ? (zh ? "卫星信号强" : "GPS strong") : (raw.horizontalAccuracy <= 30 ? (zh ? "卫星信号中" : "GPS medium") : (zh ? "手机卫星信号弱" : "GPS weak")))
         if Date().timeIntervalSince(cameraFetchAt) > 120 {
             cameraFetchAt = Date()
             let q = "[out:json][timeout:15];(node[\"highway\"=\"speed_camera\"];node[\"highway\"=\"traffic_signals\"];node[\"amenity\"=\"parking\"];node[\"highway\"=\"services\"];)(around:8000,\(raw.coordinate.latitude),\(raw.coordinate.longitude));out body 200;"
             var req = URLRequest(url: URL(string: NCVault.s(0))!)
             req.httpMethod = "POST"; req.httpBody = ("data=" + q).data(using: .utf8); req.timeoutInterval = 20
-            if let dest = destination, !weatherAlerted {
-                weatherAlerted = true
-                let host = ["api", "open-meteo", "com"].joined(separator: ".")
-                if let u = URL(string: NCVault.f(1, ["\(host)", "\(dest.latitude)", "\(dest.longitude)"])) {
-                    URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
-                        guard let self = self, let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any], let code = cur["weather_code"] as? Int, let temp = cur["temperature_2m"] as? Double else { return }
-                        let rainy = (51...67).contains(code) || (80...82).contains(code) || code >= 95
-                        DispatchQueue.main.async {
-                            self.weatherText = rainy ? (self.zh ? "前方下雨，请慢行 · \(Int(temp))°C" : "Rain ahead, slow down · \(Int(temp))°C") : (self.zh ? "目的地 \(Int(temp))°C" : "Destination \(Int(temp))°C")
-                            if rainy { self.speak(self.zh ? "前方下雨，请慢行" : "Rain ahead, slow down") }
-                        }
-                    }.resume()
-                }
-            }
             URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
                 guard let self = self, let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let els = obj["elements"] as? [[String: Any]] else { return }
                 let list: [(Double, Double, String)] = els.compactMap { e in
@@ -947,23 +1317,50 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         if let n = nearest { cameraText = n.1 == "light" ? (zh ? "前方 \(Int(n.0)) 米红绿灯" : "Traffic light \(Int(n.0)) m ahead") : (zh ? "前方 \(Int(n.0)) 米测速摄像头" : "Speed camera \(Int(n.0)) m ahead") + (n.1.isEmpty ? "" : (zh ? " · 限速 \(n.1)" : " · limit \(n.1)")) } else { cameraText = "" }
     }
     private func navigationFemaleVoice() -> AVSpeechSynthesisVoice? {
-        let language = zh ? "zh-CN" : "en-US"
-        // 系统普通话女声有 Yu-shu（Siri 女声）和 Tian-Tian（婷婷）。
-        // Yu-shu 就是系统默认女声，选它和没换之前听起来一模一样，
-        // 这正是两次报“语音没换”的原因。改成优先 Tian-Tian，
-        // 这是另一个女声，听得出换了；没有它才退回 Yu-shu。
-        let preferredNames = zh
-            ? [
+        let cantonese = zh && voiceLanguage == "cantonese"
+        let language = !zh
+            ? "en-US"
+            : (cantonese ? "zh-HK" : "zh-CN")
+        // 普通话女声优先 Lilian（黎瀲），北梦试听后选定，
+        // 比婷婷自然柔和。Lilian 需在系统设置里下载，
+        // 没下载的手机退回 Yu-shu（Siri 女声）；
+        // 婷婷不好听，放最后兜底。
+        // 粤语女声优先 Sin-ji，没下载退回粤语 Siri 女声，
+        // 再退回任意粤语女声；粤语声音同样要在系统
+        // 设置里下载，代码不能替用户下载。
+        // 同名多个版本时下面按 quality 取最高，
+        // 下载了 Premium 就用 Premium。
+        let preferredNames: [String]
+        if !zh {
+            preferredNames = ["Samantha", "siri_female"]
+        } else if cantonese {
+            preferredNames = [
+                "Sin-ji",
+                "Sinji",
+                "siri_female"
+            ]
+        } else {
+            preferredNames = [
+                "Lilian",
+                "黎瀲",
+                "Yu-shu",
+                "siri_female",
                 "Tian-Tian",
                 "Ting-Ting",
                 "Tingting",
-                "婷婷",
-                "Yu-shu",
-                "siri_female"
+                "婷婷"
             ]
-            : ["Samantha", "siri_female"]
+        }
         let voices = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == language }
+            .filter { voice in
+                if cantonese {
+                    // 不同系统版本粤语语言标记可能是
+                    // zh-HK 或 yue-HK，两种都认。
+                    return voice.language == "zh-HK"
+                        || voice.language.hasPrefix("yue")
+                }
+                return voice.language == language
+            }
 
         func normalized(_ text: String) -> String {
             text.lowercased()
@@ -1063,6 +1460,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         guard let route = route, !routeCoordinates.isEmpty else { return }
+        checkRouteWeatherIfNeeded()
         var nearestIndex = 0
         var nearestDistance = Double.greatestFiniteMagnitude
         for i in routeCoordinates.indices {
@@ -1083,6 +1481,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         } else {
             distanceToTurn = remainingDistance
         }
+        checkAdvanceAnnouncement(
+            distance: distanceToTurn,
+            routeMatched: nearestDistance <= 80
+        )
         if nearestDistance > 80 && Date().timeIntervalSince(lastReroute) > 20 {
             lastReroute = Date()
             speak(zh ? "已偏离路线，正在重新规划" : "Off route. Rerouting.")
@@ -1903,6 +2305,62 @@ struct MP7: View {
     private let locationManager = CLLocationManager()
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var navCompact: Bool { verticalSizeClass == .compact }
+    // 导航语音选择：普通话 / 粤语，整块可点，
+    // 选中的蓝底白字。开始导航前和导航面板里共用。
+    private func navVoiceLanguageButton(
+        _ value: String,
+        _ title: String,
+        dark: Bool
+    ) -> some View {
+        let selected = navManager.voiceLanguage == value
+        return Button {
+            navManager.setVoiceLanguage(value)
+        } label: {
+            Text(title)
+                .font(.headline)
+                .foregroundColor(
+                    selected
+                        ? .white
+                        : (dark ? Color.white.opacity(0.75) : .blue)
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, navCompact ? 8 : 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 20)
+                        .fill(
+                            selected
+                                ? Color.blue
+                                : (dark
+                                    ? Color.white.opacity(0.10)
+                                    : Color.blue.opacity(0.12))
+                        )
+                )
+        }
+        .accessibilityLabel(title)
+    }
+    private func navVoiceLanguageSelector(
+        dark: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(zh ? "导航语音" : "Navigation voice")
+                .font(.subheadline)
+                .foregroundColor(
+                    dark ? Color.white.opacity(0.75) : .gray
+                )
+            HStack(spacing: 12) {
+                navVoiceLanguageButton(
+                    "mandarin",
+                    zh ? "普通话" : "Mandarin",
+                    dark: dark
+                )
+                navVoiceLanguageButton(
+                    "cantonese",
+                    zh ? "粤语" : "Cantonese",
+                    dark: dark
+                )
+            }
+        }
+    }
     private var mapLandscape: Bool { verticalSizeClass == .compact }
     var body: some View {
         AnyView(mapContent)
@@ -3013,6 +3471,9 @@ struct MP7: View {
                                 }
                                 .padding(.vertical, navCompact ? 9 : 15)
                             }
+                            Divider().background(Color.white.opacity(0.18))
+                            navVoiceLanguageSelector(dark: true)
+                                .padding(.vertical, navCompact ? 9 : 15)
                         }
                         .padding(.horizontal, 16)
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.08)))
@@ -3072,6 +3533,7 @@ struct MP7: View {
                             Button { navTransport = 0 } label: { Label(zh ? "驾车" : "Driving", systemImage: "car.fill").font(.headline).foregroundColor(navTransport == 0 ? .white : .blue).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(navTransport == 0 ? Color.blue : Color.blue.opacity(0.12))) }
                             Button { navTransport = 1 } label: { Label(zh ? "步行" : "Walking", systemImage: "figure.walk").font(.headline).foregroundColor(navTransport == 1 ? .white : .blue).frame(maxWidth: .infinity).padding(.vertical, 14).background(RoundedRectangle(cornerRadius: 24).fill(navTransport == 1 ? Color.blue : Color.blue.opacity(0.12))) }
                         }
+                        navVoiceLanguageSelector(dark: false)
                         if !navManager.errorText.isEmpty { Text(navManager.errorText).font(.subheadline).foregroundColor(.red) }
                         Button {
                             if let 标记 = 标记 {
