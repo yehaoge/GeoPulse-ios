@@ -159,6 +159,17 @@ self.tiltX = g.x;
 self.tiltY = g.y;
 self.tiltZ = g.z;
 self.tiltAngle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi } } }
+    func validWeatherNumber(_ value: Double?, _ minValue: Double, _ maxValue: Double) -> Double? {
+        guard let value = value, value.isFinite, value >= minValue, value <= maxValue else { return nil }
+        return value
+    }
+    func nmcWeatherDetail(humidity: Double, direct: String, power: String, rain: Double) -> String {
+        let humidityText = validWeatherNumber(humidity, 0, 100).map { "湿度 \(Int($0.rounded()))%" } ?? "湿度 --"
+        let directText = direct.isEmpty || direct.contains("9999") ? "无风向" : direct
+        let powerText = power.isEmpty || power.contains("9999") ? "" : " \(power)"
+        let rainText = validWeatherNumber(rain, 0, 9000).map { String(format: "%.1f", $0) } ?? "--"
+        return "\(humidityText)\n\(directText)\(powerText)\n降水量 \(rainText)mm"
+    }
     func fw7(_ c: CLLocationCoordinate2D) { let inChina = c.latitude > 18 && c.latitude < 54 && c.longitude > 73 && c.longitude < 135;
 if inChina && place != "—" { lastWeatherFetch = Date();
 fw9();
@@ -180,25 +191,27 @@ self?.windGust = wg };
 let dirs = ["北","东北","东","东南","南","西南","西","西北"];
 let wdir = dirs[Int((wd + 22.5) / 45) % 8] + "风";
 DispatchQueue.main.async { let name = code == 0 ? "晴" : code <= 2 ? "多云" : code == 3 ? "阴" : code >= 71 && code <= 86 ? "雪" : code >= 51 ? "雨" : "多云";
-self?.humidity = hum;
-self?.weatherDetail = "湿度 \(Int(hum))%\n\(wdir)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
+self?.humidity = self?.validWeatherNumber(hum, 0, 100) ?? -1;
+let humidityText = self?.validWeatherNumber(hum, 0, 100).map { "湿度 \(Int($0.rounded()))%" } ?? "湿度 --";
+let rainText = self?.validWeatherNumber(rain, 0, 9000).map { String(format: "%.1f", $0) } ?? "--";
+self?.weatherDetail = "\(humidityText)\n\(wdir)\n降水量 \(rainText)mm";
 self?.weatherText = "\(name) \(Int(temp.rounded()))°";
 self?.weatherIcon = name == "晴" ? "sun.max.fill" : name == "雨" ? "cloud.rain.fill" : name == "雪" ? "cloud.snow.fill" : name == "阴" ? "cloud.fill" : "cloud.sun.fill" } }.resume() }
     func fw8(_ c: CLLocationCoordinate2D) { if Date().timeIntervalSince(lastWindFetch) < (windSpeed == 0 && windDir == 0 ? 30 : 600) { return };
 lastWindFetch = Date();
 if aqi < 0 { let cached = UserDefaults.standard.double(forKey: "cachedAQI");
 if cached > 0 { aqi = cached } };
-if weatherText.isEmpty, let wt = UserDefaults.standard.string(forKey: "cachedWeatherText"), let wd = UserDefaults.standard.string(forKey: "cachedWeatherDetail") { weatherText = wt;
+if weatherText.isEmpty, let wt = UserDefaults.standard.string(forKey: "cachedWeatherText"), let wd = UserDefaults.standard.string(forKey: "cachedWeatherDetail"), !wt.contains("9999"), !wd.contains("9999") { weatherText = wt;
 weatherDetail = wd;
 weatherIcon = UserDefaults.standard.string(forKey: "cachedWeatherIcon") ?? "cloud.sun.fill" };
 guard let url = URL(string: NCVault.f(16220, ["\(c.latitude)", "\(c.longitude)"])) else { return };
 URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let cur = obj["current"] as? [String: Any] else { return };
-DispatchQueue.main.async { self?.windDir = (cur["wind_direction_10m"] as? NSNumber)?.doubleValue ?? 0;
-self?.windSpeed = (cur["wind_speed_10m"] as? NSNumber)?.doubleValue ?? 0;
-self?.windGust = (cur["wind_gusts_10m"] as? NSNumber)?.doubleValue ?? 0;
-self?.feelsLike = (cur["apparent_temperature"] as? NSNumber)?.doubleValue ?? -999;
+DispatchQueue.main.async { self?.windDir = self?.validWeatherNumber((cur["wind_direction_10m"] as? NSNumber)?.doubleValue, 0, 360) ?? 0;
+self?.windSpeed = self?.validWeatherNumber((cur["wind_speed_10m"] as? NSNumber)?.doubleValue, 0, 400) ?? 0;
+self?.windGust = self?.validWeatherNumber((cur["wind_gusts_10m"] as? NSNumber)?.doubleValue, 0, 500) ?? 0;
+self?.feelsLike = self?.validWeatherNumber((cur["apparent_temperature"] as? NSNumber)?.doubleValue, -80, 60) ?? -999;
 if let hourly = obj["hourly"] as? [String: Any], let uvs = (hourly["uv_index"] as? [NSNumber])?.map { $0.doubleValue } { let h = Calendar.current.component(.hour, from: Date());
-if h < uvs.count { self?.uvIndex = uvs[h] };
+if h < uvs.count { self?.uvIndex = self?.validWeatherNumber(uvs[h], 0, 20) ?? -1 };
 let china = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135;
 if !china, let viss = (hourly["visibility"] as? [NSNumber])?.map({ $0.doubleValue }), h < viss.count { self?.visibilityKm = viss[h] / 1000 } } } }.resume();
 let inChina = c.latitude >= 18 && c.latitude <= 54 && c.longitude >= 73 && c.longitude <= 135;
@@ -224,14 +237,15 @@ DispatchQueue.main.async { if best >= 0 { self?.aqi = best;
 UserDefaults.standard.set(best, forKey: "cachedAQI") } } }.resume() } }
     func fw9() { let placeText = place;
 if let cached = UserDefaults.standard.string(forKey: "nmcStation"), UserDefaults.standard.string(forKey: "nmcPlace") == placeText, let wURL = URL(string: NCVault.f(16224, ["\(cached)"])) { URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return };
-DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
-if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
-self?.humidity = hum;
-self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
-self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
-UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText");
-UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail");
-self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume();
+DispatchQueue.main.async { guard let self = self, self.validWeatherNumber(temp, -80, 60) != nil else { return };
+let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
+if visRaw >= 0 && visRaw < 9000 { self.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
+self.humidity = self.validWeatherNumber(hum, 0, 100) ?? -1;
+self.weatherDetail = self.nmcWeatherDetail(humidity: hum, direct: direct, power: power, rain: rain);
+self.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
+UserDefaults.standard.set(self.weatherText, forKey: "cachedWeatherText");
+UserDefaults.standard.set(self.weatherDetail, forKey: "cachedWeatherDetail");
+self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume();
 return };
 guard let pURL = URL(string: NCVault.s(16225)) else { return };
 URLSession.shared.dataTask(with: pURL) { [weak self] d, _, _ in guard let d = d, let provs = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]], let prov = provs.first(where: { placeText.contains(($0["name"] as? String ?? "").replacingOccurrences(of: "省", with: "")) }), let pCode = prov["code"] as? String, let cURL = URL(string: NCVault.f(16226, ["\(pCode)"])) else { return };
@@ -239,14 +253,15 @@ URLSession.shared.dataTask(with: cURL) { [weak self] d2, _, _ in guard let d2 = 
 UserDefaults.standard.set(code, forKey: "nmcStation");
 UserDefaults.standard.set(placeText, forKey: "nmcPlace");
 URLSession.shared.dataTask(with: wURL) { [weak self] d3, _, _ in guard let d3 = d3, let o = try? JSONSerialization.jsonObject(with: d3) as? [String: Any], let data = o["data"] as? [String: Any], let real = data["real"] as? [String: Any], let rw = real["weather"] as? [String: Any], let temp = rw["temperature"] as? Double, let predict = data["predict"] as? [String: Any], let detail = predict["detail"] as? [[String: Any]], let first = detail.first, let day = first["day"] as? [String: Any], let w = day["weather"] as? [String: Any], let info = w["info"] as? String, let hum = rw["humidity"] as? Double, let rain = rw["rain"] as? Double, let wind = real["wind"] as? [String: Any], let direct = wind["direct"] as? String, let power = wind["power"] as? String else { return };
-DispatchQueue.main.async { let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
-if visRaw >= 0 && visRaw < 9000 { self?.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
-self?.humidity = hum;
-self?.weatherDetail = "湿度 \(Int(hum))%\n\(direct.contains("9999") ? "无风向" : direct) \(power)\n降水量 \(String(format: "%.1f", rain > 9000 ? 0 : rain))mm";
-self?.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
-UserDefaults.standard.set(self?.weatherText, forKey: "cachedWeatherText");
-UserDefaults.standard.set(self?.weatherDetail, forKey: "cachedWeatherDetail");
-self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume() }.resume() }.resume() }
+DispatchQueue.main.async { guard let self = self, self.validWeatherNumber(temp, -80, 60) != nil else { return };
+let visRaw = (rw["visibility"] as? NSNumber)?.doubleValue ?? (rw["vis"] as? NSNumber)?.doubleValue ?? (real["visibility"] as? NSNumber)?.doubleValue ?? -1;
+if visRaw >= 0 && visRaw < 9000 { self.visibilityKm = visRaw > 100 ? visRaw / 1000 : visRaw };
+self.humidity = self.validWeatherNumber(hum, 0, 100) ?? -1;
+self.weatherDetail = self.nmcWeatherDetail(humidity: hum, direct: direct, power: power, rain: rain);
+self.weatherText = "\(info.contains("9999") ? "多云" : info) \(Int(temp.rounded()))°";
+UserDefaults.standard.set(self.weatherText, forKey: "cachedWeatherText");
+UserDefaults.standard.set(self.weatherDetail, forKey: "cachedWeatherDetail");
+self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪") ? "cloud.snow.fill" : info.contains("晴") ? "sun.max.fill" : info.contains("阴") ? "cloud.fill" : "cloud.sun.fill" } }.resume() }.resume() }.resume() }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         if let loc = locations.last { altitude = loc.altitude; accuracy = loc.horizontalAccuracy; speedKmh = loc.speed >= 0 ? loc.speed * 3.6 : 0; latitude = loc.coordinate.latitude; longitude = loc.coordinate.longitude
             if !placeOnline && (place == "—" || abs(loc.coordinate.latitude - lastPlaceLat) > 0.05 || abs(loc.coordinate.longitude - lastPlaceLon) > 0.05) {
