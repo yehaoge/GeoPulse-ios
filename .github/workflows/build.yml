@@ -83,8 +83,15 @@ jobs:
           for appex in "$APP_PATH"/PlugIns/*.appex; do
             [ -d "$appex" ] && codesign --force --sign - "$appex"
           done
-          codesign --force --sign - --entitlements GeoPulse.entitlements "$APP_PATH"
-          codesign -d --entitlements :- "$APP_PATH" 2>/dev/null | grep -A1 healthkit
+          # DER entitlements match Xcode-signed apps; some resign tools
+          # only read the DER blob when preserving capabilities.
+          codesign --force --sign - \
+            --entitlements GeoPulse.entitlements \
+            --generate-entitlement-der \
+            "$APP_PATH"
+          codesign --verify --strict "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" 2>/dev/null \
+            | grep -A1 healthkit
           rm -rf Payload GeoPulse.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
