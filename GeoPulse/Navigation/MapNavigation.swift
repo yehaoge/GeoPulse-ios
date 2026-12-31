@@ -5720,11 +5720,11 @@ struct MP7: View {
     func makeRoute() {
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.startUpdatingLocation()
-        guard let 标记 = 标记, let loc = locationManager.location else {
+        guard let routePin = 标记, let loc = locationManager.location else {
             routeText = zh ? "先标记地点" : "Mark a place first"
             return
         }
-        let destination = 标记.coordinate
+        let destination = routePin.coordinate
         let request = MKDirections.Request()
         // 起点和导航一样先转 GCJ-02，预览路线才能原样带进导航。
         request.source = MKMapItem(
@@ -5738,7 +5738,10 @@ struct MP7: View {
         MKDirections(request: request).calculate { resp, _ in
             DispatchQueue.main.async {
                 // 回调回来时标记已换成别处，旧路线不能再用。
-                guard let currentPin = 标记,
+                // 外层 guard 已证明标记非空，编译器会把闭包里的标记收窄成
+                // 非可选 MapPin，直接 guard let 会报错，先显式转回可选类型。
+                let latestPin: MapPin? = 标记
+                guard let currentPin = latestPin,
                       abs(currentPin.coordinate.latitude - destination.latitude) < 0.000001,
                       abs(currentPin.coordinate.longitude - destination.longitude) < 0.000001 else {
                     return
