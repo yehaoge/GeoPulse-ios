@@ -21,6 +21,7 @@ import Speech
 import MessageUI
 import ContactsUI
 import UserNotifications
+import HealthKit
 
 struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 20) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 0).background(Capsule().fill(Color.white.opacity(0.45))).background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1)).shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
 struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; let share: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }, share: { share(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
@@ -75,6 +76,11 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var paused = false
     @Published var pressureHpa = 0.0
     @Published var steps = 0
+    @Published var heartRateBpm = 0
+    @Published var avgHeartRateBpm = 0
+    @Published var maxHeartRateBpm = 0
+    private let healthStore = HKHealthStore()
+    private var healthAuthorized = false
     @Published var autoPaused = false
     @Published var photoPoints: [[Double]] = []; @Published var waypoints: [String] = []
     private let pedometer = CMPedometer()
@@ -94,6 +100,14 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     var startPoint: [Double]? { points.first { !($0[0] == 0 && $0[1] == 0) } }
     var endPoint: [Double]? { points.last { !($0[0] == 0 && $0[1] == 0) } }
     var elevationGain: Double { var g = 0.0; let a = altitudes; if a.count > 1 { for i in 1..<a.count { if a[i] > a[i-1] { g += a[i] - a[i-1] } } }; return g }
+    var paceSecondsPerKm: Double {
+        guard distance >= 10, elapsed > 0 else { return 0 }
+        return Double(elapsed) / (distance / 1000)
+    }
+    // 没有体重数据，按约 70 公斤步行粗估，界面标“预估”。
+    var estimatedCalories: Double {
+        distance / 1000 * 62
+    }
     private let manager = CLLocationManager()
     private var timer: Timer?
     private var startedAt = UserDefaults.standard.double(forKey: "mapTrackStartedAt")
@@ -149,28 +163,170 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     func start() {
         manager.requestAlwaysAuthorization()
         recording = true
-        points = []; photoPoints = []; steps = 0; elapsed = 0; paused = false; autoPaused = false; lastMoveAt = Date().timeIntervalSince1970; maxSpeedKmh = 0; lastKmAnnounced = 0; startedAt = Date().timeIntervalSince1970
+        points = []; photoPoints = []; steps = 0; heartRateBpm = 0; avgHeartRateBpm = 0; maxHeartRateBpm = 0; elapsed = 0; paused = false; autoPaused = false; lastMoveAt = Date().timeIntervalSince1970; maxSpeedKmh = 0; lastKmAnnounced = 0; startedAt = Date().timeIntervalSince1970
         awaitingFreshFix = true
         freshFixDeadline = Date().timeIntervalSince1970 + 10
         manager.startUpdatingLocation()
         if CMPedometer.isStepCountingAvailable() { pedometer.startUpdates(from: Date()) { [weak self] data, _ in if let d = data { DispatchQueue.main.async { self?.steps = d.numberOfSteps.intValue } } } }
         if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in if let d = data { self?.pressureHpa = d.pressure.doubleValue * 10 } } }
         startTimer()
+        requestHealthAuthorization()
         save()
     }
     func stop() {
-        if points.count > 1 { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"; let avg = elapsed > 0 ? distance / Double(elapsed) * 3.6 : 0; var recs = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; recs.insert("起点：轨迹|终点：轨迹|\(f.string(from: Date()))|\(String(format: "%.2f公里 %d分钟", distance / 1000, elapsed / 60))|平均速度 \(String(format: "%.1f", avg))km/h", at: 0); UserDefaults.standard.set(recs, forKey: "mapTripRecords") }
-        if points.count > 1 { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"; let pts = points.map { $0.map { String($0) }.joined(separator: ",") }.joined(separator: ";"); history.insert("轨迹 \(f.string(from: Date()))|\(f.string(from: Date()))|\(String(format: "%.2f", distance / 1000))|\(elapsed)|\(Int(maxSpeedKmh.rounded()))|\(Int(elevationGain.rounded()))|\(steps)|\(photoPoints.count)|\(pts)", at: 0); if history.count > 20 { history = Array(history.prefix(20)) }; UserDefaults.standard.set(history, forKey: "mapTrackHistory") }
+        guard recording else { return }
+        // 短轨迹也要保存：原地不动或很快停止时可能只有 0~1 个点，
+        // 以前 points.count > 1 才保存，短轨迹被直接丢弃。
+        let hasValidPoint = points.contains { !($0[0] == 0 && $0[1] == 0) }
+        if !hasValidPoint,
+           let location = manager.location,
+           location.horizontalAccuracy >= 0 {
+            points.append([
+                location.coordinate.latitude,
+                location.coordinate.longitude,
+                Date().timeIntervalSince1970,
+                location.altitude,
+                pressureHpa
+            ])
+        }
+        if startedAt > 0 && !paused && !autoPaused {
+            let finalElapsed = Int(Date().timeIntervalSince1970 - startedAt)
+            elapsed = max(elapsed, finalElapsed)
+        }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let dateText = formatter.string(from: Date())
+        let avg = elapsed > 0 ? distance / Double(elapsed) * 3.6 : 0
+        var recs = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []
+        let tripText = String(
+            format: "%.2f公里 %d分钟",
+            distance / 1000,
+            elapsed / 60
+        )
+        recs.insert(
+            "起点：轨迹|终点：轨迹|\(dateText)|\(tripText)|平均速度 \(String(format: "%.1f", avg))km/h",
+            at: 0
+        )
+        UserDefaults.standard.set(recs, forKey: "mapTripRecords")
+        // 没有任何定位点时用暂停标记占位，保证记录格式仍是 9 段能正常显示。
+        let pts = points.isEmpty
+            ? "0,0,0,0"
+            : points.map { $0.map { String($0) }.joined(separator: ",") }
+                .joined(separator: ";")
+        history.insert(
+            "轨迹 \(dateText)|\(dateText)|\(String(format: "%.2f", distance / 1000))|\(elapsed)|\(Int(maxSpeedKmh.rounded()))|\(Int(elevationGain.rounded()))|\(steps)|\(photoPoints.count)|\(pts)|\(avgHeartRateBpm),\(maxHeartRateBpm)",
+            at: 0
+        )
+        if history.count > 20 { history = Array(history.prefix(20)) }
+        UserDefaults.standard.set(history, forKey: "mapTrackHistory")
         recording = false; paused = false; altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates()
         timer?.invalidate()
         timer = nil
         manager.stopUpdatingLocation()
         save()
     }
+
+    private func requestHealthAuthorization() {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        guard let heartType = HKObjectType.quantityType(
+            forIdentifier: .heartRate
+        ) else { return }
+        guard let stepType = HKObjectType.quantityType(
+            forIdentifier: .stepCount
+        ) else { return }
+        healthStore.requestAuthorization(
+            toShare: [],
+            read: [heartType, stepType]
+        ) { [weak self] success, _ in
+            guard success else { return }
+            DispatchQueue.main.async {
+                self?.healthAuthorized = true
+                self?.refreshHealthData()
+            }
+        }
+    }
+    private func refreshHealthData() {
+        guard healthAuthorized, recording, startedAt > 0 else { return }
+        let start = Date(timeIntervalSince1970: startedAt)
+        let predicate = HKQuery.predicateForSamples(
+            withStart: start,
+            end: Date(),
+            options: .strictStartDate
+        )
+        refreshHeartRate(predicate)
+        refreshHealthSteps(predicate)
+    }
+    private func refreshHeartRate(_ predicate: NSPredicate) {
+        guard let heartType = HKObjectType.quantityType(
+            forIdentifier: .heartRate
+        ) else { return }
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let statsQuery = HKStatisticsQuery(
+            quantityType: heartType,
+            quantitySamplePredicate: predicate,
+            options: [.discreteAverage, .discreteMax]
+        ) { [weak self] _, statistics, _ in
+            DispatchQueue.main.async {
+                if let average = statistics?.averageQuantity() {
+                    self?.avgHeartRateBpm = Int(
+                        average.doubleValue(for: unit).rounded()
+                    )
+                }
+                if let maximum = statistics?.maximumQuantity() {
+                    self?.maxHeartRateBpm = Int(
+                        maximum.doubleValue(for: unit).rounded()
+                    )
+                }
+            }
+        }
+        healthStore.execute(statsQuery)
+        let sort = NSSortDescriptor(
+            key: HKSampleSortIdentifierEndDate,
+            ascending: false
+        )
+        let latestQuery = HKSampleQuery(
+            sampleType: heartType,
+            predicate: predicate,
+            limit: 1,
+            sortDescriptors: [sort]
+        ) { [weak self] _, samples, _ in
+            let sample = samples?.first as? HKQuantitySample
+            DispatchQueue.main.async {
+                if let sample = sample {
+                    self?.heartRateBpm = Int(
+                        sample.quantity.doubleValue(for: unit).rounded()
+                    )
+                }
+            }
+        }
+        healthStore.execute(latestQuery)
+    }
+    private func refreshHealthSteps(_ predicate: NSPredicate) {
+        guard let stepType = HKObjectType.quantityType(
+            forIdentifier: .stepCount
+        ) else { return }
+        let query = HKStatisticsQuery(
+            quantityType: stepType,
+            quantitySamplePredicate: predicate,
+            options: .cumulativeSum
+        ) { [weak self] _, statistics, _ in
+            DispatchQueue.main.async {
+                if let sum = statistics?.sumQuantity() {
+                    let healthSteps = Int(
+                        sum.doubleValue(for: .count()).rounded()
+                    )
+                    if healthSteps > 0 {
+                        self?.steps = healthSteps
+                    }
+                }
+            }
+        }
+        healthStore.execute(query)
+    }
     func pauseResume() { if paused { startedAt += Date().timeIntervalSince1970 - pauseStartedAt; paused = false } else { pauseStartedAt = Date().timeIntervalSince1970; paused = true; points.append([0, 0, Date().timeIntervalSince1970, 0]) }; save() }
-    func renameHistory(_ index: Int, _ name: String) { guard history.indices.contains(index) else { return }; var parts = history[index].split(separator: "|", maxSplits: 8).map(String.init); if parts.count == 9 { parts[0] = name; history[index] = parts.joined(separator: "|"); UserDefaults.standard.set(history, forKey: "mapTrackHistory") } }
+    func renameHistory(_ index: Int, _ name: String) { guard history.indices.contains(index) else { return }; var parts = history[index].split(separator: "|", maxSplits: 9).map(String.init); if parts.count >= 9 { parts[0] = name; history[index] = parts.joined(separator: "|"); UserDefaults.standard.set(history, forKey: "mapTrackHistory") } }
     func deleteHistory(_ index: Int) { guard history.indices.contains(index) else { return }; history.remove(at: index); UserDefaults.standard.set(history, forKey: "mapTrackHistory") }
-    func gpx(_ index: Int) -> String { guard history.indices.contains(index) else { return "" }; let parts = history[index].split(separator: "|", maxSplits: 8).map(String.init); guard parts.count == 9 else { return "" }; var out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"GeoPulse\"><trk><name>\(parts[0])</name><trkseg>\n"; for pt in parts[8].split(separator: ";") { let v = pt.split(separator: ",").map(String.init); if v.count >= 2, v[0] == "0", v[1] == "0" { out += "</trkseg><trkseg>\n" } else if v.count >= 2 { out += "<trkpt lat=\"\(v[0])\" lon=\"\(v[1])\">" + (v.count > 3 ? "<ele>\(v[3])</ele>" : "") + "</trkpt>\n" } }; return out + "</trkseg></trk></gpx>" }
+    func gpx(_ index: Int) -> String { guard history.indices.contains(index) else { return "" }; let parts = history[index].split(separator: "|", maxSplits: 9).map(String.init); guard parts.count >= 9 else { return "" }; var out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"GeoPulse\"><trk><name>\(parts[0])</name><trkseg>\n"; for pt in parts[8].split(separator: ";") { let v = pt.split(separator: ",").map(String.init); if v.count >= 2, v[0] == "0", v[1] == "0" { out += "</trkseg><trkseg>\n" } else if v.count >= 2 { out += "<trkpt lat=\"\(v[0])\" lon=\"\(v[1])\">" + (v.count > 3 ? "<ele>\(v[3])</ele>" : "") + "</trkpt>\n" } }; return out + "</trkseg></trk></gpx>" }
     func clear() {
         points = []
         elapsed = 0; maxSpeedKmh = 0; lastKmAnnounced = 0
@@ -183,7 +339,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
             guard let self = self, self.recording, !self.paused else { return }
             if Date().timeIntervalSince1970 - self.lastMoveAt > 30 { if !self.autoPaused { self.autoPaused = true; self.pauseStartedAt = Date().timeIntervalSince1970 } ; return }
             self.elapsed = max(0, Int(Date().timeIntervalSince1970 - self.startedAt))
-            if self.elapsed % 10 == 0 { self.save() }
+            if self.elapsed % 10 == 0 { self.save(); self.refreshHealthData() }
         }
     }
     private func add(_ location: CLLocation, force: Bool = false) {
@@ -297,6 +453,8 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var tripPoints: [[Double]] = []
     private var tripStartedAt = 0.0
     private var tripDistance = 0.0
+    // 导航里程：首次规划出的路线全长；巡航里程 tripDistance：实际开过的距离。
+    private var tripPlannedDistance = 0.0
     private var tripMaxSpeedKmh = 0.0
     private var tripStartName = ""
     private var lastReroute = Date.distantPast
@@ -435,6 +593,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         tripPoints = []
         tripStartedAt = Date().timeIntervalSince1970
         tripDistance = 0
+        tripPlannedDistance = 0
         tripMaxSpeedKmh = 0
         tripStartName = ""
         route = nil
@@ -475,13 +634,15 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         let pointsText = tripPoints.map { String(format: "%.6f,%.6f", $0[0], $0[1]) }.joined(separator: ";")
         let name = destinationName.replacingOccurrences(of: "|", with: " ")
         let startName = tripStartName.replacingOccurrences(of: "|", with: " ")
-        let record = "\(Int(tripStartedAt))|\(name)|\(Int(tripDistance))|\(duration)|\(startName)|\(Int(tripMaxSpeedKmh.rounded()))|\(pointsText)"
+        // 第 3 段是巡航里程（实际距离），第 8 段是导航里程（规划路线全长）。
+        let record = "\(Int(tripStartedAt))|\(name)|\(Int(tripDistance))|\(duration)|\(startName)|\(Int(tripMaxSpeedKmh.rounded()))|\(pointsText)|\(Int(tripPlannedDistance))"
         var records = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []
         records.insert(record, at: 0)
         if records.count > 50 { records = Array(records.prefix(50)) }
         UserDefaults.standard.set(records, forKey: "mapTripRecords")
         tripPoints = []
         tripDistance = 0
+        tripPlannedDistance = 0
         tripMaxSpeedKmh = 0
         tripStartName = ""
     }
@@ -546,6 +707,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
                     self.steps = newRoute.steps.filter { !$0.instructions.isEmpty }
                     self.stepIndex = 0
                     self.remainingDistance = newRoute.distance
+                    // 只记首次规划的路线全长，重新规划不改导航里程。
+                    if self.tripPlannedDistance <= 0 {
+                        self.tripPlannedDistance = newRoute.distance
+                    }
                     self.remainingTime = newRoute.expectedTravelTime
                     self.instruction = self.steps.first?.instructions ?? (self.zh ? "沿路线前进" : "Follow the route")
                     self.distanceToTurn = self.steps.first?.distance ?? newRoute.distance
@@ -797,7 +962,7 @@ struct MapTapView: UIViewRepresentable {
             map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count), level: .aboveRoads)
         }
         }
-        if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; map.setRegion(region, animated: true) }
+        if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; context.coordinator.suppressHeadingUntil = Date().addingTimeInterval(1.2); let span = region.span.latitudeDelta > 0 ? region.span : MKCoordinateSpan(latitudeDelta: min(map.region.span.latitudeDelta, 0.03), longitudeDelta: min(map.region.span.longitudeDelta, 0.03)); map.setRegion(MKCoordinateRegion(center: region.center, span: span), animated: true) }
         if context.coordinator.lastRecenterID != recenterID {
             context.coordinator.lastRecenterID = recenterID
             if navigating {
@@ -847,12 +1012,12 @@ struct MapTapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
-        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
             let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
             guard heading >= 0 else { return }
-            if Date().timeIntervalSince(lastUserMove) < 2 { return }
+            if Date().timeIntervalSince(lastUserMove) < 2 || Date() < suppressHeadingUntil { return }
             if let current = smoothedHeading {
                 var diff = heading - current
                 while diff > 180 { diff -= 360 }
@@ -1080,6 +1245,50 @@ final class MapDictationManager: NSObject, ObservableObject {
     }
 }
 struct MapSearchResult: Identifiable { let id = UUID(); let name: String; let subtitle: String; let latitude: Double; let longitude: Double }
+struct MapCompassSpeedBadge: View {
+    let zh: Bool
+    @State private var heading: Double = CM7.shared.heading
+    @State private var speedKmh: Double = CM7.shared.speedKmh
+
+    private var directionText: String {
+        let names = zh
+            ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]
+            : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        let index = Int((heading + 22.5) / 45) % 8
+        return names[index]
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                Image(systemName: "location.north.fill")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(.blue)
+                    .rotationEffect(.degrees(-heading))
+                Text(directionText)
+                    .font(.caption)
+                    .foregroundColor(.black)
+            }
+            .frame(width: 72, height: 72)
+            .background(Circle().fill(.ultraThinMaterial))
+            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+            VStack(spacing: 0) {
+                Text("\(Int(speedKmh.rounded()))")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundColor(.black)
+                Text("km/h")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+            }
+            .frame(width: 72, height: 72)
+            .background(Circle().fill(.ultraThinMaterial))
+            .overlay(Circle().stroke(Color.blue, lineWidth: 3))
+            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+        }
+        .onReceive(CM7.shared.$heading) { heading = $0 }
+        .onReceive(CM7.shared.$speedKmh) { speedKmh = $0 }
+    }
+}
 struct MP7: View {
     @ObservedObject var lang: LanguageManager
     private var zh: Bool { lang.lang == .zh }
@@ -1189,36 +1398,11 @@ struct MP7: View {
         ZStack(alignment: .top) {
             MapTapView(region: $region, 标记: $标记, moveID: moveID, onMark: { c in showHistory = false; movePinMode = false; markPin(c, openDetail: true) }, onClear: { c in if movePinMode { movePinMode = false; markPin(c, openDetail: true) } else if selectedPlace == nil { showHistory = false; sheetLevel = 0; clearPin() } }, onMove: { if showHistory { showHistory = false } }, mapMode: mapMode, route: navManager.route ?? route, trackSegments: trackRecorder.recording ? trackRecorder.segments.map { $0.map { gcj02Coordinate($0) } } : [], tripPreview: tripPreview, navigating: navManager.navigating, navHeading: navManager.navigating ? (navManager.headingDegrees / 5).rounded() * 5 : (compass.heading / 5).rounded() * 5, recenterID: navRecenterID, overviewID: navOverviewID, cameraPoints: navManager.cameraPoints).onChange(of: trackRecorder.elapsed) { _ in checkFollowDeviation() }.onChange(of: navManager.remainingDistance) { d in if arrivalRemind && navManager.navigating && d > 0 && d < 500 && !arrivalReminded { arrivalReminded = true; showToast(zh ? "快到了，还有500米" : "Almost there, 500 m") }; if !navManager.navigating { arrivalReminded = false } }
             .ignoresSafeArea()
-            if trackRecorder.recording { VStack{Text(zh ? "记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点" : "Recording \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000)) km avg \(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0) km/h start").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
+            if trackRecorder.recording { VStack{Text(zh ? "记录中 \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000))公里 平均\(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0)km/h 起点" : "Recording \(trackRecorder.elapsed/60):\(String(format:"%02d",trackRecorder.elapsed%60)) \(String(format:"%.2f",trackRecorder.distance/1000)) km avg \(trackRecorder.elapsed > 0 ? Int((trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6).rounded()) : 0) km/h start").padding().background(Capsule().fill(Color.green.opacity(0.9))).foregroundColor(.white);Spacer()}.padding(.top,60) }; if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation && sheetLevel == 0 && !searchFocused && selectedPlace == nil { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating {
                 VStack {
                     HStack {
-                        VStack(spacing: 12) {
-                            VStack(spacing: 0) {
-                                Image(systemName: "location.north.fill")
-                                    .font(.system(size: 24, weight: .bold))
-                                    .foregroundColor(.blue)
-                                    .rotationEffect(.degrees(-compass.heading))
-                                Text((zh ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"])[Int((compass.heading + 22.5) / 45) % 8])
-                                    .font(.caption)
-                                    .foregroundColor(.black)
-                            }
-                            .frame(width: 72, height: 72)
-                            .background(Circle().fill(.ultraThinMaterial))
-                            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
-                            VStack(spacing: 0) {
-                                Text("\(Int(compass.speedKmh.rounded()))")
-                                    .font(.system(size: 28, weight: .bold))
-                                    .foregroundColor(.black)
-                                Text("km/h")
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
-                            }
-                            .frame(width: 72, height: 72)
-                            .background(Circle().fill(.ultraThinMaterial))
-                            .overlay(Circle().stroke(Color.blue, lineWidth: 3))
-                            .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
-                        }
+                        MapCompassSpeedBadge(zh: zh)
                         Spacer()
                     }
                     Spacer()
@@ -1305,7 +1489,7 @@ struct MP7: View {
         .animation(.easeInOut(duration: 0.25), value: showNavPanel)
         .animation(.easeInOut(duration: 0.25), value: dictation.listening)
         .onDisappear { dictation.stop(finish: false) }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear { syncFavoritesFromCommon(); tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []; locationManager.requestWhenInUseAuthorization(); locationManager.desiredAccuracy = kCLLocationAccuracyBest; locationManager.startUpdatingLocation(); locateMe(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { refreshSavedDriveTimes() } }
         .fileImporter(
             isPresented: $showGPXImport,
             allowedContentTypes: [.data]
@@ -1673,6 +1857,48 @@ struct MP7: View {
                                     .frame(height: 132)
                                     HStack { Text(zh ? "轨迹记录" : "Track records").font(.system(size:20, weight:.bold)); Spacer(); Button { trackRecorder.toggle() } label: { Text(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track")).font(.headline).foregroundColor(.white).padding(.horizontal, 16).padding(.vertical, 8).background(Capsule().fill(trackRecorder.recording ? Color.red : Color.green)) } }
                                     Text(trackStatsText()).font(.caption).foregroundColor(.gray)
+                                    if trackRecorder.recording {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                        HStack(spacing: 14) {
+                                            Label(
+                                                trackRecorder.heartRateBpm > 0
+                                                    ? "\(trackRecorder.heartRateBpm) bpm"
+                                                    : (zh ? "心率 --" : "Heart --"),
+                                                systemImage: "heart.fill"
+                                            )
+                                            .foregroundColor(.red)
+                                            Label(
+                                                zh
+                                                    ? "步数 \(trackRecorder.steps)"
+                                                    : "Steps \(trackRecorder.steps)",
+                                                systemImage: "figure.walk"
+                                            )
+                                            .foregroundColor(.green)
+                                            Label(
+                                                zh
+                                                    ? "走了 \(Int(trackRecorder.distance.rounded())) 米"
+                                                    : "Walked \(Int(trackRecorder.distance.rounded())) m",
+                                                systemImage: "arrow.left.and.right"
+                                            )
+                                            .foregroundColor(.blue)
+                                        }
+                                        HStack(spacing: 14) {
+                                            Label(
+                                                trackPaceText,
+                                                systemImage: "timer"
+                                            )
+                                            .foregroundColor(.orange)
+                                            Label(
+                                                trackCaloriesText,
+                                                systemImage: "flame.fill"
+                                            )
+                                            .foregroundColor(.pink)
+                                        }
+                                        }
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                    }
                 HStack(spacing: 14) { Button(zh ? "导入GPX跟线" : "Import GPX") { showGPXImport = true }.font(.caption.weight(.semibold)); Button(zh ? "热力图" : "Heatmap") { showHeatmap() }.font(.caption.weight(.semibold)); Button(zh ? "分享轨迹图" : "Share track") { shareTrackImage() }.font(.caption.weight(.semibold)) }
                                     ForEach(Array(trackRecorder.history.prefix(10).enumerated()), id: \.offset) { pair in
                                         trackHistoryRow(pair.offset, pair.element)
@@ -1897,15 +2123,22 @@ struct MP7: View {
                             Image(systemName: navManager.instruction.contains("左") ? "arrow.turn.up.left" : (navManager.instruction.contains("右") ? "arrow.turn.up.right" : "arrow.up")).font(.system(size: navCompact ? 34 : 46, weight: .bold)).foregroundColor(.white).frame(width: navCompact ? 48 : 64, height: navCompact ? 48 : 64)
                         }
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(navManager.instruction).font(.system(size: navCompact ? 20 : 24, weight: .bold)).foregroundColor(.white).lineLimit(2)
-                            if !navManager.cameraText.isEmpty { HStack(spacing: 8) { Text(navManager.cameraText).font(.system(size:20, weight:.bold)).foregroundColor(.yellow); if !navManager.speedLimitText.isEmpty { Text(navManager.speedLimitText).font(.system(size: 20, weight: .heavy)).foregroundColor(.black).frame(width: 40, height: 40).background(Circle().fill(Color.white)).overlay(Circle().stroke(Color.red, lineWidth: 5)) } } }
-                            if !navManager.weatherText.isEmpty { Text(navManager.weatherText).font(.system(size:20, weight:.bold)).foregroundColor(Color(red: 0.55, green: 0.80, blue: 1.0)) }
+                            Text(navManager.instruction)
+                                .font(.system(size: navCompact ? 18 : 22, weight: .bold))
+                                .foregroundColor(.white)
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.55)
+                                .allowsTightening(true)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !navManager.cameraText.isEmpty { HStack(spacing: 8) { Text(navManager.cameraText).font(.system(size:16, weight:.bold)).foregroundColor(.yellow).lineLimit(2).minimumScaleFactor(0.7); if !navManager.speedLimitText.isEmpty { Text(navManager.speedLimitText).font(.system(size: 16, weight: .heavy)).foregroundColor(.black).frame(width: 36, height: 36).background(Circle().fill(Color.white)).overlay(Circle().stroke(Color.red, lineWidth: 5)) } } }
+                            if !navManager.weatherText.isEmpty { Text(navManager.weatherText).font(.system(size:16, weight:.bold)).foregroundColor(Color(red: 0.55, green: 0.80, blue: 1.0)).lineLimit(2).minimumScaleFactor(0.7) }
                             if !navManager.arrived && navManager.distanceToTurn > 0 {
                                 Text(navManager.distanceToTurn < 1000 ? (zh ? "前方 \(Int(navManager.distanceToTurn)) 米" : "In \(Int(navManager.distanceToTurn)) m") : String(format: zh ? "前方 %.1f 公里" : "In %.1f km", navManager.distanceToTurn / 1000)).font(.subheadline).foregroundColor(Color.white.opacity(0.75))
                             }
                         }
-                        Spacer()
-                        if !navManager.gpsText.isEmpty { Text(navManager.gpsText).font(.system(size:20, weight:.bold)).foregroundColor(navManager.gpsText.contains("弱") ? .red : .green) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
+                        if !navManager.gpsText.isEmpty { Text(navManager.gpsText).font(.system(size:14, weight:.bold)).foregroundColor(navManager.gpsText.contains("弱") ? .red : .green).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.trailing).frame(width: 64, alignment: .trailing) }
                     }
                     .padding(.horizontal, navCompact ? 16 : 22).padding(.vertical, navCompact ? 10 : 20)
                     .background(RoundedRectangle(cornerRadius: navCompact ? 24 : 32).fill(Color.black.opacity(0.92)))
@@ -2178,13 +2411,33 @@ struct MP7: View {
         sheetLevel = 1; markPin(loc.coordinate); locateMe()
     }
     func tripRecordParts(_ record: String) -> [String] { record.split(separator: "|", maxSplits: 8).map(String.init) }
-    func tripRecordStart(_ record: String) -> String { let parts = tripRecordParts(record); return parts.count >= 7 && !parts[4].isEmpty ? parts[4] : (zh ? "出发地" : "Start") }
+    func tripRecordStart(_ record: String) -> String {
+        let parts = tripRecordParts(record)
+        if parts.count >= 7 && !parts[4].isEmpty {
+            return parts[4]
+        }
+        // 轨迹停止写入的记录格式是“起点：轨迹|终点：轨迹|…”，去掉前缀只留名字。
+        if let first = parts.first, first.hasPrefix("起点：") {
+            return String(first.dropFirst(3))
+        }
+        return zh ? "出发地" : "Start"
+    }
     func tripRecordMaxSpeed(_ record: String) -> Int { let parts = tripRecordParts(record); return parts.count >= 7 ? (Int(parts[5]) ?? 0) : 0 }
-    func tripRecordPointsText(_ record: String) -> String { let parts = tripRecordParts(record); if parts.count >= 7 { return parts[8] }; return parts.count >= 5 ? parts[4] : "" }
+    func tripRecordPointsText(_ record: String) -> String {
+        let parts = tripRecordParts(record)
+        // 导航保存的记录共 7 段，轨迹点在第 7 段（下标 6）。
+        // 原来写 parts[8]，点记录查看路线时会越界闪退。
+        if parts.count >= 7 {
+            return parts[6]
+        }
+        return ""
+    }
     func tripDurationText(_ seconds: Int) -> String { String(format: "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60) }
     @ViewBuilder func tripRow(_ pair: (offset: Int, element: String)) -> some View {
         let parts = tripRecordParts(pair.element)
+        // distKm 是巡航里程（实际开过）；plannedKm 是导航里程（规划全长，旧记录没有）。
         let distKm = (Double(parts.count > 2 ? parts[2] : "0") ?? 0) / 1000
+        let plannedKm = (Double(parts.count > 7 ? parts[7] : "0") ?? 0) / 1000
         let dur = Int(parts.count > 3 ? parts[3] : "0") ?? 0
         let avgSpeed = dur > 0 ? Int((distKm / (Double(dur) / 3600)).rounded()) : 0
         let fuelCost = distKm / 100 * 6 * 7.5
@@ -2196,15 +2449,26 @@ struct MP7: View {
                     Circle().fill(Color.red).frame(width: 13, height: 13)
                 }.padding(.top, 4)
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tripRecordStart(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
-                    Text(tripRecordTitle(pair.element)).font(.title3).foregroundColor(.white).lineLimit(1)
+                    Text((zh ? "起点：" : "Start: ") + tripRecordStart(pair.element))
+                        .font(.title3)
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text((zh ? "终点：" : "End: ") + tripRecordTitle(pair.element))
+                        .font(.title3)
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 Spacer()
                 Button { tripRecords.remove(at: pair.offset); UserDefaults.standard.set(tripRecords, forKey: "mapTripRecords") } label: { Image(systemName: "trash").foregroundColor(.white.opacity(0.7)).frame(width: 36, height: 36) }
             }
             HStack(alignment: .top, spacing: 6) {
-                tripStat(String(format: "%.1f", distKm), "km", zh ? "导航里程" : "Distance")
+                tripStat(plannedKm > 0 ? String(format: "%.1f", plannedKm) : "—", plannedKm > 0 ? "km" : "", zh ? "导航里程" : "Route km")
+                tripStat(String(format: "%.1f", distKm), "km", zh ? "巡航里程" : "Driven km")
                 tripStat(tripDurationText(dur), "", zh ? "驾驶时长" : "Duration")
+            }
+            HStack(alignment: .top, spacing: 6) {
                 tripStat("\(avgSpeed)", "km/h", zh ? "平均速度" : "Avg speed")
                 tripStat("\(tripRecordMaxSpeed(pair.element))", "km/h", zh ? "最快速度" : "Max speed")
                 tripStat(String(format: "%.2f", fuelCost), zh ? "元" : "CNY", zh ? "预估油费" : "Fuel est.")
@@ -2225,7 +2489,17 @@ struct MP7: View {
             Text(label).font(.caption).foregroundColor(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    func tripRecordTitle(_ record: String) -> String { let parts = tripRecordParts(record); return parts.count > 1 && !parts[1].isEmpty ? parts[1] : (zh ? "出行轨迹" : "Trip") }
+    func tripRecordTitle(_ record: String) -> String {
+        let parts = tripRecordParts(record)
+        guard parts.count > 1 && !parts[1].isEmpty else {
+            return zh ? "出行轨迹" : "Trip"
+        }
+        // 轨迹记录的终点段带“终点：”前缀，去掉避免和行首标签重复。
+        if parts[1].hasPrefix("终点：") {
+            return String(parts[1].dropFirst(3))
+        }
+        return parts[1]
+    }
     func tripRecordSubtitle(_ record: String) -> String {
         let parts = tripRecordParts(record)
         guard parts.count >= 4, let ts = Double(parts[0]), let dist = Double(parts[2]), let dur = Int(parts[3]) else { return "" }
@@ -3438,6 +3712,20 @@ struct MP7: View {
     }
     var weatherDisplayText: String { let parts = compass.weatherText.split(separator: " "); guard let last = parts.last else { return compass.weatherText }; return String(last) }
     var elevationGainText: String { (zh ? "路线爬升 " : "Route gain ") + "\(Int(trackRecorder.elevationGain.rounded())) 米" }
+    var trackPaceText: String {
+        let pace = trackRecorder.paceSecondsPerKm
+        guard pace > 0 else {
+            return zh ? "配速 --" : "Pace --"
+        }
+        let minutes = Int(pace) / 60
+        let seconds = Int(pace) % 60
+        let value = String(format: "%d'%02d\"", minutes, seconds)
+        return zh ? "配速 \(value)/公里" : "Pace \(value)/km"
+    }
+    var trackCaloriesText: String {
+        let value = Int(trackRecorder.estimatedCalories.rounded())
+        return zh ? "预估热量 \(value) 千卡" : "Est. \(value) kcal"
+    }
     var trackStartEndText: String { guard let sp = trackRecorder.startPoint, let ep = trackRecorder.endPoint else { return "" }; let a = gcj02Coordinate(CLLocationCoordinate2D(latitude: sp[0], longitude: sp[1])); let b = gcj02Coordinate(CLLocationCoordinate2D(latitude: ep[0], longitude: ep[1])); return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f", a.latitude, a.longitude, b.latitude, b.longitude) }
     var trackAltitudeText: String { let ep = trackRecorder.endPoint ?? []; return String(format: "海拔 %d 米 · 最高 %d 米 · 最低 %d 米", Int((ep.count > 3 ? ep[3] : 0).rounded()), Int((trackRecorder.altitudes.max() ?? 0).rounded()), Int((trackRecorder.altitudes.min() ?? 0).rounded())) }
     var trackPressureText: String { String(format: "气压 %.1f hPa · 最高 %.1f · 最低 %.1f", trackRecorder.pressureHpa > 0 ? trackRecorder.pressureHpa : (trackRecorder.pressures.last ?? 0), trackRecorder.pressures.max() ?? 0, trackRecorder.pressures.min() ?? 0) }
@@ -3479,17 +3767,30 @@ struct MP7: View {
         if item != searchHistory.last { Divider().padding(.leading, 46) }
     }
     @ViewBuilder func trackHistoryRow(_ index: Int, _ element: String) -> some View {
-        let parts: [String] = element.split(separator: "|", maxSplits: 8).map(String.init)
+        let parts: [String] = element.split(separator: "|", maxSplits: 9).map(String.init)
         let histTitle: String = parts.first ?? ""
-        let histDetail: String = parts.count > 8 ? trackHistoryText(parts) : ""
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(histTitle).font(.headline).foregroundColor(.white)
-                Text(histDetail).font(.caption).foregroundColor(Color.white.opacity(0.85))
+        let histDetail: String = trackHistoryText(parts)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(histTitle)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                Text(histDetail)
+                    .font(.caption)
+                    .foregroundColor(Color.white.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Menu {
                 Button { sheetLevel = 0; viewHistoryTrack(index) } label: { Label(zh ? "查看" : "View", systemImage: "map") }
+                Button {
+                    navigateToTrackStart(index)
+                } label: {
+                    Label(
+                        zh ? "返回起点导航" : "Navigate to start",
+                        systemImage: "location.north.fill"
+                    )
+                }
                 Button { nameText = histTitle; trackRenameIndex = index; nameAction = 4; showNameDialog = true } label: { Label(zh ? "改名" : "Rename", systemImage: "pencil") }
                 Button { message = trackRecorder.gpx(index); showShare = true } label: { Label(zh ? "分享 GPX" : "Share GPX", systemImage: "square.and.arrow.up") }
                 Button(role: .destructive) { trackRecorder.deleteHistory(index) } label: { Label(zh ? "删除" : "Delete", systemImage: "trash") }
@@ -3497,18 +3798,201 @@ struct MP7: View {
         }.padding(14).background(RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: [Color(red: 0, green: 0.35, blue: 0.24), Color(red: 0, green: 0.67, blue: 0.43)], startPoint: .topLeading, endPoint: .bottomTrailing)))
     }
     func trackHistoryText(_ parts: [String]) -> String {
-        let line1 = parts[2] + " 公里 · 最快 " + parts[4] + " km/h · 爬升 " + parts[5] + " 米"
-        let line2 = "步数 " + parts[6] + " · 拍照 " + parts[7] + " 张"
-        return line1 + " · " + line2 + "\n" + trackHistoryDetail(parts[8])
+        guard parts.count > 8 else {
+            return trackHistoryDetail("")
+        }
+        let line1: String
+        let line2: String
+        let walkedMeters = Int(((Double(parts[2]) ?? 0) * 1000).rounded())
+        if zh {
+            line1 = parts[2] + " 公里 · 最快 " + parts[4]
+                + " km/h · 爬升 " + parts[5] + " 米"
+            line2 = "走了 \(walkedMeters) 米 · 步数 " + parts[6]
+                + " · 拍照 " + parts[7] + " 张"
+        } else {
+            line1 = parts[2] + " km · Max " + parts[4]
+                + " km/h · Climb " + parts[5] + " m"
+            line2 = "Walked \(walkedMeters) m · Steps " + parts[6]
+                + " · Photos " + parts[7]
+        }
+        let heartValues = parts.count > 9
+            ? parts[9].split(separator: ",").map(String.init)
+            : []
+        let avgHeart = heartValues.first ?? "0"
+        let maxHeart = heartValues.count > 1 ? heartValues[1] : "0"
+        let heartLine: String
+        if avgHeart != "0" || maxHeart != "0" {
+            heartLine = zh
+                ? "心率 平均 " + avgHeart + " bpm · 最高 " + maxHeart + " bpm"
+                : "Heart avg " + avgHeart + " bpm · Max " + maxHeart + " bpm"
+        } else {
+            heartLine = zh ? "心率 无数据" : "Heart no data"
+        }
+        let historyKm = Double(parts[2]) ?? 0
+        let historyElapsed = Double(parts[3]) ?? 0
+        let historyPace = historyKm >= 0.01 && historyElapsed > 0
+            ? historyElapsed / historyKm
+            : 0
+        let paceText: String
+        if historyPace > 0 {
+            let minutes = Int(historyPace) / 60
+            let seconds = Int(historyPace) % 60
+            let value = String(format: "%d'%02d\"", minutes, seconds)
+            paceText = zh ? "配速 \(value)/公里" : "Pace \(value)/km"
+        } else {
+            paceText = zh ? "配速 --" : "Pace --"
+        }
+        let calories = Int((historyKm * 62).rounded())
+        let paceLine = zh
+            ? paceText + " · 预估热量 \(calories) 千卡"
+            : paceText + " · Est. \(calories) kcal"
+        return line1 + " · " + line2 + "\n" + paceLine
+            + "\n" + heartLine
+            + "\n" + trackHistoryDetail(parts[8])
     }
     func trackHistoryDetail(_ pts: String) -> String {
-        let rows = pts.split(separator: ";").map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count >= 2 && $0[0] != 0 }
-        guard let first = rows.first, let last = rows.last else { return "" }
-        let altitudes = rows.compactMap { $0.count > 3 ? $0[3] : nil }
-        let pressures = rows.compactMap { $0.count > 4 && $0[4] > 0 ? $0[4] : nil }
-        return String(format: "起点 北纬%.5f 东经%.5f · 终点 北纬%.5f 东经%.5f\n海拔 %d 米 · 最高 %d · 最低 %d · 气压 %.1f hPa", first[0], first[1], last[0], last[1], Int((last.count > 3 ? last[3] : 0).rounded()), Int((altitudes.max() ?? 0).rounded()), Int((altitudes.min() ?? 0).rounded()), pressures.last ?? 0)
+        let rows = pts.split(separator: ";").compactMap { row -> [Double]? in
+            let values = row.split(separator: ",")
+                .compactMap { Double($0) }
+            guard values.count >= 2,
+                  (-90...90).contains(values[0]),
+                  (-180...180).contains(values[1]),
+                  !(values[0] == 0 && values[1] == 0) else {
+                return nil
+            }
+            return values
+        }
+        guard let first = rows.first, let last = rows.last else {
+            if zh {
+                return "起点：无定位数据\n终点：无定位数据"
+                    + "\n海拔：无数据\n气压：无数据"
+            }
+            return "Start: No location data\nEnd: No location data"
+                + "\nAltitude: No data\nPressure: No data"
+        }
+        let altitudes = rows.compactMap {
+            $0.count > 3 ? $0[3] : nil
+        }
+        let pressures = rows.compactMap {
+            $0.count > 4 && $0[4] > 0 ? $0[4] : nil
+        }
+        let startAltitude = altitudeText(first)
+        let endAltitude = altitudeText(last)
+        let highestAltitude = altitudeValueText(altitudes.max())
+        let lowestAltitude = altitudeValueText(altitudes.min())
+        let startPressure = pressureText(first)
+        let endPressure = pressureText(last)
+        let highestPressure = pressureValueText(pressures.max())
+        let lowestPressure = pressureValueText(pressures.min())
+        if zh {
+            let startLine = "起点：" + coordinateText(first)
+            let endLine = "终点：" + coordinateText(last)
+            let altitudeLine = "海拔：起点 " + startAltitude
+                + " · 终点 " + endAltitude
+                + " · 最高 " + highestAltitude
+                + " · 最低 " + lowestAltitude
+            let pressureLine = "气压：起点 " + startPressure
+                + " · 终点 " + endPressure
+                + " · 最高 " + highestPressure
+                + " · 最低 " + lowestPressure
+            return startLine + "\n" + endLine
+                + "\n" + altitudeLine + "\n" + pressureLine
+        }
+        let startLine = "Start: " + coordinateText(first)
+        let endLine = "End: " + coordinateText(last)
+        let altitudeLine = "Altitude: Start " + startAltitude
+            + " · End " + endAltitude
+            + " · Highest " + highestAltitude
+            + " · Lowest " + lowestAltitude
+        let pressureLine = "Pressure: Start " + startPressure
+            + " · End " + endPressure
+            + " · Highest " + highestPressure
+            + " · Lowest " + lowestPressure
+        return startLine + "\n" + endLine
+            + "\n" + altitudeLine + "\n" + pressureLine
     }
-    func viewHistoryTrack(_ index: Int) { guard trackRecorder.history.indices.contains(index) else { return }; let parts = trackRecorder.history[index].split(separator: "|", maxSplits: 8).map(String.init); guard parts.count == 9 else { return }; tripPreview = parts[8].split(separator: ";").compactMap { pt in let v = pt.split(separator: ",").compactMap { Double($0) }; return v.count >= 2 && v[0] != 0 ? gcj02Coordinate(CLLocationCoordinate2D(latitude: v[0], longitude: v[1])) : nil }; if let first = tripPreview.first { region = MKCoordinateRegion(center: first, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)); moveID += 1 } }
+    func coordinateText(_ point: [Double]) -> String {
+        let latitude = abs(point[0])
+        let longitude = abs(point[1])
+        if zh {
+            let latitudeName = point[0] >= 0 ? "北纬" : "南纬"
+            let longitudeName = point[1] >= 0 ? "东经" : "西经"
+            return String(
+                format: "%@%.5f° %@%.5f°",
+                latitudeName,
+                latitude,
+                longitudeName,
+                longitude
+            )
+        }
+        let latitudeName = point[0] >= 0 ? "N" : "S"
+        let longitudeName = point[1] >= 0 ? "E" : "W"
+        return String(
+            format: "%.5f°%@, %.5f°%@",
+            latitude,
+            latitudeName,
+            longitude,
+            longitudeName
+        )
+    }
+    func altitudeText(_ point: [Double]) -> String {
+        guard point.count > 3 else {
+            return zh ? "无数据" : "No data"
+        }
+        return altitudeValueText(point[3])
+    }
+    func altitudeValueText(_ value: Double?) -> String {
+        guard let value else {
+            return zh ? "无数据" : "No data"
+        }
+        return String(
+            format: zh ? "%d 米" : "%d m",
+            Int(value.rounded())
+        )
+    }
+    func pressureText(_ point: [Double]) -> String {
+        guard point.count > 4, point[4] > 0 else {
+            return zh ? "无数据" : "No data"
+        }
+        return pressureValueText(point[4])
+    }
+    func pressureValueText(_ value: Double?) -> String {
+        guard let value, value > 0 else {
+            return zh ? "无数据" : "No data"
+        }
+        return String(format: "%.1f hPa", value)
+    }
+    func navigateToTrackStart(_ index: Int) {
+        guard trackRecorder.history.indices.contains(index) else { return }
+        let parts = trackRecorder.history[index]
+            .split(separator: "|", maxSplits: 9)
+            .map(String.init)
+        guard parts.count >= 9 else { return }
+        var start: CLLocationCoordinate2D?
+        for point in parts[8].split(separator: ";") {
+            let values = point.split(separator: ",").compactMap { Double($0) }
+            if values.count >= 2, values[0] != 0 {
+                start = gcj02Coordinate(
+                    CLLocationCoordinate2D(latitude: values[0], longitude: values[1])
+                )
+                break
+            }
+        }
+        guard let start else {
+            showToast(zh ? "这条轨迹没有起点坐标" : "No start coordinate in this track")
+            return
+        }
+        sheetLevel = 0
+        showNavPanel = false
+        navManager.start(
+            destination: start,
+            name: zh ? "轨迹起点" : "Track start",
+            transport: navTransport,
+            zh: zh
+        )
+        showNavigation = !navManager.navigating && !navManager.errorText.isEmpty
+    }
+    func viewHistoryTrack(_ index: Int) { guard trackRecorder.history.indices.contains(index) else { return }; let parts = trackRecorder.history[index].split(separator: "|", maxSplits: 9).map(String.init); guard parts.count >= 9 else { return }; tripPreview = parts[8].split(separator: ";").compactMap { pt in let v = pt.split(separator: ",").compactMap { Double($0) }; return v.count >= 2 && v[0] != 0 ? gcj02Coordinate(CLLocationCoordinate2D(latitude: v[0], longitude: v[1])) : nil }; if let first = tripPreview.first { region = MKCoordinateRegion(center: first, span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)); moveID += 1 } }
     func trackStatsText() -> String { let cal = Calendar.current; var total = 0.0; var week = 0.0; var month = 0.0; var year = 0.0; var longest = 0.0; var days = Set<String>(); let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd HH:mm"; for hist in trackRecorder.history { let parts = hist.split(separator: "|", maxSplits: 8).map(String.init); guard parts.count > 2, let km = Double(parts[2]) else { continue }; total += km; longest = max(longest, km); if let d = df.date(from: parts[1]) { days.insert(String(parts[1].prefix(10))); if cal.isDate(d, equalTo: Date(), toGranularity: .weekOfYear) { week += km }; if cal.isDate(d, equalTo: Date(), toGranularity: .month) { month += km }; if cal.isDate(d, equalTo: Date(), toGranularity: .year) { year += km } } }; let bestSplit = trackRecorder.splits.min() ?? 0; return "总里程 \(String(format: "%.1f", total)) 公里 · 本周 \(String(format: "%.1f", week)) · 本月 \(String(format: "%.1f", month)) · 今年 \(String(format: "%.1f", year)) · 记录天数 \(days.count) · 最长 \(String(format: "%.2f", longest)) 公里" + (bestSplit > 0 ? " · 最快1公里 \(Int(bestSplit / 60)):\(String(format: "%02d", Int(bestSplit) % 60))" : "") }
     func showHeatmap() { var pts: [CLLocationCoordinate2D] = []; for hist in trackRecorder.history { let parts = hist.split(separator: "|", maxSplits: 8).map(String.init); if parts.count > 8 { for p in parts[8].split(separator: ";") { let vals = p.split(separator: ",").compactMap { Double($0) }; if vals.count > 1 && vals[0] != 0 { pts.append(gcj02Coordinate(CLLocationCoordinate2D(latitude: vals[0], longitude: vals[1]))) } } } }; tripPreview = pts; showToast("热力图：全部轨迹已显示") }
     func shareTrackImage() { let size = CGSize(width: 800, height: 500); let img = UIGraphicsImageRenderer(size: size).image { ctx in UIColor(red: 0, green: 0.45, blue: 0.32, alpha: 1).setFill(); ctx.fill(CGRect(origin: .zero, size: size)); let text = "GeoPulse 行动轨迹\n\(String(format: "%.2f", trackRecorder.distance / 1000)) 公里 · 平均 \(trackRecorder.elapsed > 0 ? Int(trackRecorder.distance / Double(trackRecorder.elapsed) * 3.6) : 0) km/hist\n步数 \(trackRecorder.steps) · 爬升 \(Int(trackRecorder.elevationGain.rounded())) 米"; text.draw(at: CGPoint(x: 50, y: 180), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 42), .foregroundColor: UIColor.white]) }; shareImage = img }
@@ -3840,9 +4324,9 @@ struct MP7: View {
     }
     func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = [] }
     func locateMe() {
-        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
+        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
         if let loc = locationManager.location {
-            moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03))
+            moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
         }
     }
     func copyPin() {

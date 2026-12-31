@@ -6,6 +6,8 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>用于在行动轨迹中显示心率和步数</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>用于地图听写搜索地点</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
