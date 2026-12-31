@@ -45,6 +45,11 @@ struct SP7: View {
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
+    private var settingsView: some View {
+        SettingsView(lang: lang, autoCheckUpdate: $autoCheckUpdate,
+                     onCheckUpdate: { checkUpdate(manual: true) },
+                     onToggleIsland: { toggleDynamicIsland($0) })
+    }
     // 紧凑分段切换（比系统 segmented 小一号）
     private func compactSegmented(options: [(String, String)],
                                   selection: Binding<String>) -> some View {
@@ -540,9 +545,6 @@ struct ContentView: View {
     @State private var unitRaw = SpeedUnit.mbps.rawValue
     @AppStorage("speed.node") private var nodeRaw = SpeedNode.chinaAuto.rawValue
     @State private var showAbout = false
-    @State private var showLanguage = false
-    @State private var showLockScreen = false
-    @State private var displayOn = true
     @State private var showNotify = false
     @State private var selectedTab = 0
     @AppStorage("feature.quakeNotify") private var quakeNotify = true
@@ -572,9 +574,6 @@ struct ContentView: View {
     @AppStorage("feature.islandPlace") private var islandPlace = false
     @State private var islandError = ""
     @State private var islandStatus = ""
-    @State private var showDisclaimer = false
-    @State private var showLicense = false
-    @State private var showIntro = false
     @AppStorage("autoCheckUpdate") private var autoCheckUpdate = true
     @State private var showIPQuery = false
     @State private var showNodePicker = false
@@ -586,10 +585,14 @@ struct ContentView: View {
     @State private var updateVersion = ""
     @State private var updateNotes = ""
     @State private var showLatest = false
-    @State private var languageRefresh = 0
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
+    private var settingsView: some View {
+        SettingsView(lang: lang, autoCheckUpdate: $autoCheckUpdate,
+                     onCheckUpdate: { checkUpdate(manual: true) },
+                     onToggleIsland: { toggleDynamicIsland($0) })
+    }
     var body: some View {
         ZStack(alignment:.bottom) { TabView(selection: $selectedTab) {
             QP7(lang: lang).tag(0)
@@ -602,13 +605,11 @@ struct ContentView: View {
             .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
-            aboutSheet.id(languageRefresh).tag(4)
+            settingsView.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }.modifier(TabBarHidden(hidden: navMgr.navigating)); if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         
         .modifier(TabBarHidden(hidden: navMgr.navigating))
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in languageRefresh += 1 }
-        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in languageRefresh += 1 }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
             for d in [0.0,0.3,1.0] { DispatchQueue.main.asyncAfter(deadline: .now()+d) { UIApplication.shared.windows.forEach { hideTabBars($0) } } }
@@ -626,9 +627,8 @@ struct ContentView: View {
             }
         }
         .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
-            .fullScreenCover(isPresented: $showLanguage, onDismiss: { languageRefresh += 1 }) { LanguageSheet(lang: lang) }
             .sheet(isPresented: $showAbout) {
-                aboutSheet
+                settingsView
             }
         .alert(isPresented: $showLatest) {
             Alert(title: Text(lang.lang == .zh ? "当前已是最新版本" : "You are up to date"),
@@ -686,7 +686,34 @@ struct ContentView: View {
         return x == c ? v : "about:blank"
     }
     // 关于页面（右上角 ⓘ 按钮）
-    private var aboutSheet: some View {
+    private func toggleDynamicIsland(_ on: Bool) { CM7.shared.start()
+        if #available(iOS 16.2, *) {
+            #if canImport(ActivityKit)
+            if on {
+                if !ActivityAuthorizationInfo().areActivitiesEnabled { islandError = lang.lang == .zh ? "系统实时活动没开，去设置里打开 GeoPulse 的实时活动" : "Live Activities are off in Settings"; return }
+                let attrs = CompassAttributes()
+                let state = CompassAttributes.ContentState(heading: 0, direction: lang.lang == .zh ? "北" : "N", level: UserDefaults.standard.bool(forKey: "compass.tubeLevel") ? "管式" : "牛眼")
+                Task { @MainActor in for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }; do { _ = try Activity<CompassAttributes>.request(attributes: attrs, content: .init(state: state, staleDate: Date().addingTimeInterval(3600))); islandStatus = lang.lang == .zh ? "已开启" : "On" } catch { islandError = error.localizedDescription } }
+            } else {
+                islandStatus = ""; Task { for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
+            }
+            #endif
+        }
+    }
+}
+// rebuild
+
+private struct SettingsView: View {
+    @ObservedObject var lang: LanguageManager
+    @Binding var autoCheckUpdate: Bool
+    var onCheckUpdate: () -> Void
+    var onToggleIsland: (Bool) -> Void
+    @State private var showLanguage = false
+    @State private var showLockScreen = false
+    @State private var showDisclaimer = false
+    @State private var showLicense = false
+    @State private var showIntro = false
+    var body: some View {
         ScrollView(showsIndicators: true) {
         VStack(spacing: 16) {
             Spacer().frame(height: 8)
@@ -695,33 +722,33 @@ struct ContentView: View {
             }
                     Text(lang.lang == .zh ? "通用" : "General").foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 12) {
-                        Button { showLanguage = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.blue).frame(width: 36, height: 36); Image(systemName: "globe").foregroundColor(.white).font(.system(size: 20)) }; Text(lang.lang == .zh ? "语言" : "Language") }.foregroundColor(.primary); Spacer(); Text(lang.setting == .system ? t(.langSystem) : (lang.setting == .zh ? "中文" : "English")).foregroundColor(.gray); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Button { showLanguage = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color.blue).frame(width: 36, height: 36); Image(systemName: "globe").foregroundColor(.white).font(.system(size: 20)) }; Text(lang.lang == .zh ? "语言" : "Language") }.foregroundColor(.primary); Spacer(); Text(lang.setting == .system ? lang.t(.langSystem) : (lang.setting == .zh ? "中文" : "English")).foregroundColor(.gray); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
-                        Button { displayOn = lockScreen; showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Button { showLockScreen = true } label: { HStack { HStack(spacing: 10) { ZStack { Circle().fill(Color(red: 0.45, green: 0.45, blue: 1)).frame(width: 36, height: 36); Image(systemName: "iphone").foregroundColor(.white).font(.system(size: 16)) }; Text(lang.lang == .zh ? "显示" : "Display") }.foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                     Text(lang.lang == .zh ? "开发者" : "Developer").foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 12) {
-                        Link(destination: URL(string: ax7(16229, 47261))!) { HStack { Label(t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: ax7(16229, 47261))!) { HStack { Label(lang.t(.authorQQ), systemImage: "paperplane").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                         Divider()
-                        Link(destination: URL(string: ax7(16230, 92343))!) { HStack { Label(t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
+                        Link(destination: URL(string: ax7(16230, 92343))!) { HStack { Label(lang.t(.supportAuthor), systemImage: "heart").foregroundColor(.blue); Spacer() }.contentShape(Rectangle()) }
                         Divider()
                         Link(destination: URL(string: "mailto:" + ["17498","24662"].joined() + "@" + ["qq","com"].joined(separator: "."))!) { HStack { Label(lang.lang == .zh ? "联系邮件" : "Contact Email", systemImage: "envelope").foregroundColor(.blue); Spacer(); Text(["17498","24662"].joined() + "@" + ["qq","com"].joined(separator: ".")).foregroundColor(.gray) }.contentShape(Rectangle()) }
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
-                    Text(t(.about)).foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(lang.t(.about)).foregroundColor(.gray).frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             Image(uiImage: UIImage(named: "AppIcon60x60") ?? UIImage()).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 14))
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(t(.title)); Text((lang.lang == .zh ? "版本号：" : "Version: ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.gray)
+                                Text(lang.t(.title)); Text((lang.lang == .zh ? "版本号：" : "Version: ") + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.9")).foregroundColor(.gray)
                             }
                         }
                         Divider()
-                        Button { checkUpdate(manual: true) } label: { HStack { Text(lang.lang == .zh ? "检查更新" : "Check for Updates").foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
+                        Button { onCheckUpdate() } label: { HStack { Text(lang.lang == .zh ? "检查更新" : "Check for Updates").foregroundColor(.primary); Spacer(); Image(systemName: "chevron.right").foregroundColor(.gray) }.contentShape(Rectangle()) }
                         Divider()
                         HStack { Text(lang.lang == .zh ? "自动检查更新" : "Auto Check Updates"); Spacer(); Toggle("", isOn: $autoCheckUpdate).labelsHidden().tint(.black) }
                         Divider()
@@ -741,63 +768,67 @@ struct ContentView: View {
         .padding(.bottom, 110)
         }
         .background(Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea())
-        .fullScreenCover(isPresented: $showLockScreen) { lockScreenSheet }
-        .fullScreenCover(isPresented: $showDisclaimer) { disclaimerSheet }
-        .fullScreenCover(isPresented: $showIntro) { introSheet }
+        .fullScreenCover(isPresented: $showLanguage) { LanguageSheet(lang: lang) }
+        .fullScreenCover(isPresented: $showLockScreen) { DisplaySettingsView(lang: lang, onToggleIsland: onToggleIsland) }
+        .fullScreenCover(isPresented: $showDisclaimer) { DisclaimerSheet(lang: lang) }
+        .fullScreenCover(isPresented: $showIntro) { IntroSheet(lang: lang) }
         .fullScreenCover(isPresented: $showLicense) { NavigationView { ScrollView { Text(lang.lang == .zh ? "GeoPulse 使用 GNU 通用公共许可证第 3 版（GPL-3.0）。\n\n你可以自由使用、复制、修改和发布本软件，但修改后发布时必须公开源代码，并继续使用 GPL-3.0 许可证。\n\n本软件按原样提供，不提供任何担保。\n\n完整许可证文本见项目仓库的 LICENSE 文件。" : "GeoPulse is licensed under the GNU General Public License v3.0 (GPL-3.0).\n\nYou may use, copy, modify and distribute this software, but modified versions must be released with source code under GPL-3.0.\n\nThis software is provided as-is, without warranty.\n\nSee the LICENSE file in the project repository for the full text.").padding() }.navigationTitle(lang.lang == .zh ? "许可证" : "License") } .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { Divider(); Button { showLicense = false } label: { Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 16).background(RoundedRectangle(cornerRadius: 28).fill(Color.red.opacity(0.12))) }.padding(.horizontal, 24).padding(.vertical, 16) }.background(Color.white) } }
-    }
-    private func toggleDynamicIsland(_ on: Bool) { CM7.shared.start()
-        if #available(iOS 16.2, *) {
-            #if canImport(ActivityKit)
-            if on {
-                if !ActivityAuthorizationInfo().areActivitiesEnabled { islandError = lang.lang == .zh ? "系统实时活动没开，去设置里打开 GeoPulse 的实时活动" : "Live Activities are off in Settings"; return }
-                let attrs = CompassAttributes()
-                let state = CompassAttributes.ContentState(heading: 0, direction: lang.lang == .zh ? "北" : "N", level: UserDefaults.standard.bool(forKey: "compass.tubeLevel") ? "管式" : "牛眼")
-                Task { @MainActor in for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }; do { _ = try Activity<CompassAttributes>.request(attributes: attrs, content: .init(state: state, staleDate: Date().addingTimeInterval(3600))); islandStatus = lang.lang == .zh ? "已开启" : "On" } catch { islandError = error.localizedDescription } }
-            } else {
-                islandStatus = ""; Task { for a in Activity<CompassAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
-            }
-            #endif
         }
-    }
-    private var lockScreenSheet: some View {
+}
+
+private struct DisplaySettingsView: View {
+    @ObservedObject var lang: LanguageManager
+    var onToggleIsland: (Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("feature.lockScreen") private var lockScreen = true
+    @AppStorage("feature.dynamicIsland") private var dynamicIsland = false
+    @AppStorage("feature.lockAltitude") private var lockAltitude = true
+    @AppStorage("feature.lockPressure") private var lockPressure = true
+    @AppStorage("feature.lockCoords") private var lockCoords = false
+    @AppStorage("feature.lockPlace") private var lockPlace = true
+    @AppStorage("feature.carSpeed") private var carSpeed = true
+    @AppStorage("feature.carCoords") private var carCoords = true
+    @AppStorage("feature.carPlace") private var carPlace = true
+    @AppStorage("feature.carAltitude") private var carAltitude = true
+    @AppStorage("feature.carPressure") private var carPressure = true
+    var body: some View {
         ZStack { Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             ScrollView(showsIndicators: true) { VStack(alignment: .leading, spacing: 16) {
                 Text(lang.lang == .zh ? "显示" : "Display").font(.system(size:20, weight:.bold))
-                VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in displayOn = v; lockScreen = v; dynamicIsland = v; toggleDynamicIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
+                VStack(alignment: .leading, spacing: 8) { HStack { Text(lang.lang == .zh ? "显示开关" : "Display"); Spacer(); Toggle("", isOn: Binding(get: { lockScreen }, set: { v in lockScreen = v; dynamicIsland = v; onToggleIsland(v) })).labelsHidden().tint(.black) }; Text(lang.lang == .zh ? "支持灵动岛和锁屏实时活动" : "Supports Dynamic Island and Lock Screen Live Activity").foregroundColor(.gray) }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Group {
                 Text(lang.lang == .zh ? "灵动岛和锁屏显示" : "Lock Screen Content").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { lockAltitude }, set: { guard displayOn else { return }; lockAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { lockAltitude }, set: { guard lockScreen else { return }; lockAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { lockPressure }, set: { guard displayOn else { return }; lockPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { lockPressure }, set: { guard lockScreen else { return }; lockPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { lockCoords }, set: { guard displayOn else { return }; lockCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { lockCoords }, set: { guard lockScreen else { return }; lockCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { guard displayOn else { return }; lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { guard lockScreen else { return }; lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
-                SmallIslandPicker(lang: lang).disabled(!displayOn).opacity(displayOn ? 1 : 0.35).allowsHitTesting(displayOn)
+                SmallIslandPicker(lang: lang).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35).allowsHitTesting(lockScreen)
                 Text(lang.lang == .zh ? "CarPlay显示" : "CarPlay").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed"); Spacer(); Toggle("", isOn: Binding(get: { carSpeed }, set: { guard displayOn else { return }; carSpeed = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed"); Spacer(); Toggle("", isOn: Binding(get: { carSpeed }, set: { guard lockScreen else { return }; carSpeed = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { carCoords }, set: { guard displayOn else { return }; carCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { carCoords }, set: { guard lockScreen else { return }; carCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { carPlace }, set: { guard displayOn else { return }; carPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { carPlace }, set: { guard lockScreen else { return }; carPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { carAltitude }, set: { guard displayOn else { return }; carAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { carAltitude }, set: { guard lockScreen else { return }; carAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { guard displayOn else { return }; carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!displayOn).opacity(displayOn ? 1 : 0.35) }
+                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { guard lockScreen else { return }; carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
                 }
-                .disabled(!displayOn)
-                .allowsHitTesting(displayOn)
-                .opacity(displayOn ? 1 : 0.35).id(displayOn)
+                .disabled(!lockScreen)
+                .allowsHitTesting(lockScreen)
+                .opacity(lockScreen ? 1 : 0.35)
                 Spacer()
                 Button {
-                    showLockScreen = false
+                    dismiss()
                 } label: {
                     Text(lang.lang == .zh ? "关闭" : "Close")
                         .font(.system(size: 20, weight: .bold))
@@ -809,9 +840,13 @@ struct ContentView: View {
                 }
             }.padding(.horizontal).padding(.top, 8).padding(.bottom, 24).frame(minHeight: UIScreen.main.bounds.height - 110)
             } }
-        }
-    // 详细介绍页面
-    private var introSheet: some View {
+            }
+}
+
+private struct IntroSheet: View {
+    @ObservedObject var lang: LanguageManager
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
             ("地震预警", "中国地震台网与 USGS 数据，可选和自定义提醒距离，倒计时、声音、震动、灵动岛、锁屏实时活动和通知，避险要点，紧急联系人短信，记录只存本机。"),
             ("网络测速", "最高 10000 Mbps（10 Gbps），下载、上传、延迟、抖动和丢包测试，国内和全球 190 个国家/地区 14794 条线路最快路线，下载 48 连接、上传 48 连接，Mbps / MB/s 切换，历史记录和趋势图。"),
@@ -843,7 +878,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
-            Button { showIntro = false } label: {
+            Button { dismiss() } label: {
                 Text(lang.lang == .zh ? "关闭" : "Close").font(.headline).foregroundColor(.blue)
                     .frame(maxWidth: .infinity).padding(.vertical, 16)
                     .background(RoundedRectangle(cornerRadius: 28).fill(Color.blue.opacity(0.12)))
@@ -852,9 +887,13 @@ struct ContentView: View {
             .padding(.vertical, 16)
         }
         .background(Color.white.ignoresSafeArea())
-    }
-    // 免责声明页面
-    private var disclaimerSheet: some View {
+        }
+}
+
+private struct DisclaimerSheet: View {
+    @ObservedObject var lang: LanguageManager
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
             ("1. 软件性质", "GeoPulse（地脉）是一款第三方综合工具软件，仅提供地震信息、网络测速、指南针、地图导航、天气查询等辅助功能。本软件不属于任何政府部门、地震监测机构、通信运营商或地图服务提供商，也不代表上述机构发布信息或提供服务。"),
             ("2. 数据来源与准确性", "本软件部分数据和功能依赖第三方公开接口及服务，包括但不限于地震信息、天气、地图、网络测速及 IP 地址查询等。第三方数据可能存在延迟、错误、缺失或服务中断等情况。本软件会尽力保证功能正常运行，但不保证所有数据的准确性、完整性、实时性和持续可用性。所有查询结果仅供参考，请以相关官方机构或服务提供商发布的信息为准。"),
@@ -891,7 +930,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
-            Button { showDisclaimer = false } label: {
+            Button { dismiss() } label: {
                 Text(lang.lang == .zh ? "同意并继续" : "Agree and Continue").font(.headline).foregroundColor(.red)
                     .frame(maxWidth: .infinity).padding(.vertical, 16)
                     .background(RoundedRectangle(cornerRadius: 28).fill(Color.red.opacity(0.12)))
@@ -900,9 +939,8 @@ struct ContentView: View {
             .padding(.vertical, 16)
         }
         .background(Color.white.ignoresSafeArea())
-    }
+        }
 }
-// rebuild
 
 private struct LanguageSheet: View {
     @ObservedObject var lang: LanguageManager
