@@ -794,12 +794,6 @@ struct MapTapView: UIViewRepresentable {
             route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
             map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count), level: .aboveRoads)
             map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count), level: .aboveRoads)
-            if navigating, let first = coordinates.first {
-                let user = map.userLocation.coordinate
-                if user.latitude != 0 || user.longitude != 0 {
-                    var link = [user, first]
-                    map.addOverlay(NavigationRoutePolyline(coordinates: &link, count: 2))
-                }
             }
         }
         }
@@ -823,8 +817,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.lastNavigating = navigating
             map.showsUserLocation = false; map.showsUserLocation = true
             if navigating {
-                let center = map.userLocation.coordinate
-                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
+                if let route = route { map.setVisibleMapRect(route.polyline.boundingMapRect, edgePadding: UIEdgeInsets(top: 190, left: 45, bottom: 230, right: 45), animated: true); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { let center = map.userLocation.coordinate; if center.latitude != 0 || center.longitude != 0 { map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: navHeading), animated: true) } } }
                 map.setUserTrackingMode(.none, animated: false)
             } else {
                 map.setUserTrackingMode(.none, animated: true)
@@ -854,11 +847,12 @@ struct MapTapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
-        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
             let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
             guard heading >= 0 else { return }
+            if Date().timeIntervalSince(lastUserMove) < 2 { return }
             if let current = smoothedHeading {
                 var diff = heading - current
                 while diff > 180 { diff -= 360 }
@@ -931,7 +925,7 @@ struct MapTapView: UIViewRepresentable {
         }
         @objc func longPressed(_ gesture: UILongPressGestureRecognizer) { if gesture.state != .ended { return }; guard let map = gesture.view as? MKMapView else { return }; parent.onMark(map.convert(gesture.location(in: map), toCoordinateFrom: map)) }
         @objc func singleTapped(_ gesture: UITapGestureRecognizer) { if !parent.navigating, let map = gesture.view as? MKMapView { parent.onClear(map.convert(gesture.location(in: map), toCoordinateFrom: map)) } }
-        @objc func userMovedMap(_ gesture: UIGestureRecognizer) { if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
+        @objc func userMovedMap(_ gesture: UIGestureRecognizer) { lastUserMove = Date(); if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { parent.onMove() }
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer { let r = MKPolylineRenderer(overlay: overlay); if overlay is TrackCasingPolyline { r.strokeColor = UIColor.white.withAlphaComponent(0.92); r.lineWidth = 9 } else if let tp = overlay as? TrackPolyline { r.strokeColor = tp.speedColor; r.lineWidth = 5 } else if overlay is RouteCasingPolyline { r.strokeColor = .white; r.lineWidth = 14 } else if overlay is NavigationRoutePolyline { r.strokeColor = .systemBlue; r.lineWidth = 10 } else { r.strokeColor = .systemBlue; r.lineWidth = 5 }; r.lineCap = .round; r.lineJoin = .round; return r }

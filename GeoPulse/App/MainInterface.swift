@@ -602,10 +602,10 @@ struct ContentView: View {
             .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
-            aboutSheet.id(languageRefresh).tag(4)
+            aboutSheet.tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
-        }.id(languageRefresh); if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
-        .modifier(TabBarHidden(hidden: navMgr.navigating))
+        }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
+        
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in languageRefresh += 1 }
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in languageRefresh += 1 }
         .onChange(of: navMgr.navigating) { navigating in
@@ -791,9 +791,9 @@ struct ContentView: View {
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
                 }
-                .disabled(!displayOn)
-                .allowsHitTesting(displayOn)
-                .opacity(displayOn ? 1 : 0.35)
+                .disabled(!lockScreen)
+                .allowsHitTesting(lockScreen)
+                .opacity(lockScreen ? 1 : 0.35)
                 Spacer()
                 Button {
                     showLockScreen = false
@@ -912,7 +912,7 @@ private struct LanguageSheet: View {
             Color(red: 0.95, green: 0.95, blue: 0.97).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 16) {
                 Text(lang.lang == .zh ? "语言" : "Language").font(.system(size: 20, weight: .bold))
-                Button { selected = .system; lang.setting = .system } label: {
+                Button { lang.setting = .system } label: {
                     HStack {
                         Image(systemName: "globe").foregroundColor(.gray)
                         VStack(alignment: .leading) {
@@ -920,27 +920,27 @@ private struct LanguageSheet: View {
                             Text(lang.lang == .zh ? "中文" : "English").foregroundColor(.gray)
                         }
                         Spacer()
-                        if selected == .system { Image(systemName: "checkmark").foregroundColor(.blue) }
+                        if lang.setting == .system { Image(systemName: "checkmark").foregroundColor(.blue) }
                     }
                     .padding().frame(maxWidth: .infinity).contentShape(Rectangle())
                     .background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 }
                 VStack(spacing: 0) {
-                    Button { selected = .zh; lang.setting = .zh } label: {
+                    Button { lang.setting = .zh } label: {
                         HStack {
                             Text("🇨🇳")
                             VStack(alignment: .leading) { Text("简体中文").foregroundColor(.black); Text("中文").foregroundColor(.gray) }
                             Spacer()
-                            if selected == .zh { Image(systemName: "checkmark").foregroundColor(.blue) }
+                            if lang.setting == .zh { Image(systemName: "checkmark").foregroundColor(.blue) }
                         }.padding().frame(maxWidth: .infinity).contentShape(Rectangle())
                     }
                     Divider()
-                    Button { selected = .en; lang.setting = .en } label: {
+                    Button { lang.setting = .en } label: {
                         HStack {
                             Text("🇺🇸")
                             VStack(alignment: .leading) { Text("English").foregroundColor(.black); Text(lang.lang == .zh ? "英文" : "English").foregroundColor(.gray) }
                             Spacer()
-                            if selected == .en { Image(systemName: "checkmark").foregroundColor(.blue) }
+                            if lang.setting == .en { Image(systemName: "checkmark").foregroundColor(.blue) }
                         }.padding().frame(maxWidth: .infinity).contentShape(Rectangle())
                     }
                 }.background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
