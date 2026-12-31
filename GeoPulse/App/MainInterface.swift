@@ -602,10 +602,11 @@ struct ContentView: View {
             .tag(3)
                 .modifier(TabBarHidden(hidden: navMgr.navigating))
                 .tabItem { Label(lang.lang == .zh ? "地图" : "Map", systemImage: "map.fill") }
-            aboutSheet.tag(4)
+            aboutSheet.id(lang.setting.rawValue).tag(4)
                 .tabItem { Label(lang.lang == .zh ? "设置" : "Settings", systemImage: "gearshape.fill") }
         }; if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         
+        .modifier(TabBarHidden(hidden: navMgr.navigating))
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in languageRefresh += 1 }
         .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in languageRefresh += 1 }
         .onChange(of: navMgr.navigating) { navigating in
@@ -767,27 +768,27 @@ struct ContentView: View {
                 Group {
                 Text(lang.lang == .zh ? "灵动岛和锁屏显示" : "Lock Screen Content").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { lockAltitude }, set: { lockAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { lockAltitude }, set: { lockAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { lockPressure }, set: { lockPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { lockPressure }, set: { lockPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { lockCoords }, set: { lockCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { lockCoords }, set: { lockCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { lockPlace }, set: { lockPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
                 Text(lang.lang == .zh ? "小岛显示" : "Small Island").foregroundColor(.gray)
                 SmallIslandPicker(lang: lang)
                 Text(lang.lang == .zh ? "CarPlay显示" : "CarPlay").foregroundColor(.gray)
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed"); Spacer(); Toggle("", isOn: Binding(get: { carSpeed }, set: { carSpeed = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "速度显示" : "Show Speed"); Spacer(); Toggle("", isOn: Binding(get: { carSpeed }, set: { carSpeed = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { carCoords }, set: { carCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "经纬度显示" : "Show Coordinates"); Spacer(); Toggle("", isOn: Binding(get: { carCoords }, set: { carCoords = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { carPlace }, set: { carPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "位置显示" : "Show Place"); Spacer(); Toggle("", isOn: Binding(get: { carPlace }, set: { carPlace = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { carAltitude }, set: { carAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "海拔显示" : "Show Altitude"); Spacer(); Toggle("", isOn: Binding(get: { carAltitude }, set: { carAltitude = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                     Divider()
-                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black) }
+                    HStack { Text(lang.lang == .zh ? "气压显示" : "Show Pressure"); Spacer(); Toggle("", isOn: Binding(get: { carPressure }, set: { carPressure = $0; CM7.shared.pushIsland() })).labelsHidden().tint(.black).disabled(!lockScreen).opacity(lockScreen ? 1 : 0.35) }
                 }.padding().background(RoundedRectangle(cornerRadius: 20).fill(Color.white))
 
                 }
