@@ -583,6 +583,25 @@ struct ContentView: View {
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
+    // 切换语言后系统标签栏可能不刷新标题，直接更新 UIKit 的标题（不重建页面）
+    private func refreshTabTitles(_ language: Lang) {
+        let titles = language == .zh
+            ? ["地震", "指南针", "测速", "地图", "设置"]
+            : ["Quake", "Compass", "Speed", "Map", "Settings"]
+        func apply(_ vc: UIViewController) {
+            if let tab = vc as? UITabBarController, let items = tab.tabBar.items, items.count == titles.count {
+                for (item, title) in zip(items, titles) { item.title = title }
+            }
+            for child in vc.children { apply(child) }
+        }
+        for delay in [0.0, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                for window in UIApplication.shared.windows {
+                    if let root = window.rootViewController { apply(root) }
+                }
+            }
+        }
+    }
     private var settingsView: some View {
         SettingsView(lang: lang, autoCheckUpdate: $autoCheckUpdate,
                      onCheckUpdate: { checkUpdate(manual: true) },
@@ -605,13 +624,7 @@ struct ContentView: View {
         }.modifier(TabBarHidden(hidden: navMgr.navigating)); if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 && !navMgr.navigating { HStack { ForEach(lang.lang == .zh ? [(0,"地震","exclamationmark.triangle.fill"),(1,"指南针","location.north.fill"),(2,"测速","gauge.with.dots.needle.33percent"),(3,"地图","map.fill"),(4,"设置","gearshape.fill")] : [(0,"Quake","exclamationmark.triangle.fill"),(1,"Compass","location.north.fill"),(2,"Speed","gauge.with.dots.needle.33percent"),(3,"Map","map.fill"),(4,"Settings","gearshape.fill")], id:\.0) { it in Button { selectedTab = it.0 } label: { VStack(spacing:2) { Image(systemName: it.2).font(.title3); Text(it.1).font(.caption2) }.foregroundColor(selectedTab == it.0 ? .blue : .gray).frame(maxWidth:.infinity) } } }.padding(.vertical,10).background(RoundedRectangle(cornerRadius:28).fill(Color.white.opacity(0.92)).shadow(color:.black.opacity(0.15), radius:12)).padding(.horizontal,16).padding(.bottom,12) } }
         
         .modifier(TabBarHidden(hidden: navMgr.navigating))
-        .onReceive(lang.objectWillChange) { _ in
-            for delay in [0.0, 0.35, 0.8] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                    updateTabTitles()
-                }
-            }
-        }
+        .onChange(of: lang.lang) { refreshTabTitles($0) }
         .onChange(of: navMgr.navigating) { navigating in
             func hideTabBars(_ view: UIView) { for sub in view.subviews { if let bar = sub as? UITabBar { bar.isHidden = navigating || (UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0) }; hideTabBars(sub) } }
             for d in [0.0,0.3,1.0] { DispatchQueue.main.asyncAfter(deadline: .now()+d) { UIApplication.shared.windows.forEach { hideTabBars($0) } } }
@@ -628,7 +641,7 @@ struct ContentView: View {
                 UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
             }
         }
-        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() }; updateTabTitles() }
+        .onAppear { if UIApplication.shared.windows.first?.safeAreaInsets.bottom == 0 { UITabBar.appearance().isHidden = true }; if autoCheckUpdate { checkUpdate() };  }
             .sheet(isPresented: $showAbout) {
                 settingsView
             }
@@ -639,29 +652,6 @@ struct ContentView: View {
         .sheet(isPresented: $showUpdate) {
             UpdatePageView(zh: lang.lang == .zh, version: updateVersion, notes: updateNotes,
                            link: updateURL.isEmpty ? NCVault.s(16232) : updateURL)
-        }
-    }
-    // SwiftUI 的 tabItem 标题只在创建时写进 UITabBar，之后语言变化不会更新，
-    // 所以语言变化时直接改系统 tab bar 的标题（假悬浮菜单是普通 SwiftUI 视图，会自己刷新）。
-    private func updateTabTitles() {
-        let titles: [String]
-        if lang.lang == .zh {
-            titles = ["地震", "指南针", "测速", "地图", "设置"]
-        } else {
-            titles = ["Quake", "Compass", "Speed", "Map", "Settings"]
-        }
-        func applyTitles(_ view: UIView) {
-            if let bar = view as? UITabBar, let items = bar.items, items.count == titles.count {
-                for (item, title) in zip(items, titles) {
-                    item.title = title
-                }
-            }
-            for subview in view.subviews {
-                applyTitles(subview)
-            }
-        }
-        for window in UIApplication.shared.windows {
-            applyTitles(window)
         }
     }
     private func checkUpdate(manual: Bool = false) {

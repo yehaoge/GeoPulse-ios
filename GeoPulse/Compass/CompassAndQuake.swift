@@ -278,7 +278,17 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
               (-90...90).contains(latitude), (-180...180).contains(longitude),
               !(latitude == 0 && longitude == 0),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }; func num(_ keys: [String]) -> Double? { for k in keys { if let v = obj[k] as? Double { return v }; if let v = obj[k] as? String, let d = Double(v) { return d } }; return nil }; func str(_ keys: [String]) -> String { for k in keys { if let v = obj[k] as? String, !v.isEmpty { return v }; if let v = obj[k] as? Double { return String(v) } }; return "" }; guard let la = num(["latitude","lat","Latitude"]), let lo = num(["longitude","lon","lng","Longitude"]),
-              la.isFinite, lo.isFinite, (-90...90).contains(la), (-180...180).contains(lo) else { return }; let loc = str(["location","place","name","Location"]); let mag = str(["magnitude","mag","Magnitude"]); if loc.isEmpty || mag.isEmpty { return }; let p1 = latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - latitude) * Double.pi / 180; let dl = (lo - longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a))))); let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey: "quake.radius"); guard radius.isFinite, radius > 0 else { return }; if Double(dist) < radius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { let cd = max(0, Int(Double(dist) / 3.5)); let text = "\(loc) \(mag)级 距你\(dist)公里"; UserDefaults.standard.set(text, forKey: "quake.island"); UserDefaults.standard.set(str(["depth","Depth"]), forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon"); UserDefaults.standard.set(cd, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(cd), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false, forKey: "quake.arrivedPosted"); UserDefaults.standard.set(false, forKey: "quake.arrivedNotified"); DispatchQueue.main.async { postQuakeNotification(text, cd); self.pushIsland(force: true) } } }
+              la.isFinite, lo.isFinite, (-90...90).contains(la), (-180...180).contains(lo) else { return }; let loc = str(["HypoCenter","location","place","name","Location"]); let mag = str(["magnitude","mag","Magnitude"]); if loc.isEmpty || mag.isEmpty { return }; let p1 = latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - latitude) * Double.pi / 180; let dl = (lo - longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a))))); let radius = UserDefaults.standard.object(forKey: "quake.radius") == nil ? 500.0 : UserDefaults.standard.double(forKey: "quake.radius"); guard radius.isFinite, radius > 0 else { return }; let islandText = UserDefaults.standard.string(forKey: "quake.island") ?? "";
+    let doneText = UserDefaults.standard.string(forKey: "quake.done") ?? "";
+    let prefixZh = "\(loc) \(mag)级";
+    let prefixEn = "\(loc) M\(mag)";
+    if Double(dist) < radius,
+       let origin = quakeOriginDate(str(["OriginTime","originTime","time","Time"])),
+       (-30...600).contains(Date().timeIntervalSince(origin)),
+       !islandText.hasPrefix(prefixZh), !islandText.hasPrefix(prefixEn),
+       !doneText.hasPrefix(prefixZh), !doneText.hasPrefix(prefixEn) {
+        let cd = max(0, Int(Double(dist) / 3.5 - max(0, Date().timeIntervalSince(origin))));
+        let text = quakeMessage(loc, mag, dist); UserDefaults.standard.set(text, forKey: "quake.island"); UserDefaults.standard.set(str(["depth","Depth"]), forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon"); UserDefaults.standard.set(cd, forKey: "quake.countdown"); UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(cd), forKey: "quake.end"); UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false, forKey: "quake.arrivedPosted"); UserDefaults.standard.set(false, forKey: "quake.arrivedNotified"); DispatchQueue.main.async { postQuakeNotification(text, cd); self.pushIsland(force: true); NotificationCenter.default.post(name: Notification.Name("quakeAlertStarted"), object: nil) } } }
     func pollQuakeBackground() { if Date().timeIntervalSince(lastQuakePoll) < 2 { return }; lastQuakePoll = Date(); if UserDefaults.standard.object(forKey: "compass.quakeAlert") != nil && !UserDefaults.standard.bool(forKey: "compass.quakeAlert") { return }; guard latitude != 0 || longitude != 0, let url = URL(string: NCVault.s(16227)) else { return }; URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in guard let data = data else { return }; self?.handleQuakeData(data) }.resume() }
     func handleQuakeData(_ data: Data) {
         guard UserDefaults.standard.object(forKey: "compass.quakeAlert") == nil || UserDefaults.standard.bool(forKey: "compass.quakeAlert") else { return }
@@ -311,28 +321,23 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
                 + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
             let dist = Int(6371 * 2 * atan2(sqrt(min(1, a)), sqrt(max(0, 1 - min(1, a)))))
             guard Double(dist) < radius else { continue }
-            let timeFormatter = DateFormatter()
-            timeFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-            let eventTime = timeFormatter.date(from: item["time"] as? String ?? "")
-            guard let eventTime = eventTime,
+            guard let eventTime = quakeOriginDate(item["time"] as? String ?? ""),
                   (-30...600).contains(Date().timeIntervalSince(eventTime)) else {
                 continue
             }
             let prefix = "\(loc) \(mag)级"
-            if (UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix(prefix) { continue }
-            if (UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix(prefix) { continue }
+            let prefixEn = "\(loc) M\(mag)"
+            let islandText = UserDefaults.standard.string(forKey: "quake.island") ?? ""
+            let doneText = UserDefaults.standard.string(forKey: "quake.done") ?? ""
+            if islandText.hasPrefix(prefix) || islandText.hasPrefix(prefixEn) { continue }
+            if doneText.hasPrefix(prefix) || doneText.hasPrefix(prefixEn) { continue }
             if best == nil || dist < best!.dist {
                 best = (loc, mag, la, lo, dist, item["depth"] as? String ?? "", item["time"] as? String ?? "")
             }
         }
-        guard let quake = best else { return }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        let age = formatter.date(from: quake.time).map {
-            max(0, Date().timeIntervalSince($0))
-        } ?? 0
-        let countdown = max(0, Int(Double(quake.dist) / 3.5 - age))
-        let text = UserDefaults.standard.string(forKey: "app.language") == "en" ? "\(quake.loc) M\(quake.mag), \(quake.dist) km away" : "\(quake.loc) \(quake.mag)级 距你\(quake.dist)公里"
+        guard let quake = best, let origin = quakeOriginDate(quake.time) else { return }
+        let countdown = max(0, Int(Double(quake.dist) / 3.5 - max(0, Date().timeIntervalSince(origin))))
+        let text = quakeMessage(quake.loc, quake.mag, quake.dist)
         UserDefaults.standard.set(text, forKey: "quake.island")
         var history = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? []
         let historyItem = "\(quake.loc)  \(quake.mag)级\n震源深度\(quake.depth)公里\n北纬\(String(format: "%.2f", quake.la)) 东经\(String(format: "%.2f", quake.lo))\n\(quake.time)|\(quake.la)|\(quake.lo)"
@@ -354,6 +359,7 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
         DispatchQueue.main.async {
             postQuakeNotification(text, countdown)
             self.pushIsland(force: true)
+            NotificationCenter.default.post(name: Notification.Name("quakeAlertStarted"), object: nil)
         }
     }
     func pushIsland(force: Bool = false) {
@@ -368,7 +374,7 @@ self?.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("�
             let dirs = ["北","北偏东","东北","东偏北","东","东偏南","东南","南偏东","南","南偏西","西南","西偏南","西","西偏北","西北","北偏西"]
             let idx = Int((heading + 45.0 / 4.0) / (45.0 / 2.0)) % 16
             let state = CompassAttributes.ContentState(heading: heading, direction: dirs[idx], level: "", tilt: UserDefaults.standard.bool(forKey: "compass.tubeLevel") ? tv7 : tiltAngle, altitude: UserDefaults.standard.object(forKey: "feature.islandAltitude") != nil && !UserDefaults.standard.bool(forKey: "feature.islandAltitude") ? -99999 : altitude, pressure: UserDefaults.standard.object(forKey: "feature.islandPressure") != nil && !UserDefaults.standard.bool(forKey: "feature.islandPressure") ? -1 : pressure, place: (UserDefaults.standard.string(forKey: "track.live") ?? "") + ((UserDefaults.standard.string(forKey: "track.live") ?? "").isEmpty ? "" : " · ") + ((UserDefaults.standard.object(forKey: "feature.lockPlace") == nil || UserDefaults.standard.bool(forKey: "feature.lockPlace")) ? (place == "—" ? "" : place) : ""), latitude: (UserDefaults.standard.bool(forKey: "feature.lockCoords") || UserDefaults.standard.object(forKey: "feature.carCoords") == nil || UserDefaults.standard.bool(forKey: "feature.carCoords")) ? gcj02Coordinate(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)).latitude : 0, longitude: (UserDefaults.standard.bool(forKey: "feature.lockCoords") || UserDefaults.standard.object(forKey: "feature.carCoords") == nil || UserDefaults.standard.bool(forKey: "feature.carCoords")) ? gcj02Coordinate(CLLocationCoordinate2D(latitude: latitude, longitude: longitude)).longitude : 0, tiltX: tiltX, tiltY: tiltY, speed: UserDefaults.standard.integer(forKey: "feature.smallMode") == 0 ? -speedKmh - 1 : speedKmh, bigSpeed: UserDefaults.standard.object(forKey: "feature.islandSpeed") == nil || UserDefaults.standard.bool(forKey: "feature.islandSpeed") ? speedKmh : -1, smallMode: UserDefaults.standard.object(forKey: "feature.smallMode") == nil ? 0 : UserDefaults.standard.integer(forKey: "feature.smallMode"), weather: weatherText, weatherIcon: weatherIcon, aqi: aqi, humidity: humidity, windDir: windDir, windText: weatherDetail.split(separator: "\n").count > 1 ? String(weatherDetail.split(separator: "\n")[1]) : "", feelsLike: feelsLike, quake: UserDefaults.standard.string(forKey: "quake.island") ?? "", quakeCountdown: max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded())), quakeEnd: UserDefaults.standard.double(forKey: "quake.end"), islandLevel: UserDefaults.standard.bool(forKey: "feature.islandLevel"), lockCompass: UserDefaults.standard.object(forKey: "feature.lockCompass") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockCompass"), lockLevel: false, lockSpeed: UserDefaults.standard.object(forKey: "feature.lockSpeed") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockSpeed"), lockAltitude: UserDefaults.standard.object(forKey: "feature.lockAltitude") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockAltitude"), lockPressure: UserDefaults.standard.object(forKey: "feature.lockPressure") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockPressure"), lockCoords: UserDefaults.standard.object(forKey: "feature.lockCoords") == nil ? false : UserDefaults.standard.bool(forKey: "feature.lockCoords"), lockPlace: UserDefaults.standard.object(forKey: "feature.lockPlace") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockPlace"), lockWeather: UserDefaults.standard.object(forKey: "feature.lockWeather") == nil ? true : UserDefaults.standard.bool(forKey: "feature.lockWeather"), carSpeed: UserDefaults.standard.object(forKey: "feature.carSpeed") == nil ? true : UserDefaults.standard.bool(forKey: "feature.carSpeed"), carCoords: UserDefaults.standard.object(forKey: "feature.carCoords") == nil ? true : UserDefaults.standard.bool(forKey: "feature.carCoords"), carPlace: UserDefaults.standard.object(forKey: "feature.carPlace") == nil ? true : UserDefaults.standard.bool(forKey: "feature.carPlace"), carAltitude: UserDefaults.standard.object(forKey: "feature.carAltitude") == nil ? true : UserDefaults.standard.bool(forKey: "feature.carAltitude"), carPressure: UserDefaults.standard.object(forKey: "feature.carPressure") == nil ? true : UserDefaults.standard.bool(forKey: "feature.carPressure"), navActive: MN7.shared.navigating || MN7.shared.arrived, navInstruction: MN7.shared.instruction, navTurnDistance: MN7.shared.islandTurnText, navRemaining: MN7.shared.islandRemainingText, navArrival: MN7.shared.islandArrivalText, navDestination: MN7.shared.destinationName, mileSpeed: UserDefaults.standard.bool(forKey: "compass.mileSpeed"), navSpeed: MN7.shared.currentSpeedKmh, navIcon: MN7.shared.islandIcon)
-            Task { for extra in Activity<CompassAttributes>.activities.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }; if Activity<CompassAttributes>.activities.isEmpty, UserDefaults.standard.bool(forKey: "feature.lockScreen") { _ = try? Activity<CompassAttributes>.request(attributes: CompassAttributes(), content: .init(state: state, staleDate: Date().addingTimeInterval(3600))) }; for a in Activity<CompassAttributes>.activities { await a.update(.init(state: state, staleDate: Date().addingTimeInterval(3600)), alertConfiguration: (!state.quake.isEmpty && UserDefaults.standard.string(forKey: "quake.alerted") != state.quake) ? { UserDefaults.standard.set(state.quake, forKey: "quake.alerted"); return AlertConfiguration(title: "地震预警", body: "\(state.quake)", sound: .default) }() : nil) } }
+            Task { for extra in Activity<CompassAttributes>.activities.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }; if Activity<CompassAttributes>.activities.isEmpty, UserDefaults.standard.bool(forKey: "feature.lockScreen") { _ = try? Activity<CompassAttributes>.request(attributes: CompassAttributes(), content: .init(state: state, staleDate: Date().addingTimeInterval(3600))) }; for a in Activity<CompassAttributes>.activities { await a.update(.init(state: state, staleDate: Date().addingTimeInterval(3600)), alertConfiguration: (!state.quake.isEmpty && UserDefaults.standard.string(forKey: "quake.alerted") != state.quake) ? { UserDefaults.standard.set(state.quake, forKey: "quake.alerted"); return AlertConfiguration(title: LanguageManager.current == .zh ? "地震预警" : "Earthquake Warning", body: "\(state.quake)", sound: .default) }() : nil) } }
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
@@ -468,6 +474,7 @@ struct CV7: View {
     @State private var quakeItems: [String] = []
     @State private var quakeAlertText = ""
     @State private var showQuakeAlert = false
+    @State private var quakePollTimer: Timer?
     @State private var quakeCountdown = 45
     @State private var interfaceCorrection = 0.0
     @State private var showEmergencyContacts = false
@@ -598,19 +605,8 @@ struct CV7: View {
 URLSession.shared.dataTask(with: url) { data, _, _ in guard let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return };
 var items: [String] = [];
 for i in 1...20 { if let it = obj["No\(i)"] as? [String: Any], let loc = it["location"] as? String, let mag = it["magnitude"] as? String, let time = it["time"] as? String, let depth = it["depth"] as? String, let lat = it["latitude"] as? String, let lon = it["longitude"] as? String { items.append("\(loc)  \(mag)级\n\(time)") } };
-DispatchQueue.main.async { quakeItems = items;
-if quakeAlert, compass.latitude != 0, let first = obj["No1"] as? [String: Any], let la = Double(first["latitude"] as? String ?? ""), let lo = Double(first["longitude"] as? String ?? ""), let loc = first["location"] as? String, let mag = first["magnitude"] as? String { let p1 = compass.latitude * Double.pi / 180; let p2 = la * Double.pi / 180; let dp = (la - compass.latitude) * Double.pi / 180; let dl = (lo - compass.longitude) * Double.pi / 180; let a = sin(dp/2)*sin(dp/2) + cos(p1)*cos(p2)*sin(dl/2)*sin(dl/2); let dist = Int(6371 * 2 * atan2(sqrt(a), sqrt(max(0, 1 - min(1, a)))));
-if Double(dist) < quakeRadius, !(UserDefaults.standard.string(forKey: "quake.island") ?? "").contains("四川雅安"), !(UserDefaults.standard.string(forKey: "quake.island") ?? "").hasPrefix("\(loc) \(mag)级"), !(UserDefaults.standard.string(forKey: "quake.done") ?? "").hasPrefix("\(loc) \(mag)级") { QuakeSound.shared.stop();
-let qdf = DateFormatter(); qdf.dateFormat = "yyyy-MM-dd HH:mm:ss"; let qage = qdf.date(from: first["time"] as? String ?? "").map { max(0, Date().timeIntervalSince($0)) } ?? 0; quakeCountdown = max(0, Int(Double(dist) / 3.5 - qage));
-quakeAlertText = lang.lang == .zh ? "\(loc) \(mag)级 距你\(dist)公里" : "\(loc) M\(mag), \(dist) km away";
-UserDefaults.standard.set(quakeAlertText, forKey: "quake.island"); UserDefaults.standard.set(first["depth"] as? String ?? "", forKey: "quake.depth"); UserDefaults.standard.set(la, forKey: "quake.lat"); UserDefaults.standard.set(lo, forKey: "quake.lon");
-UserDefaults.standard.set(quakeCountdown, forKey: "quake.countdown");
-UserDefaults.standard.set(Date().timeIntervalSince1970 + Double(quakeCountdown), forKey: "quake.end");
-UserDefaults.standard.removeObject(forKey: "quake.alerted"); UserDefaults.standard.set(false,forKey:"quake.arrivedPosted"); UserDefaults.standard.set(false,forKey:"quake.arrivedNotified");
-showQuakeAlert = true;
-postQuakeNotification(quakeAlertText, quakeCountdown);
-CM7.shared.pushIsland(force: true);
-MN7.shared.stopSpeakingForQuake() } } };
+DispatchQueue.main.async { quakeItems = items };
+if quakeAlert { CM7.shared.handleQuakeData(data) };
 if let u2 = URL(string: NCVault.s(16228)) { URLSession.shared.dataTask(with: u2) { d2, _, _ in guard let d2 = d2, let o2 = try? JSONSerialization.jsonObject(with: d2) as? [String: Any], let feats = o2["features"] as? [[String: Any]] else { return };
 var extra: [String] = [];
 for f in feats.prefix(10) { if let props = f["properties"] as? [String: Any], let place = props["place"] as? String, let mag = props["mag"] as? Double { extra.append("\(place)  \(mag)级") } };
@@ -839,8 +835,15 @@ EmptyView() }
             }.padding()
             }
         }
-        .onAppear { updateInterfaceCorrection(); compass.start(); Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in if quakeAlert { fq7() } }; if quakeItems.isEmpty { quakeItems = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? [] }; if quakeAlert { fq7() } }
+        .onAppear { updateInterfaceCorrection(); compass.start(); quakePollTimer?.invalidate(); quakePollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in if quakeAlert { fq7() } }; if quakeItems.isEmpty { quakeItems = UserDefaults.standard.stringArray(forKey: "quakeHistory") ?? [] }; if quakeAlert { fq7() } }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { updateInterfaceCorrection() } }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeAlertStarted"))) { _ in
+            QuakeSound.shared.stop()
+            quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown")
+            quakeAlertText = UserDefaults.standard.string(forKey: "quake.island") ?? ""
+            showQuakeAlert = true
+            MN7.shared.stopSpeakingForQuake()
+        }
         .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.system(size:20, weight:.bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
         .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown");
 if quakeCountdown == 0 { QuakeSound.shared.play() } else { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); AudioServicesPlaySystemSound(1304) };
@@ -853,7 +856,7 @@ Text(UserDefaults.standard.string(forKey: "quake.island") ?? "").font(.system(si
 Text(lang.lang == .zh ? "地震震源深度：" + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + "公里" : "Depth: " + (UserDefaults.standard.string(forKey: "quake.depth") ?? "") + " km").foregroundColor(.white);
 Text(lang.lang == .zh ? "地震经纬度：北纬" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + " 东经" + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon")) : "Epicenter: " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lat")) + ", " + String(format: "%.2f", UserDefaults.standard.double(forKey: "quake.lon"))).foregroundColor(.white);
 TimelineView(.periodic(from: Date(), by: 1)) { ctx in let c = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - ctx.date.timeIntervalSince1970))); Text(c > 0 ? (lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival") : (lang.lang == .zh ? "地震波已到达" : "Wave arrived")).font(.system(size: 40, weight: .bold)).foregroundColor(.yellow).multilineTextAlignment(.center).monospacedDigit().frame(maxWidth: .infinity, alignment: .center).animation(nil, value: c) };
-Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay away from glass").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
+Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.").font(.system(size:20, weight:.bold)).foregroundColor(.white).multilineTextAlignment(.center).padding(.horizontal, 24).foregroundColor(.white).multilineTextAlignment(.center).padding();
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
 Button { showQuakeAlert = false;
 QuakeSound.shared.stop();
@@ -943,7 +946,22 @@ struct CategoryIcon: View { let i: Int; var body: some View { let icons: [String
 struct MicButton: View { let active: Bool; let action: () -> Void; var body: some View { Button(action: action) { Image(systemName: "mic.fill").font(.headline).foregroundColor(active ? .white : .gray).frame(width: 34, height: 34).background(Circle().fill(active ? Color.blue : Color.clear)) } } }
 struct RouteOptionRow: View { let idx: Int; let r: MKRoute; let selected: Bool; let action: () -> Void; var body: some View { Button(action: action) { HStack { Text(routeSummary(r)).font(.system(size:20, weight:.bold)); Spacer(); if selected { Image(systemName: "checkmark.circle.fill").foregroundColor(.blue) } }.padding(10).background(RoundedRectangle(cornerRadius: 14).fill(selected ? Color.blue.opacity(0.14) : Color.gray.opacity(0.10))) }.buttonStyle(.plain) } }
 func routeSummary(_ r: MKRoute) -> String { return "\(Int(r.expectedTravelTime / 60)) 分钟 · \(String(format: "%.1f", r.distance / 1000)) 公里" }
-func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=0 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") }; guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); c.title = "⚠ 地震预警"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯";  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
+// MARK: - 地震预警共用工具
+// 数据源时间是北京时间（UTC+8），不能按手机所在时区解析
+func quakeOriginDate(_ text: String) -> Date? {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 8 * 3600)
+    for format in ["yyyy-MM-dd HH:mm:ss", "yyyy/MM/dd HH:mm:ss"] {
+        formatter.dateFormat = format
+        if let date = formatter.date(from: text) { return date }
+    }
+    return nil
+}
+func quakeMessage(_ loc: String, _ mag: String, _ dist: Int) -> String {
+    LanguageManager.current == .zh ? "\(loc) \(mag)级 距你\(dist)公里" : "\(loc) M\(mag), \(dist) km away"
+}
+func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=0 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") }; guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); let zh = LanguageManager.current == .zh; c.title = zh ? "⚠ 地震预警" : "⚠ Earthquake Warning"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? (zh ? "地震波还有：\(countdown)秒到达" : "Shaking arrives in \(countdown)s") : (zh ? "地震波已到达" : "Seismic wave has arrived")) + "\n" + (zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.");  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
 struct QP7: View { @ObservedObject var lang: LanguageManager;
 @AppStorage("feature.quakeNotify") private var notify = true;
 @State private var items: [String] = [];

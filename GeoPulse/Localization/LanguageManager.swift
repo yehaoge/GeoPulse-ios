@@ -219,7 +219,12 @@ final class LanguageManager: ObservableObject {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.objectWillChange.send() }
     }
     // 实际使用的语言：选"跟随系统"时按系统首选语言判断，中文系统用中文，其余用英文
-    var lang: Lang {
+    var lang: Lang { Self.resolve(setting) }
+    // 给拿不到 LanguageManager 实例的地方用（地震预警、通知）
+    static var current: Lang {
+        resolve(AppLanguage(rawValue: UserDefaults.standard.string(forKey: "app.language") ?? "") ?? .system)
+    }
+    private static func resolve(_ setting: AppLanguage) -> Lang {
         switch setting {
         case .zh: return .zh
         case .en: return .en
