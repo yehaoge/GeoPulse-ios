@@ -77,6 +77,14 @@ jobs:
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/GeoPulse.app"
           test -d "$APP_PATH"
+          # Unsigned build (CODE_SIGNING_ALLOWED=NO) does not embed entitlements.
+          # Ad-hoc sign with HealthKit entitlement so sideload resigning keeps it;
+          # without it HKHealthStore.requestAuthorization silently never prompts.
+          for appex in "$APP_PATH"/PlugIns/*.appex; do
+            [ -d "$appex" ] && codesign --force --sign - "$appex"
+          done
+          codesign --force --sign - --entitlements GeoPulse.entitlements "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" 2>/dev/null | grep -A1 healthkit
           rm -rf Payload GeoPulse.ipa
           mkdir Payload
           cp -R "$APP_PATH" Payload/
