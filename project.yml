@@ -21,7 +21,7 @@ targets:
         LSRequiresIPhoneOS: true
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
-        UIBackgroundModes: [location, audio]
+        UIBackgroundModes: [location, audio, fetch]
         NSLocationWhenInUseUsageDescription: 用于显示 GPS 经纬度、地图定位、导航和记录行动轨迹
         NSMotionUsageDescription: 用于指南针水平仪和气压
         NSCameraUsageDescription: 用于轨迹拍照打点
