@@ -641,7 +641,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: zh ? "zh-CN" : "en-US")
+        utterance.voice = AVSpeechSynthesisVoice.speechVoices().first { $0.language.hasPrefix(zh ? "zh" : "en") && $0.gender == .female } ?? AVSpeechSynthesisVoice(language: zh ? "zh-CN" : "en-US")
         utterance.rate = 0.5
         synthesizer.speak(utterance)
     }
@@ -846,7 +846,7 @@ struct MapTapView: UIViewRepresentable {
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
-        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
             let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
