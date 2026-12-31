@@ -632,6 +632,7 @@ struct CV7: View {
     @State private var showQuakeOffWarning = false
     @State private var showWeatherNotify = false
     @StateObject private var quakeFlash = SOSFlash()
+    @StateObject private var quakeTicker = QuakeSecondTicker()
     private func saveEmergencyContacts() { UserDefaults.standard.set(emergencyContacts, forKey: "quake.emergencyContacts") }
     private var quakeSMSText: String {
         let quake = (UserDefaults.standard.string(forKey: "quake.island") ?? "").replacingOccurrences(of: "距你", with: "距我")
@@ -1009,7 +1010,7 @@ EmptyView() }
             MN7.shared.stopSpeakingForQuake()
         }
         .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.system(size:20, weight:.bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
-        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown");
+        .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(quakeTicker.$now) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown");
 if quakeCountdown == 0 { QuakeSound.shared.play() } else { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); AudioServicesPlaySystemSound(1304) };
 AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
 UINotificationFeedbackGenerator().notificationOccurred(.error) } };
@@ -1265,12 +1266,32 @@ func quakeMessage(_ loc: String, _ mag: String, _ dist: Int) -> String {
     LanguageManager.current == .zh ? "\(loc) \(mag)级 距你\(dist)公里" : "\(loc) M\(mag), \(dist) km away"
 }
 func postQuakeNotification(_ text: String, _ countdown: Int) { if countdown<=0 { if UserDefaults.standard.bool(forKey:"quake.arrivedPosted") {return}; UserDefaults.standard.set(true,forKey:"quake.arrivedPosted") }; guard UserDefaults.standard.object(forKey: "feature.quakeNotify") == nil || UserDefaults.standard.bool(forKey: "feature.quakeNotify") else { return }; let c = UNMutableNotificationContent(); let zh = LanguageManager.current == .zh; c.title = zh ? "⚠ 地震预警" : "⚠ Earthquake Warning"; if UIApplication.shared.applicationState != .active { c.sound = .default }; c.body = text + "\n" + (countdown > 0 ? (zh ? "地震波还有：\(countdown)秒到达" : "Shaking arrives in \(countdown)s") : (zh ? "地震波已到达" : "Seismic wave has arrived")) + "\n" + (zh ? "地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯" : "Stay calm, take cover, then evacuate. Protect your head. Do not use elevators.");  if #available(iOS 15.0, *) { c.interruptionLevel = .timeSensitive }; UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) { _,_ in }; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "quake-\(Date().timeIntervalSince1970)", content: c, trigger: nil)) }
-// TimelineView needs iOS 15; a one-second timer drives the same
-// countdown text on iOS 14.
+// A Timer.publish autoconnect stored in a View struct is recreated
+// every time SwiftUI rebuilds the view (the compass page rebuilds
+// constantly from motion updates), so its one-second interval never
+// elapses and the countdown freezes. A StateObject ticker survives
+// rebuilds, so the timer keeps running. TimelineView needs iOS 15;
+// this also drives the countdown text on iOS 14.
+final class QuakeSecondTicker: ObservableObject {
+    @Published var now = Date()
+    private var timer: Timer?
+
+    init(interval: TimeInterval = 1) {
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            self?.now = Date()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+}
+
 struct QuakeCountdownText: View {
     @ObservedObject var lang: LanguageManager
-    @State private var now = Date()
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @StateObject private var ticker = QuakeSecondTicker(interval: 0.25)
 
     init(lang: LanguageManager) {
         _lang = ObservedObject(wrappedValue: lang)
@@ -1278,21 +1299,20 @@ struct QuakeCountdownText: View {
 
     var body: some View {
         let end = UserDefaults.standard.double(forKey: "quake.end")
-        let c = max(0, Int(ceil(end - now.timeIntervalSince1970)))
+        let c = max(0, Int(ceil(end - ticker.now.timeIntervalSince1970)))
         Text(countdownText(c))
             .font(.system(size: 40, weight: .bold).monospacedDigit())
             .foregroundColor(.yellow)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, alignment: .center)
             .compatAnimation(nil, value: c)
-            .onReceive(timer) { date in
-                now = date
-            }
     }
 
     private func countdownText(_ c: Int) -> String {
         if c > 0 {
-            return lang.lang == .zh ? "\(c)秒\n后到达" : "\(c)s\nuntil arrival"
+            return lang.lang == .zh ? "\(c)秒后到达" : "\(c)s until arrival"
         }
         return lang.lang == .zh ? "地震波已到达" : "Wave arrived"
     }
@@ -1306,6 +1326,7 @@ struct QP7: View { @ObservedObject var lang: LanguageManager;
 @State private var custom = "";
 @State private var showSafetyDetail = false;
 @State private var countdown = 20;
+@StateObject private var quakeTicker = QuakeSecondTicker();
 @State private var showContacts = false;
 @State private var showOffWarning = false;
 @State private var showInfo = false;
@@ -1616,7 +1637,7 @@ showOffWarning=false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.
 Button { showOffWarning=false } label: { Text(lang.lang == .zh ? "否" : "No").font(.system(size:20,weight:.bold)).foregroundColor(.red).frame(maxWidth:.infinity).padding().background(Capsule().fill(Color.white)).contentShape(Capsule()) } } }.padding(24).background(RoundedRectangle(cornerRadius:28).fill(LinearGradient(colors:[Color(red:0.85,green:0.08,blue:0.10),Color(red:0.35,green:0.02,blue:0.05)],startPoint:.top,endPoint:.bottom))).padding(.horizontal,32) } } }).fullScreenCover(isPresented: $showContacts) { EmergencyContactsPage(lang: lang, show: $showContacts) }.fullScreenCover(isPresented: $showAlert) {
             QuakeAlertPage(lang: lang, countdown: $countdown, showAlert: $showAlert)
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(quakeTicker.$now) { _ in
             if showAlert {
                 countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970)))
                 UserDefaults.standard.set(countdown, forKey: "quake.countdown")
@@ -1859,7 +1880,7 @@ struct QuakeAlertPage: View {
     @Binding var showAlert: Bool
     @State private var showSMS = false
     @StateObject private var flash = SOSFlash()
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @StateObject private var ticker = QuakeSecondTicker()
     var body: some View {
         ZStack {
             Color.red.ignoresSafeArea()
@@ -1885,7 +1906,7 @@ struct QuakeAlertPage: View {
                 .buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.red).frame(width: 240, height: 56).background(Capsule().fill(Color.white)).contentShape(Capsule())
             }
             .frame(maxWidth: .infinity, alignment: .center)
-        }.onDisappear { flash.stop() }.onReceive(timer) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
+        }.onDisappear { flash.stop() }.onReceive(ticker.$now) { _ in if countdown > 0 { countdown = max(0, Int(ceil(UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970))); AudioServicesPlaySystemSound(1520); if countdown == 0 { QuakeSound.shared.play() } } }.sheet(isPresented: $showSMS) { QuakeSMSView(recipients: (UserDefaults.standard.stringArray(forKey: "quake.emergencyContacts") ?? []).compactMap { $0.split(separator: "|").last.map(String.init) }, bodyText: lang.lang == .zh ? ("四川雅安 5.3级 距我320公里\n地震震源深度：10公里\n地震经纬度：北纬29.98 东经103.01\n" + (countdown > 0 ? "地震波还有：\(countdown)秒到达" : "地震波已到达") + "\n我现在在\(CM7.shared.place)，请注意安全\n地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯\n经纬度：北纬\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)) 东经\(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\n天气：\(CM7.shared.weatherText)\n海拔：\(Int(CM7.shared.altitude.rounded()))米\n气压：\(String(format: "%.1f", CM7.shared.pressure))hPa\n风：\(Int(CM7.shared.windSpeed.rounded()))公里/时 \n阵风：\(Int(CM7.shared.windGust.rounded()))公里/时 \n方向：\(Int(CM7.shared.windDir.rounded()))°\n时间：\(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))") : ("Ya'an, Sichuan M5.3, 320 km from me\nDepth: 10 km\nEpicenter: 29.98, 103.01\n" + (countdown > 0 ? "Wave arrives in \(countdown)s" : "Wave arrived") + "\nI am at \(CM7.shared.placeEn == "—" ? CM7.shared.place : CM7.shared.placeEn), please stay safe\nStay calm, take cover, then evacuate. Protect your head. Do not use elevators.\nCoordinates: \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).latitude)), \(String(format: "%.5f", gcj02Coordinate(CLLocationCoordinate2D(latitude: CM7.shared.latitude, longitude: CM7.shared.longitude)).longitude))\nWeather: \(weatherNameEn(CM7.shared.weatherText))\nAltitude: \(Int(CM7.shared.altitude.rounded())) m\nPressure: \(String(format: "%.1f", CM7.shared.pressure)) hPa\nTime: \(DateFormatter.localizedString(from: Date(), dateStyle: .short, timeStyle: .short))")) }
     }
 }
 struct EmergencyContactsPage: View {

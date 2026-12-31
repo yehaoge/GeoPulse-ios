@@ -111,7 +111,34 @@ struct FocusTextField: UIViewRepresentable {
         }
     }
 }
-struct SearchBar: View { let zh: Bool; @Binding var query: String; @Binding var focused: Bool; let micActive: Bool; let onSearch: ()->Void; let onMic: ()->Void; let onClose: ()->Void; var body: some View { HStack(spacing: 10) { SearchIcon(); SearchField(zh: zh, query: $query, focused: $focused) { onSearch() }; MicButton(active: micActive) { onMic() }.accessibilityLabel(zh ? "听写搜索" : "Dictate search"); if focused || !query.isEmpty { CloseSearchButton { onClose() }.accessibilityLabel(zh ? "关闭搜索" : "Close search") } } } }
+struct SearchBar: View {
+    let zh: Bool
+    @Binding var query: String
+    @Binding var focused: Bool
+    let active: Bool
+    let micActive: Bool
+    let onSearch: () -> Void
+    let onMic: () -> Void
+    let onClose: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            SearchIcon()
+            SearchField(zh: zh, query: $query, focused: $focused) {
+                onSearch()
+            }
+            MicButton(active: micActive) {
+                onMic()
+            }
+            .accessibilityLabel(zh ? "听写搜索" : "Dictate search")
+            if focused || active || !query.isEmpty {
+                CloseSearchButton {
+                    onClose()
+                }
+                .accessibilityLabel(zh ? "关闭搜索" : "Close search")
+            }
+        }
+    }
+}
 struct PinActions: View { let zh: Bool; let route: ()->Void; let nav: ()->Void; let save: ()->Void; let share: ()->Void; let nearby: ()->Void; var body: some View { HStack(spacing: 8) { Button { route() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nav() } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { save() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { share() } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) } } }}
 struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
 struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
@@ -921,11 +948,19 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     private func navigationFemaleVoice() -> AVSpeechSynthesisVoice? {
         let language = zh ? "zh-CN" : "en-US"
-        // 系统普通话女声实际叫 Yu-shu（Siri 女声）和 Tian-Tian，
-        // 标识是 siri_female / Ting-Ting；旧写法只找 Tingting 匹配不上，
-        // 最后又选回默认女声，所以听起来没换。按顺序优先 Siri 女声。
+        // 系统普通话女声有 Yu-shu（Siri 女声）和 Tian-Tian（婷婷）。
+        // Yu-shu 就是系统默认女声，选它和没换之前听起来一模一样，
+        // 这正是两次报“语音没换”的原因。改成优先 Tian-Tian，
+        // 这是另一个女声，听得出换了；没有它才退回 Yu-shu。
         let preferredNames = zh
-            ? ["Yu-shu", "siri_female", "Tian-Tian", "Ting-Ting", "Tingting", "婷婷"]
+            ? [
+                "Tian-Tian",
+                "Ting-Ting",
+                "Tingting",
+                "婷婷",
+                "Yu-shu",
+                "siri_female"
+            ]
             : ["Samantha", "siri_female"]
         let voices = AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language == language }
@@ -1696,6 +1731,9 @@ struct MP7: View {
     @State private var sheetDragHeight: CGFloat? = nil
     @State private var sheetDragStartHeight: CGFloat = 104
     @State private var searchFocused = false
+    // Search mode is separate from keyboard focus: dismissing the
+    // keyboard must not close the search panel/results.
+    @State private var searchActive = false
     private let compass = CM7.shared
     @State private var homePlace = UserDefaults.standard.string(forKey: "mapHomePlace") ?? ""
     @State private var workPlace = UserDefaults.standard.string(forKey: "mapWorkPlace") ?? ""
@@ -1961,7 +1999,7 @@ struct MP7: View {
                 .padding(.top, 60)
                 .padding(.horizontal, 12)
             }
-            if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation && sheetLevel == 0 && !searchFocused && selectedPlace == nil { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
+            if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation && sheetLevel == 0 && !searchActive && selectedPlace == nil { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating {
                 VStack {
                     HStack {
@@ -1975,7 +2013,9 @@ struct MP7: View {
                 .allowsHitTesting(false)
             }
             mapPanel
-            if !compass.weatherText.isEmpty {
+            if !compass.weatherText.isEmpty
+                && !navManager.navigating
+                && !navManager.arrived {
                 HStack(spacing: 6) {
                     Image(systemName: compass.weatherIcon).foregroundColor(.orange)
                     VStack(alignment: .leading, spacing: 0) {
@@ -1991,7 +2031,9 @@ struct MP7: View {
                 .allowsHitTesting(false)
             }
             Group {
-                if selectedPlace != nil {
+                if selectedPlace != nil
+                    || navManager.navigating
+                    || navManager.arrived {
                     EmptyView()
                 } else if mapLandscape {
                     HStack(spacing: 0) {
@@ -2015,7 +2057,7 @@ struct MP7: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchFocused ? 600 : [260, 440, 600][sheetLevel]))))
+            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchActive ? 600 : [260, 440, 600][sheetLevel]))))
             mapPlaceDetail
             if showShelter
                 && !navManager.navigating
@@ -2067,7 +2109,7 @@ struct MP7: View {
             )
             startShelterSearch()
         }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear {
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("quakeLocate"))) { _ in sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; showHistory = false; let la = UserDefaults.standard.double(forKey: "quake.mapLat"); let lo = UserDefaults.standard.double(forKey: "quake.mapLon"); if la != 0 && lo != 0 { let c = CLLocationCoordinate2D(latitude: la, longitude: lo); markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1; sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; showHistory = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); moveID += 1 } } }.onAppear {
             syncFavoritesFromCommon()
             loadTripRecords()
             locationManager.requestWhenInUseAuthorization()
@@ -2346,7 +2388,36 @@ struct MP7: View {
                 VStack(spacing: 14) {
                     VStack(spacing: 10) {
                         Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).frame(maxWidth: .infinity, alignment: .center)
-                        SearchBar(zh: zh, query: $query, focused: $searchFocused, micActive: dictation.listening && dictationTarget == 0, onSearch: { search(); searchFocused = false; sheetLevel = 1 }, onMic: { if dictation.listening && dictationTarget == 0 { dictation.stop(finish: true) } else { startDictation(target: 0) } }, onClose: { dictation.stop(finish: false); query = ""; searchResults = []; searchFocused = false; sheetLevel = 1 })
+                        SearchBar(
+                            zh: zh,
+                            query: $query,
+                            focused: $searchFocused,
+                            active: searchActive,
+                            micActive: dictation.listening
+                                && dictationTarget == 0,
+                            onSearch: {
+                                search()
+                                searchFocused = false
+                                searchActive = false
+                                sheetLevel = 1
+                            },
+                            onMic: {
+                                if dictation.listening
+                                    && dictationTarget == 0 {
+                                    dictation.stop(finish: true)
+                                } else {
+                                    startDictation(target: 0)
+                                }
+                            },
+                            onClose: {
+                                dictation.stop(finish: false)
+                                query = ""
+                                searchResults = []
+                                searchFocused = false
+                                searchActive = false
+                                sheetLevel = 1
+                            }
+                        )
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(Capsule().fill(Color.white.opacity(0.78)))
@@ -2362,11 +2433,11 @@ struct MP7: View {
                             if mapLandscape {
                                 withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
                                     if value.translation.width > 45 || value.translation.height < -35 { sheetLevel = 2 }
-                                    else if value.translation.width < -45 || value.translation.height > 45 { sheetLevel = max(0, sheetLevel - 1); searchFocused = false }
+                                    else if value.translation.width < -45 || value.translation.height > 45 { sheetLevel = max(0, sheetLevel - 1); searchFocused = false; searchActive = false }
                                 }
                                 return
                             }
-                            let startH: CGFloat = searchFocused ? 600 : [104, 420, 560][min(2, max(0, sheetLevel))]
+                            let startH: CGFloat = searchActive ? 600 : [104, 420, 560][min(2, max(0, sheetLevel))]
                             let predicted = min(720, max(104, startH - value.predictedEndTranslation.height))
                             let heights: [CGFloat] = [104, 420, 560]
                             var nearest = 0
@@ -2374,13 +2445,13 @@ struct MP7: View {
                             sheetLevel = nearest
                             if true {
                                 sheetDragHeight = nil
-                                if nearest == 0 { searchFocused = false }
+                                if nearest == 0 { searchFocused = false; searchActive = false }
                             }
                         })
-                    if sheetLevel > 0 || searchFocused || (sheetDragHeight ?? 0) > 130 {
+                    if sheetLevel > 0 || searchActive || (sheetDragHeight ?? 0) > 130 {
                         ScrollView(showsIndicators: mapLandscape) {
                             VStack(alignment: .leading, spacing: 18) {
-                                if searchFocused {
+                                if searchActive {
                                     if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                         if searchResults.isEmpty {
                                             Text(zh ? "正在搜索…" : "Searching…").foregroundColor(.gray)
@@ -2418,7 +2489,7 @@ struct MP7: View {
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
                                     }
                                     Text(zh ? "搜索附近" : "Search nearby").font(.system(size:20, weight:.bold))
-                                    NearbyList(zh: zh) { query = $0; searchFocused = false; sheetLevel = 1; search() }
+                                    NearbyList(zh: zh) { query = $0; searchFocused = false; searchActive = false; sheetLevel = 1; search() }
                                     }
                                 } else {
                                     if 标记 != nil {
@@ -2484,6 +2555,7 @@ struct MP7: View {
                                             trackRecorder.toggle()
                                             if startingTrack && trackRecorder.recording {
                                                 searchFocused = false
+                                                searchActive = false
                                                 sheetDragHeight = nil
                                                 sheetLevel = 0
                                             }
@@ -2629,17 +2701,23 @@ struct MP7: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(mapLandscape ? 14 : 16)
                 .frame(maxWidth: mapLandscape ? 390 : .infinity, alignment: .leading)
-                .frame(height: mapLandscape ? (sheetLevel == 0 && !searchFocused ? 104 : nil) : (sheetDragHeight ?? (searchFocused ? 600 : (sheetLevel == 2 ? 560 : (sheetLevel == 1 ? 420 : 104)))), alignment: .top)
-                .frame(maxHeight: mapLandscape && (sheetLevel > 0 || searchFocused) ? .infinity : nil, alignment: .top)
+                .frame(height: mapLandscape ? (sheetLevel == 0 && !searchActive ? 104 : nil) : (sheetDragHeight ?? (searchActive ? 600 : (sheetLevel == 2 ? 560 : (sheetLevel == 1 ? 420 : 104)))), alignment: .top)
+                .frame(maxHeight: mapLandscape && (sheetLevel > 0 || searchActive) ? .infinity : nil, alignment: .top)
                 .background(RoundedRectangle(cornerRadius: 36).fill(Color(red: 0.96, green: 0.98, blue: 0.99)))
                 .clipShape(RoundedRectangle(cornerRadius: 36))
                 .shadow(color: Color.black.opacity(0.14), radius: 18, x: 0, y: 6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchFocused ? .bottomLeading : .leading) : .bottom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchActive ? .bottomLeading : .leading) : .bottom)
             }
             .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
             .compatAnimation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
-            .onChange(of: searchFocused) { focused in if focused { sheetLevel = 2; showHistory = true } else { showHistory = false } }
-            .onChange(of: query) { _ in if searchFocused { searchLive() } }
+            .onChange(of: searchFocused) { focused in
+                if focused {
+                    searchActive = true
+                    sheetLevel = 2
+                    showHistory = true
+                }
+            }
+            .onChange(of: query) { _ in if searchActive { searchLive() } }
             .actionSheet(isPresented: Binding(get: { unpinTarget != 0 }, set: { if !$0 { unpinTarget = 0 } })) {
                 ActionSheet(
                     title: Text(zh ? "置顶地点" : "Pinned place"),
@@ -3195,6 +3273,7 @@ struct MP7: View {
         sheetLevel = 0
         sheetDragHeight = nil
         searchFocused = false
+        searchActive = false
         selectedPlace = nil
         markedDetail = false
         showHistory = false
@@ -3378,6 +3457,7 @@ struct MP7: View {
         sheetLevel = 0
         sheetDragHeight = nil
         searchFocused = false
+        searchActive = false
         selectedPlace = nil
         markedDetail = false
         markPin(destination)
@@ -3629,6 +3709,7 @@ struct MP7: View {
         sheetLevel = 0
         sheetDragHeight = nil
         searchFocused = false
+        searchActive = false
         selectedPlace = nil
         markedDetail = false
         markPin(destination)
@@ -3793,11 +3874,11 @@ struct MP7: View {
     }
     func startDictation(target: Int) {
         dictationTarget = target
-        if target == 0 { searchFocused = false; sheetLevel = 2 } else { addFocused = false }
+        if target == 0 { searchFocused = false; searchActive = true; sheetLevel = 2 } else { addFocused = false }
         dictation.start(zh: zh, onText: { text in
             if target == 0 { query = text } else { addQuery = text }
         }, onFinish: {
-            if target == 0 { searchFocused = false; sheetLevel = 1; search() }
+            if target == 0 { searchFocused = false; searchActive = false; sheetLevel = 1; search() }
         })
     }
     func savedPlaceName(_ value: String) -> String { value.split(separator: "|").last.map(String.init) ?? value }
@@ -3806,7 +3887,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         if parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) {
             let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)); return
+            sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)); return
         }
         openAddPlace(mode: isHome ? 1 : 2)
     }
@@ -5209,7 +5290,7 @@ struct MP7: View {
     @ViewBuilder func recentSearchRow(_ item: String) -> some View {
         HStack(spacing: 12) {
             SearchIcon().frame(width: 34, height: 34).background(Circle().fill(Color.gray.opacity(0.12)))
-            Button { query = item; searchFocused = false; sheetLevel = 1; search() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }
+            Button { query = item; searchFocused = false; searchActive = false; sheetLevel = 1; search() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }
             Button { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed"); showToast(zh ? "已删除" : "Removed") } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
         }
         .padding(.vertical, 8)
@@ -5486,7 +5567,7 @@ struct MP7: View {
         let parts = value.split(separator: "|")
         guard parts.count >= 2, let lat = Double(parts[0]), let lon = Double(parts[1]) else { return }
         let c = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-        sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
+        sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; markPin(c); moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
     }
     func encodePlace(_ item: MapSearchResult) -> String { "\(item.latitude)|\(item.longitude)|\(item.name)" }
     func decodePlace(_ value: String) -> MapSearchResult? {
@@ -5503,7 +5584,7 @@ struct MP7: View {
         quakeInfo = ""
         markedDetail = false
         selectedPlace = item
-        searchFocused = false; sheetLevel = 1
+        searchFocused = false; searchActive = false; sheetLevel = 1
         标记 = MapPin(coordinate: CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude))
         pinPlace = item.name
         message = item.name + "\n" + String(format: "%.6f, %.6f", item.latitude, item.longitude)
@@ -5807,7 +5888,7 @@ struct MP7: View {
     }
     func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = []; routeDestination = nil }
     func locateMe() {
-        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; selectedPlace = nil; markedDetail = false; showHistory = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
+        if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; showHistory = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
         if let loc = locationManager.location {
             moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
         }
