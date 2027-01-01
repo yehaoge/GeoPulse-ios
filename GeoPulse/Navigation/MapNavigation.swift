@@ -3622,6 +3622,7 @@ struct MP7: View {
     @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 39.9042, longitude: 116.4074), span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
     @State private var 标记: MapPin? = nil
     @State private var query = ""
+    @State private var searchDebounce: DispatchWorkItem?
     @State private var message = ""
     @State private var pinPlace = ""
     @State private var quakeInfo = ""
@@ -8180,9 +8181,78 @@ struct MP7: View {
             showToast(zh ? "已添加到“常用”指南" : "Added to Favorites")
         }
     }
+    // Gaode POI search: matches the names drawn on the map
+    // (restaurants, housing estates, parks). Falls back to
+    // Apple search when Gaode returns nothing or quota ends.
+    func gaodeSearch(_ text: String, done: @escaping ([MapSearchResult]) -> Void) {
+        let key = NCVault.s(16237)
+        let base = NCVault.s(16238)
+        guard !key.isEmpty, !base.isEmpty else { done([]); return }
+        var parts = ["key=" + key, "keywords=" + text, "offset=15", "page=1", "extensions=base"]
+        if let loc = locationManager.location {
+            let c = gcj02Coordinate(loc.coordinate)
+            parts.append("location=\(c.longitude),\(c.latitude)")
+            parts.append("sortrule=distance")
+        }
+        let joined = parts.joined(separator: "&")
+        guard let encoded = joined.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: base + "?" + encoded) else { done([]); return }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            var results: [MapSearchResult] = []
+            if let data = data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let pois = obj["pois"] as? [[String: Any]] {
+                for poi in pois {
+                    guard let name = poi["name"] as? String,
+                          let locText = poi["location"] as? String else { continue }
+                    let pair = locText.split(separator: ",")
+                    guard pair.count == 2,
+                          let lon = Double(pair[0]),
+                          let lat = Double(pair[1]) else { continue }
+                    var subtitleParts: [String] = []
+                    if let loc = self.locationManager.location {
+                        let km = loc.distance(from: CLLocation(latitude: lat, longitude: lon)) / 1000
+                        subtitleParts.append(km < 1 ? String(format: "%.0f 米", km * 1000) : String(format: "%.0f 公里", km))
+                    }
+                    if let address = poi["address"] as? String, !address.isEmpty {
+                        subtitleParts.append(address)
+                    }
+                    results.append(MapSearchResult(
+                        name: name,
+                        subtitle: subtitleParts.joined(separator: " · "),
+                        latitude: lat,
+                        longitude: lon
+                    ))
+                }
+            }
+            DispatchQueue.main.async { done(results) }
+        }.resume()
+    }
     func searchLive() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { searchResults = []; return }
+        if zh {
+            // Debounce typing so each keystroke does not burn
+            // Gaode quota; only search when typing pauses.
+            searchDebounce?.cancel()
+            let work = DispatchWorkItem {
+                guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                gaodeSearch(text) { results in
+                    guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                    if !results.isEmpty {
+                        searchResults = results
+                    } else {
+                        appleSearchLive(text)
+                    }
+                }
+            }
+            searchDebounce = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+            return
+        }
+        appleSearchLive(text)
+    }
+    func appleSearchLive(_ text: String) {
         let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = searchRegion()
         MKLocalSearch(request: req).start { resp, _ in
             // Nothing nearby: retry with a nationwide region so
