@@ -120,6 +120,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     private let motion = CMMotionManager()
     private let manager = CLLocationManager()
     private var lastHeadingUpdate = Date.distantPast
+    private var declination: Double = 0
     override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.5; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
     func start() { GN7.load(); startQuakeWS(); startEEWWS();
 if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
@@ -157,7 +158,18 @@ manager.startUpdatingLocation();
 manager.startUpdatingHeading();
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
 if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 30.0;
-motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
+motion.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
+var yawHeading = -d.attitude.yaw * 180 / .pi + self.declination
+yawHeading = yawHeading.truncatingRemainder(dividingBy: 360)
+if yawHeading < 0 { yawHeading += 360 }
+var headingDiff = yawHeading - self.heading
+if headingDiff > 180 { headingDiff -= 360 }
+if headingDiff < -180 { headingDiff += 360 }
+if abs(headingDiff) > 0.1 {
+    self.heading = yawHeading
+    self.lastHeadingUpdate = Date()
+    self.pushIsland()
+}
 let g = d.gravity;
 if abs(g.x - self.tiltX) > 0.0005 { self.tiltX = g.x }
 if abs(g.y - self.tiltY) > 0.0005 { self.tiltY = g.y }
@@ -535,15 +547,10 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         // instead of freezing on a bogus value. The 1s timer
         // restarts heading updates if valid readings stall.
         guard newHeading.headingAccuracy >= 0 else { return }
-        lastHeadingUpdate = Date()
         trueHeading = newHeading.trueHeading; magneticHeading = newHeading.magneticHeading
-        let target = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-        var diff = target - heading
-        if diff > 180 { diff -= 360 }
-        if diff < -180 { diff += 360 }
-        heading += diff
-        if heading < 0 { heading += 360 }
-        if heading >= 360 { heading -= 360 }
+        if newHeading.trueHeading >= 0 {
+            declination = newHeading.trueHeading - newHeading.magneticHeading
+        }
         // Always push on heading change, not only while
         // navigating: outside navigation the CarPlay compass
         // otherwise waited for the 1s timer / location callback.
