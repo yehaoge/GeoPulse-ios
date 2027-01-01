@@ -8144,10 +8144,22 @@ struct MP7: View {
             applyAddSelections(current); showAddToPlace = false
         }
     }
+    func searchRegion() -> MKCoordinateRegion {
+        let center = locationManager.location.map {
+            gcj02Coordinate($0.coordinate)
+        } ?? region.center
+        return MKCoordinateRegion(
+            center: center,
+            span: MKCoordinateSpan(
+                latitudeDelta: max(region.span.latitudeDelta, 0.5),
+                longitudeDelta: max(region.span.longitudeDelta, 0.5)
+            )
+        )
+    }
     func guideSearch() {
         let text = guideAddQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { guideAddResults = []; return }
-        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = region
+        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = searchRegion()
         MKLocalSearch(request: req).start { resp, _ in
             DispatchQueue.main.async {
                 guard text == guideAddQuery.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
@@ -8171,8 +8183,28 @@ struct MP7: View {
     func searchLive() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { searchResults = []; return }
-        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = region
+        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = searchRegion()
         MKLocalSearch(request: req).start { resp, _ in
+            // Nothing nearby: retry with a nationwide region so
+            // places in other cities can still be found.
+            if (resp?.mapItems ?? []).isEmpty {
+                let wide = MKLocalSearch.Request()
+                wide.naturalLanguageQuery = text
+                wide.region = MKCoordinateRegion(
+                    center: searchRegion().center,
+                    span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 30)
+                )
+                MKLocalSearch(request: wide).start { wideResp, _ in
+                    DispatchQueue.main.async {
+                        guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                        searchResults = (wideResp?.mapItems ?? []).prefix(12).map { item in
+                            let c = item.placemark.coordinate
+                            return MapSearchResult(name: item.name ?? text, subtitle: item.placemark.title ?? "", latitude: c.latitude, longitude: c.longitude)
+                        }
+                    }
+                }
+                return
+            }
             DispatchQueue.main.async {
                 guard text == query.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
                 searchResults = (resp?.mapItems ?? []).prefix(12).map { item in
@@ -8191,7 +8223,7 @@ struct MP7: View {
     func searchAddPlaces() {
         let text = addQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { addResults = []; return }
-        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = region
+        let req = MKLocalSearch.Request(); req.naturalLanguageQuery = text; req.region = searchRegion()
         MKLocalSearch(request: req).start { resp, _ in
             DispatchQueue.main.async {
                 guard text == addQuery.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
@@ -8320,7 +8352,7 @@ struct MP7: View {
         }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
-        request.region = region
+        request.region = searchRegion()
         MKLocalSearch(request: request).start { response, _ in
             DispatchQueue.main.async {
                 if let item = response?.mapItems.first {

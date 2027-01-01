@@ -159,7 +159,7 @@ manager.startUpdatingLocation();
 manager.startUpdatingHeading();
 if !sensorsStarted { sensorsStarted = true
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
-if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 60.0;
+if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 120.0;
 motion.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
 var yawHeading = -d.attitude.yaw * 180 / .pi + self.declination
 yawHeading = yawHeading.truncatingRemainder(dividingBy: 360)
