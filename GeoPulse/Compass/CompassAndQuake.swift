@@ -161,17 +161,8 @@ if !sensorsStarted { sensorsStarted = true
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
 if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 120.0;
 motion.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
-var yawHeading = -d.attitude.yaw * 180 / .pi + self.declination
-yawHeading = yawHeading.truncatingRemainder(dividingBy: 360)
-if yawHeading < 0 { yawHeading += 360 }
-var headingDiff = yawHeading - self.heading
-if headingDiff > 180 { headingDiff -= 360 }
-if headingDiff < -180 { headingDiff += 360 }
-if abs(headingDiff) > 0.3 {
-    self.heading = yawHeading
-    self.lastHeadingUpdate = Date()
-    self.pushIsland()
-}
+// Heading comes from CLHeading trueHeading (Apple compass value).
+// Device-motion yaw was offset by ~90 degrees and disagreed.
 let g = d.gravity;
 if abs(g.x - self.tiltX) > 0.0005 { self.tiltX = g.x }
 if abs(g.y - self.tiltY) > 0.0005 { self.tiltY = g.y }
@@ -550,6 +541,16 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         // restarts heading updates if valid readings stall.
         guard newHeading.headingAccuracy >= 0 else { return }
         trueHeading = newHeading.trueHeading; magneticHeading = newHeading.magneticHeading
+        let shownHeading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        if shownHeading >= 0 {
+            var headingDiff = shownHeading - heading
+            if headingDiff > 180 { headingDiff -= 360 }
+            if headingDiff < -180 { headingDiff += 360 }
+            if abs(headingDiff) > 0.3 {
+                heading = shownHeading
+                lastHeadingUpdate = Date()
+            }
+        }
         if newHeading.trueHeading >= 0 {
             declination = newHeading.trueHeading - newHeading.magneticHeading
         }
