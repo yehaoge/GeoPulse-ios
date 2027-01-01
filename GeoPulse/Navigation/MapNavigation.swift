@@ -2394,13 +2394,19 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func speak(_ text: String) {
-        guard voiceOn, !text.isEmpty, (UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty else { return }
+        // Only stay quiet while a quake countdown is actually
+        // running. A stale quake.island text left over after a
+        // simulation must not mute navigation forever.
+        let quakeActive = !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty
+            && UserDefaults.standard.double(forKey: "quake.end") > Date().timeIntervalSince1970 - 60
+        guard voiceOn, !text.isEmpty, !quakeActive else { return }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = navigationFemaleVoice()
         utterance.pitchMultiplier = 1.05
         utterance.rate = 0.5
+        utterance.volume = 1
         synthesizer.speak(utterance)
     }
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {

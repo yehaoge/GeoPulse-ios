@@ -75,7 +75,7 @@ struct CarPlayQuakeView: View {
     }
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 30))
                     .foregroundColor(.yellow)
@@ -166,27 +166,27 @@ struct CarPlayNavView: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(spacing: 2) {
                 Image(systemName: state.navIcon)
-                    .font(.system(size: 36, weight: .bold))
+                    .font(.system(size: 30, weight: .bold))
                     .foregroundColor(.green)
                 Text(isCruise ? "巡航" : "导航")
                     .font(.system(size: 11))
                     .foregroundColor(.white)
             }
-            .frame(width: 52)
+            .frame(width: 44)
             VStack(alignment: .center, spacing: 1) {
                 Text(turnText)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(state.navInstruction)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.7)
                 Text("\(state.navArrival) · \(state.navRemaining)")
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -203,22 +203,22 @@ struct CarPlayNavView: View {
             .frame(maxWidth: .infinity)
             VStack(spacing: 1) {
                 Image(systemName: "location.north.fill")
-                    .font(.system(size: 28))
+                    .font(.system(size: 24))
                     .foregroundColor(.blue)
                     .rotationEffect(.degrees(state.heading))
                     .animation(.linear(duration: 0.5), value: state.heading)
                 Text("\(state.direction) \(Int(state.heading))°")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text("速度 \(Int(max(0, state.navSpeed).rounded())) km/h")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.green)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .frame(width: 92)
+            .frame(width: 78)
         }
         .frame(maxWidth: .infinity)
     }
