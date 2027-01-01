@@ -539,8 +539,8 @@ final class RouteChevronRenderer: MKOverlayRenderer {
         context.setLineJoin(.round)
         context.beginPath()
         context.move(to: point(for: routePoints[0]))
-        for point in routePoints.dropFirst() {
-            context.addLine(to: point(for: point))
+        for routePoint in routePoints.dropFirst() {
+            context.addLine(to: point(for: routePoint))
         }
         context.strokePath()
         // 再沿路线每 64 个屏幕点画一个白色箭头。
