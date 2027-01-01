@@ -219,7 +219,16 @@ final class QuakeSound { static let shared = QuakeSound(); var player: AVAudioPl
         beepPlayer?.currentTime = 0
         beepPlayer?.play()
     }
-    func stop() { UserDefaults.standard.removeObject(forKey: "track.live"); player?.stop(); player = nil } }
+    func stop() {
+        UserDefaults.standard.removeObject(forKey: "track.live")
+        player?.volume = 0
+        beepPlayer?.volume = 0
+        player?.stop()
+        beepPlayer?.stop()
+        player = nil
+        beepPlayer = nil
+    }
+}
 struct MapPin: Identifiable { let id = UUID(); let coordinate: CLLocationCoordinate2D }
 final class ShelterAnnotation: MKPointAnnotation {}
 final class TrackCasingPolyline: MKPolyline {}
@@ -7807,10 +7816,12 @@ struct MP7: View {
                                                         selected: gaodeChoice == idx
                                                     ) {
                                                         gaodeChoice = idx
+                                                        routeChoice = -1
+                                                        route = nil
                                                     }
                                                 }
                                             }
-                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { routeChoice = idx; route = r; routeText = routeSummary(r); zoomToRoute(r) } } }
+                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { gaodeChoice = -1; routeChoice = idx; route = r; routeText = routeSummary(r); zoomToRoute(r) } } }
                                             PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
                                         }
                                         .padding(16)
@@ -8626,7 +8637,7 @@ struct MP7: View {
             openPlace(item, moveMap: false); markedDetail = true; sheetLevel = 0
         }
     }
-    func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = []; routeDestination = nil }
+    func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = []; routeDestination = nil; gaodeOptions = []; gaodeChoice = -1; gaodeRouteInfo = "" }
     func locateMe() {
         if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; showHistory = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
         if let loc = locationManager.location {

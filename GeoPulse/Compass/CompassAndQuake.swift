@@ -1052,8 +1052,8 @@ Text(lang.lang == .zh ? "地震避险要点：勿慌乱、先躲避、后撤离�
 Button { if MFMessageComposeViewController.canSendText() { showQuakeSMS = true } } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule());
 FlashlightSOSButton(lang: lang, flash: quakeFlash);
 Button { quakeFlash.stop();
-showQuakeAlert = false;
 QuakeSound.shared.stop();
+showQuakeAlert = false;
 UNUserNotificationCenter.current().removeAllDeliveredNotifications();
 UNUserNotificationCenter.current().removeAllPendingNotificationRequests();
 UserDefaults.standard.removeObject(forKey: "quake.arrivedNotified");
@@ -1922,9 +1922,9 @@ struct QuakeAlertPage: View {
                 Button { showSMS = true } label: { Text(lang.lang == .zh ? "发送短信给家人" : "Text family").frame(width:280,height:56).contentShape(Capsule()) }.buttonStyle(.plain).font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: 280, height: 56).background(Capsule().fill(Color.green)).contentShape(Capsule())
                 FlashlightSOSButton(lang: lang, flash: flash)
                 Button {
+                    QuakeSound.shared.stop()
                     flash.stop()
                     showAlert = false
-                    QuakeSound.shared.stop()
                     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                     UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
                     UserDefaults.standard.set("", forKey: "quake.island")
