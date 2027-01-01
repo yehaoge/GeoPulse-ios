@@ -4167,9 +4167,6 @@ struct MP7: View {
                     }
                     : [],
                 tripPreview: tripPreview,
-                gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
-                    ? gaodeOptions[gaodeChoice].1
-                    : [],
                 navigating: navManager.navigating,
                 navHeading: navManager.navigating
                     ? (navManager.headingDegrees / 5).rounded() * 5
@@ -4189,6 +4186,9 @@ struct MP7: View {
                 roadName: navManager.currentRoadName,
                 alternateRoutes: navManager.navigating
                     ? navManager.alternateRoutes
+                    : [],
+                gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
+                    ? gaodeOptions[gaodeChoice].1
                     : []
             )
             .onChange(of: trackRecorder.elapsed) { _ in
