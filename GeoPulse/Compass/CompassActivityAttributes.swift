@@ -56,6 +56,10 @@ struct CompassAttributes: ActivityAttributes {
         var mileSpeed: Bool = false
         var navSpeed: Double = 0
         var navIcon: String = "arrow.up"
+        var navCameraText: String = ""
+        var navSpeedLimitText: String = ""
+        var navCameraIsLight: Bool = false
+        var navOverspeeding: Bool = false
     }
 }
 #endif

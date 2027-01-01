@@ -501,7 +501,114 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 }
 final class RouteCasingPolyline: MKPolyline {}
-final class NavigationRoutePolyline: MKPolyline {}
+final class AlternateRoutePolyline: MKPolyline {}
+final class NavigationRoutePolyline: MKPolyline {
+    // 导航中为 true：绿线加白色方向箭头，和高德一样；
+    // 路线预览和轨迹预览保持蓝线不加箭头。
+    var showChevrons = false
+}
+
+// 导航路线渲染：绿色路线，上面每隔一段画一个白色箭头
+// 指向行驶方向。箭头间距按屏幕点算，缩放时疏密不变。
+final class RouteChevronRenderer: MKOverlayRenderer {
+    private let routePoints: [MKMapPoint]
+
+    init(polyline: MKPolyline) {
+        var points: [MKMapPoint] = []
+        points.reserveCapacity(polyline.pointCount)
+        for i in 0..<polyline.pointCount {
+            points.append(polyline.points()[i])
+        }
+        routePoints = points
+        super.init(overlay: polyline)
+    }
+
+    override func draw(
+        _ mapRect: MKMapRect,
+        zoomScale: MKZoomScale,
+        in context: CGContext
+    ) {
+        guard routePoints.count > 1, zoomScale > 0 else { return }
+        let unit = 1.0 / Double(zoomScale)
+        // 先画绿色路线本体。
+        context.setStrokeColor(
+            UIColor(red: 0.0, green: 0.65, blue: 0.32, alpha: 1).cgColor
+        )
+        context.setLineWidth(CGFloat(10 * unit))
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.beginPath()
+        context.move(to: point(for: routePoints[0]))
+        for point in routePoints.dropFirst() {
+            context.addLine(to: point(for: point))
+        }
+        context.strokePath()
+        // 再沿路线每 64 个屏幕点画一个白色箭头。
+        // 从路线起点累计距离，保证各瓦片之间箭头位置一致不跳。
+        let spacing = 64 * unit
+        let visibleRect = mapRect.insetBy(
+            dx: CGFloat(-40 * unit),
+            dy: CGFloat(-40 * unit)
+        )
+        context.setStrokeColor(UIColor.white.cgColor)
+        context.setLineWidth(CGFloat(3 * unit))
+        var nextMark = spacing / 2
+        var travelled = 0.0
+        for i in 1..<routePoints.count {
+            let a = routePoints[i - 1]
+            let b = routePoints[i]
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let length = (dx * dx + dy * dy).squareRoot()
+            if length <= 0 { continue }
+            while nextMark <= travelled + length {
+                let t = (nextMark - travelled) / length
+                let center = MKMapPoint(
+                    x: a.x + dx * t,
+                    y: a.y + dy * t
+                )
+                if visibleRect.contains(center) {
+                    drawChevron(
+                        center: center,
+                        dx: dx / length,
+                        dy: dy / length,
+                        unit: unit,
+                        in: context
+                    )
+                }
+                nextMark += spacing
+            }
+            travelled += length
+        }
+    }
+
+    private func drawChevron(
+        center: MKMapPoint,
+        dx: Double,
+        dy: Double,
+        unit: Double,
+        in context: CGContext
+    ) {
+        // 箭头尖朝行驶方向，两翼在后方左右。
+        let tip = MKMapPoint(
+            x: center.x + dx * 5 * unit,
+            y: center.y + dy * 5 * unit
+        )
+        let left = MKMapPoint(
+            x: center.x - dx * 3 * unit - dy * 5 * unit,
+            y: center.y - dy * 3 * unit + dx * 5 * unit
+        )
+        let right = MKMapPoint(
+            x: center.x - dx * 3 * unit + dy * 5 * unit,
+            y: center.y - dy * 3 * unit - dx * 5 * unit
+        )
+        context.beginPath()
+        context.move(to: point(for: left))
+        context.addLine(to: point(for: tip))
+        context.addLine(to: point(for: right))
+        context.strokePath()
+    }
+}
 func gcj02Coordinate(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
     let lat = coordinate.latitude, lon = coordinate.longitude
     if lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271 { return coordinate }
@@ -538,6 +645,13 @@ func gcj02Location(_ location: CLLocation) -> CLLocation {
 final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = MN7()
     @Published var navigating = false
+    // 驾车巡航：没有目的地，地图车头向上跟随，
+    // 电子狗按行驶方向报前方摄像头，统计巡航里程和时间。
+    // cruising 时 navigating 也为 true，复用导航的
+    // 隐藏菜单、地图跟随和灵动岛/锁屏推送。
+    @Published var cruising = false
+    @Published var cruiseDistance = 0.0
+    @Published var cruiseElapsed = 0
     @Published var arrived = false
     @Published var route: MKRoute?
     @Published var instruction = ""
@@ -551,9 +665,27 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var cameraText = ""
     @Published var cameraPoints: [(Double, Double, String)] = []
     @Published var speedLimitText = ""
+    // 电子狗：当前横幅是红绿灯还是测速摄像头，
+    // 以及当前速度是否已超过前方限速（横幅变红）。
+    @Published var cameraAlertIsLight = false
+    @Published var isOverspeeding = false
     @Published var weatherText = ""
     @Published var gpsText = ""
     @Published var laneManeuver: LaneGuidanceManeuver?
+    // 路口方向引导箭头：下一个转弯点坐标和方向
+    // （0 直行、1 左转、2 右转、3 掉头），地图上画大箭头。
+    @Published var nextTurnCoordinate: CLLocationCoordinate2D?
+    @Published var nextTurnKind = 0
+    // 当前道路名称（从导航指令里解析，解析不到为空不显示）。
+    @Published var currentRoadName = ""
+    // 备选路线，导航中淡绿显示在主路线下面。
+    @Published var alternateRoutes: [MKRoute] = []
+    // 路况显示条：每段 0 通畅（绿）、1 缓慢（黄）、2 拥堵（红），
+    // 顺序从当前位置往目的地，界面上目的地在上、当前位置箭头在下。
+    @Published var trafficBarLevels: [Int] = []
+    private var trafficBarSegmentEnds: [Double] = []
+    private var trafficBarLastCheck = Date.distantPast
+    private var trafficBarGeneration = 0
     private let laneManager = LaneGuidanceManager()
     private var laneTask: Task<Void, Never>?
     private var laneLoadNeeded = false
@@ -562,7 +694,12 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var routeWeatherAlertedCities: Set<String> = []
     private var cameras: [(Double, Double, String)] = []
     private var cameraFetchAt = Date.distantPast
+    private var cameraFetchCenter: CLLocation?
     private var cameraAlerted: Set<String> = []
+    // 电子狗按路线判断：已走距离和离路线距离，
+    // 每个定位点更新一次，下一拍判断前方摄像头。
+    private var routeTravelledDistance = -1.0
+    private var routeMatchedDistance = Double.greatestFiniteMagnitude
     private var lastOverspeed = Date.distantPast
     @Published var voiceOn = UserDefaults.standard.object(forKey: "mapNavigationVoice") == nil ? true : UserDefaults.standard.bool(forKey: "mapNavigationVoice")
     // 导航语音语言：mandarin 普通话（Lilian 优先），
@@ -596,7 +733,11 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var routeCoordinates: [CLLocationCoordinate2D] = []
     private var routeCumulative: [Double] = []
     private var lastIslandPush = Date.distantPast
+    private var cruiseStartedAt: Date?
+    private var lastCruiseLocation: CLLocation?
+    private var cruiseTimer: Timer?
     var islandIcon: String {
+        if cruising { return "car.fill" }
         if arrived { return "checkmark.circle.fill" }
         if instruction.contains("左") || instruction.lowercased().contains("left") { return "arrow.turn.up.left" }
         if instruction.contains("右") || instruction.lowercased().contains("right") { return "arrow.turn.up.right" }
@@ -604,17 +745,48 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         return "arrow.up"
     }
     var islandTurnText: String {
+        if cruising {
+            return "\(Int(currentSpeedKmh.rounded())) km/h"
+        }
         if arrived { return zh ? "已到达" : "Arrived" }
         if distanceToTurn >= 1000 { return String(format: zh ? "%.1f 公里" : "%.1f km", distanceToTurn / 1000) }
         return String(format: zh ? "%.0f 米" : "%.0f m", max(0, distanceToTurn))
     }
     var islandRemainingText: String {
+        if cruising {
+            let km = cruiseDistance / 1000
+            if km >= 1 {
+                return zh
+                    ? String(format: "已巡航 %.1f 公里", km)
+                    : String(format: "Cruised %.1f km", km)
+            }
+            return zh
+                ? "已巡航 \(Int(cruiseDistance)) 米"
+                : "Cruised \(Int(cruiseDistance)) m"
+        }
         let km = remainingDistance / 1000
         let mins = max(0, Int((remainingTime / 60).rounded()))
         let dist = km >= 1 ? String(format: zh ? "%.1f 公里" : "%.1f km", km) : String(format: zh ? "%.0f 米" : "%.0f m", remainingDistance)
         return zh ? "\(dist) · \(mins) 分钟" : "\(dist) · \(mins) min"
     }
+    var cruiseTimeText: String {
+        let hours = cruiseElapsed / 3600
+        let minutes = (cruiseElapsed % 3600) / 60
+        let seconds = cruiseElapsed % 60
+        if hours > 0 {
+            return String(
+                format: "%d:%02d:%02d",
+                hours,
+                minutes,
+                seconds
+            )
+        }
+        return String(format: "%d:%02d", minutes, seconds)
+    }
     var islandArrivalText: String {
+        if cruising {
+            return (zh ? "巡航 " : "Cruise ") + cruiseTimeText
+        }
         let f = DateFormatter(); f.locale = Locale(identifier: zh ? "zh_CN" : "en_US"); f.dateFormat = "HH:mm"
         return (zh ? "到达 " : "Arrive ") + f.string(from: Date().addingTimeInterval(remainingTime))
     }
@@ -723,12 +895,28 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         self.destinationName = name
         self.transport = transport
         self.zh = zh
+        cruising = false
+        cruiseTimer?.invalidate()
+        cruiseTimer = nil
+        cruiseStartedAt = nil
+        lastCruiseLocation = nil
         arrived = false
         errorText = ""
         weatherText = ""
         routeWeatherLastCheck = Date.distantPast
         routeWeatherGeneration += 1
         routeWeatherAlertedCities = []
+        trafficBarLevels = []
+        trafficBarSegmentEnds = []
+        trafficBarLastCheck = Date.distantPast
+        trafficBarGeneration += 1
+        cameraText = ""
+        speedLimitText = ""
+        cameraAlertIsLight = false
+        isOverspeeding = false
+        cameraAlerted = []
+        routeTravelledDistance = -1
+        routeMatchedDistance = Double.greatestFiniteMagnitude
         currentSpeedKmh = CM7.shared.speedKmh
         headingDegrees = CM7.shared.heading
         navigating = true
@@ -746,6 +934,9 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         routeCumulative = []
         steps = []
         stepIndex = 0
+        nextTurnCoordinate = nil
+        currentRoadName = ""
+        alternateRoutes = []
         resetAdvanceAnnouncements()
         awaitingStartFix = false
         clearLaneGuidance()
@@ -782,6 +973,84 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
     }
+    // 开始驾车巡航：不设目的地、不规划路线，
+    // 地图车头向上跟随，电子狗报前方摄像头，
+    // 底部统计已巡航里程、时间和平均速度。
+    func startCruise(zh: Bool) {
+        self.zh = zh
+        transport = 0
+        destination = nil
+        destinationName = ""
+        cruising = true
+        arrived = false
+        errorText = ""
+        weatherText = ""
+        routeWeatherGeneration += 1
+        trafficBarLevels = []
+        trafficBarSegmentEnds = []
+        trafficBarGeneration += 1
+        cameraText = ""
+        speedLimitText = ""
+        cameraAlertIsLight = false
+        isOverspeeding = false
+        cameraAlerted = []
+        routeTravelledDistance = -1
+        routeMatchedDistance = Double.greatestFiniteMagnitude
+        currentSpeedKmh = CM7.shared.speedKmh
+        headingDegrees = CM7.shared.heading
+        cruiseDistance = 0
+        cruiseElapsed = 0
+        cruiseStartedAt = Date()
+        lastCruiseLocation = nil
+        navigating = true
+        calculating = false
+        calculateGeneration += 1
+        awaitingStartFix = false
+        tripPoints = []
+        tripDistance = 0
+        tripPlannedDistance = 0
+        route = nil
+        routeCoordinates = []
+        routeCumulative = []
+        steps = []
+        stepIndex = 0
+        distanceToTurn = 0
+        remainingDistance = 0
+        remainingTime = 0
+        nextTurnCoordinate = nil
+        currentRoadName = ""
+        alternateRoutes = []
+        resetAdvanceAnnouncements()
+        clearLaneGuidance()
+        instruction = zh ? "驾车巡航" : "Driving cruise"
+        manager.activityType = .automotiveNavigation
+        manager.requestAlwaysAuthorization()
+        manager.startUpdatingLocation()
+        manager.startUpdatingHeading()
+        cruiseTimer?.invalidate()
+        cruiseTimer = Timer.scheduledTimer(
+            withTimeInterval: 1,
+            repeats: true
+        ) { [weak self] _ in
+            guard let self = self, self.cruising else {
+                return
+            }
+            if let startedAt = self.cruiseStartedAt {
+                self.cruiseElapsed = max(
+                    0,
+                    Int(Date().timeIntervalSince(startedAt))
+                )
+            }
+            // 停下后定位不再更新，速度不要停在旧数值。
+            if let last = self.lastCruiseLocation,
+               Date().timeIntervalSince(last.timestamp) > 6 {
+                self.currentSpeedKmh = 0
+            }
+            self.pushNavIsland()
+        }
+        pushNavIsland(force: true)
+        speak(zh ? "开始驾车巡航" : "Driving cruise started")
+    }
     private func saveTripRecord() {
         guard tripPoints.count >= 2, tripDistance >= 50 else { return }
         let duration = max(0, Int(Date().timeIntervalSince1970 - tripStartedAt))
@@ -803,13 +1072,26 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     func stop() {
         calculating = false
         calculateGeneration += 1
-        saveTripRecord()
+        // 巡航没有目的地，不存进导航记录。
+        if !cruising {
+            saveTripRecord()
+        }
+        cruising = false
+        cruiseTimer?.invalidate()
+        cruiseTimer = nil
+        cruiseStartedAt = nil
+        lastCruiseLocation = nil
+        cruiseDistance = 0
+        cruiseElapsed = 0
         awaitingStartFix = false
         navigating = false
         arrived = false
         route = nil
         steps = []
         stepIndex = 0
+        nextTurnCoordinate = nil
+        currentRoadName = ""
+        alternateRoutes = []
         resetAdvanceAnnouncements()
         instruction = ""
         distanceToTurn = 0
@@ -819,6 +1101,19 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         errorText = ""
         weatherText = ""
         routeWeatherGeneration += 1
+        trafficBarLevels = []
+        trafficBarSegmentEnds = []
+        trafficBarGeneration += 1
+        cameraText = ""
+        speedLimitText = ""
+        cameraAlertIsLight = false
+        isOverspeeding = false
+        cameraAlerted = []
+        cameraPoints = []
+        cameras = []
+        cameraFetchCenter = nil
+        routeTravelledDistance = -1
+        routeMatchedDistance = Double.greatestFiniteMagnitude
         clearLaneGuidance()
         manager.stopUpdatingLocation()
         synthesizer.stopSpeaking(at: .immediate)
@@ -849,9 +1144,14 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             )
         }
     }
-    private func applyRoute(_ newRoute: MKRoute, announce: Bool) {
+    private func applyRoute(
+        _ newRoute: MKRoute,
+        announce: Bool,
+        alternates: [MKRoute] = []
+    ) {
         calculateRetries = 0
         route = newRoute
+        alternateRoutes = alternates
         steps = newRoute.steps.filter { !$0.instructions.isEmpty }
         stepIndex = 0
         resetAdvanceAnnouncements()
@@ -864,9 +1164,17 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         instruction = steps.first?.instructions
             ?? (zh ? "沿路线前进" : "Follow the route")
         distanceToTurn = steps.first?.distance ?? newRoute.distance
+        updateNextTurnInfo()
         prepareRouteCoordinates(newRoute)
+        trafficBarLevels = []
+        trafficBarSegmentEnds = []
+        trafficBarLastCheck = Date.distantPast
+        trafficBarGeneration += 1
+        routeTravelledDistance = -1
+        routeMatchedDistance = Double.greatestFiniteMagnitude
         pushNavIsland(force: true)
         checkRouteWeatherIfNeeded()
+        checkTrafficBarIfNeeded()
         if announce {
             speak((zh ? "开始导航，" : "Starting navigation. ") + instruction)
         }
@@ -894,14 +1202,21 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: gcj02Coordinate(current.coordinate)))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
         request.transportType = transport == 0 ? .automobile : .walking
-        if transport != 0 { request.requestsAlternateRoutes = false }
-        request.requestsAlternateRoutes = false
+        // 驾车要备选路线，导航中淡绿显示；步行不要。
+        request.requestsAlternateRoutes = transport == 0
         MKDirections(request: request).calculate { [weak self] response, _ in
             DispatchQueue.main.async {
                 guard let self = self, self.calculateGeneration == generation else { return }
                 self.calculating = false
                 if let newRoute = response?.routes.first {
-                    self.applyRoute(newRoute, announce: announce)
+                    let alternates = Array(
+                        (response?.routes ?? []).dropFirst()
+                    )
+                    self.applyRoute(
+                        newRoute,
+                        announce: announce,
+                        alternates: alternates
+                    )
                 } else if self.calculateRetries < 2 {
                     self.calculateRetries += 1
                     self.instruction = self.zh ? "正在重新规划路线…" : "Replanning route…"
@@ -941,6 +1256,68 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard let last = coordinates.last else { return nil }
         return CLLocation(latitude: last.latitude, longitude: last.longitude)
     }
+    // 更新路口引导箭头和道路名称，路线或步骤变化时调用。
+    private func updateNextTurnInfo() {
+        if steps.indices.contains(stepIndex),
+           let end = stepEnd(steps[stepIndex]) {
+            nextTurnCoordinate = end.coordinate
+        } else {
+            nextTurnCoordinate = nil
+        }
+        let text = instruction
+        let lower = text.lowercased()
+        if text.contains("掉头") || lower.contains("u-turn") {
+            nextTurnKind = 3
+        } else if text.contains("左") || lower.contains("left") {
+            nextTurnKind = 1
+        } else if text.contains("右") || lower.contains("right") {
+            nextTurnKind = 2
+        } else {
+            nextTurnKind = 0
+        }
+        currentRoadName = Self.roadName(from: text)
+    }
+
+    // 从指令里解析路名，如“朝北四环方向”“沿长安街行驶”。
+    // 苹果步骤没有单独的路名字段，解析不到就不显示，不编造。
+    private static func roadName(from instruction: String) -> String {
+        let patterns = [
+            "朝(.+?)方向",
+            "沿(.+?)(?:行驶|前进|直行)",
+            "进入(.+?)(?:，|。|$)",
+            "onto (.+?)(?:,|$)"
+        ]
+        let generic: Set<String> = [
+            "东", "南", "西", "北",
+            "东北", "东南", "西北", "西南", "左", "右"
+        ]
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(
+                pattern: pattern
+            ) else { continue }
+            let range = NSRange(
+                instruction.startIndex...,
+                in: instruction
+            )
+            guard let match = regex.firstMatch(
+                in: instruction,
+                range: range
+            ), match.numberOfRanges > 1,
+               let nameRange = Range(
+                   match.range(at: 1),
+                   in: instruction
+               ) else { continue }
+            let name = String(instruction[nameRange])
+                .trimmingCharacters(in: .whitespaces)
+            if name.count >= 2, name.count <= 12,
+               !generic.contains(name),
+               !name.contains("公里"), !name.contains("米") {
+                return name
+            }
+        }
+        return ""
+    }
+
     private func resetAdvanceAnnouncements() {
         advanceStepIndex = -1
         announcedAdvanceThresholds = []
@@ -999,7 +1376,127 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func stopSpeakingForQuake() { synthesizer.stopSpeaking(at: .immediate) }
-    func resumeSpeakingAfterQuake() { if navigating, !instruction.isEmpty { speak(instruction) } }
+    func resumeSpeakingAfterQuake() { if navigating, !cruising, !instruction.isEmpty { speak(instruction) } }
+
+    // MARK: - 路况显示条
+    // 苹果地图不提供分段路况数据，路况图层只能画在地图上读不出来。
+    // 这里把剩余路线分成最多 8 段，逐段用苹果预计到达时间估算
+    // 平均速度上色：>=30 km/h 绿、15-30 黄、<15 红。
+    // 是估算值，和高德的实时分段路况不完全一样；查不到就不显示，
+    // 不编造。每 3 分钟复查一次，请求逐段顺序发，避免被限流。
+    private func checkTrafficBarIfNeeded() {
+        guard navigating,
+              !arrived,
+              transport == 0,
+              !routeCoordinates.isEmpty,
+              remainingDistance > 800 else {
+            return
+        }
+        guard Date().timeIntervalSince(trafficBarLastCheck) > 180
+        else {
+            return
+        }
+        trafficBarLastCheck = Date()
+        trafficBarGeneration += 1
+        let generation = trafficBarGeneration
+        let total = routeCumulative.last ?? route?.distance ?? 0
+        guard total > 0 else { return }
+        let travelled = max(0, total - remainingDistance)
+        let segmentCount = min(
+            8,
+            max(2, Int(remainingDistance / 3000))
+        )
+        let segmentLength = remainingDistance / Double(segmentCount)
+        var points: [CLLocationCoordinate2D] = []
+        var ends: [Double] = []
+        for index in 0...segmentCount {
+            let target = travelled + segmentLength * Double(index)
+            let pointIndex = routeCumulative.firstIndex(
+                where: { $0 >= target }
+            ) ?? routeCoordinates.count - 1
+            points.append(routeCoordinates[pointIndex])
+            if index > 0 {
+                ends.append(target)
+            }
+        }
+        fetchTrafficBarSegment(
+            points,
+            ends: ends,
+            index: 0,
+            levels: [],
+            generation: generation
+        )
+    }
+
+    private func fetchTrafficBarSegment(
+        _ points: [CLLocationCoordinate2D],
+        ends: [Double],
+        index: Int,
+        levels: [Int],
+        generation: Int
+    ) {
+        guard navigating,
+              trafficBarGeneration == generation else {
+            return
+        }
+        guard index + 1 < points.count else {
+            trafficBarLevels = levels
+            trafficBarSegmentEnds = ends
+            return
+        }
+        let request = MKDirections.Request()
+        request.source = MKMapItem(
+            placemark: MKPlacemark(coordinate: points[index])
+        )
+        request.destination = MKMapItem(
+            placemark: MKPlacemark(coordinate: points[index + 1])
+        )
+        request.transportType = .automobile
+        request.departureDate = Date()
+        MKDirections(request: request).calculateETA {
+            [weak self] response, _ in
+            DispatchQueue.main.async {
+                guard let self = self,
+                      self.navigating,
+                      self.trafficBarGeneration == generation else {
+                    return
+                }
+                guard let response = response,
+                      response.expectedTravelTime > 0,
+                      response.distance > 0 else {
+                    // 查不到就保留旧显示条，下个周期再试，不编造。
+                    return
+                }
+                let speedKmh = response.distance
+                    / response.expectedTravelTime * 3.6
+                let level: Int
+                if speedKmh >= 30 {
+                    level = 0
+                } else if speedKmh >= 15 {
+                    level = 1
+                } else {
+                    level = 2
+                }
+                self.fetchTrafficBarSegment(
+                    points,
+                    ends: ends,
+                    index: index + 1,
+                    levels: levels + [level],
+                    generation: generation
+                )
+            }
+        }
+    }
+
+    // 走过一段就把显示条最下面那段去掉，箭头始终代表当前位置。
+    private func trimTrafficBar(travelled: Double) {
+        while let firstEnd = trafficBarSegmentEnds.first,
+              firstEnd <= travelled,
+              !trafficBarLevels.isEmpty {
+            trafficBarSegmentEnds.removeFirst()
+            trafficBarLevels.removeFirst()
+        }
+    }
 
     // MARK: - 沿途经过城市天气提醒
     // 按路线距离采样经过的城市，逐个反查城市名再查当前天气。
@@ -1286,35 +1783,401 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             self.speak(speech)
         }
     }
-    private func checkCameras(_ raw: CLLocation) { gpsText = raw.horizontalAccuracy < 0 ? (zh ? "手机卫星信号弱" : "GPS weak") : (raw.horizontalAccuracy <= 10 ? (zh ? "卫星信号强" : "GPS strong") : (raw.horizontalAccuracy <= 30 ? (zh ? "卫星信号中" : "GPS medium") : (zh ? "手机卫星信号弱" : "GPS weak")))
-        if Date().timeIntervalSince(cameraFetchAt) > 120 {
-            cameraFetchAt = Date()
-            let q = "[out:json][timeout:15];(node[\"highway\"=\"speed_camera\"];node[\"highway\"=\"traffic_signals\"];node[\"amenity\"=\"parking\"];node[\"highway\"=\"services\"];)(around:8000,\(raw.coordinate.latitude),\(raw.coordinate.longitude));out body 200;"
-            var req = URLRequest(url: URL(string: NCVault.s(0))!)
-            req.httpMethod = "POST"; req.httpBody = ("data=" + q).data(using: .utf8); req.timeoutInterval = 20
-            URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-                guard let self = self, let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let els = obj["elements"] as? [[String: Any]] else { return }
-                let list: [(Double, Double, String)] = els.compactMap { e in
-                    guard let la = e["lat"] as? Double, let lo = e["lon"] as? Double else { return nil }
-                    let tags = e["tags"] as? [String: Any]
-                    let hw = tags?["highway"] as? String; let am = tags?["amenity"] as? String; return (la, lo, hw == "traffic_signals" ? "light" : (am == "parking" ? "parking" : (hw == "services" ? "services" : (tags?["maxspeed"] as? String ?? ""))))
-                }
-                DispatchQueue.main.async { self.cameras = list; self.cameraPoints = list }
-            }.resume()
+    // MARK: - 电子狗（测速摄像头 / 红绿灯 / 限速 / 超速）
+    // 数据来自 OpenStreetMap 公开数据（Overpass），免费、无密钥，
+    // 但国内覆盖不全、可能过期，不能和高德电子狗比完整。
+    // 只报路线前方 1000 米内、离路线不超过 60 米的摄像头，
+    // 身后、旁边路、停车场、服务区都不报；500 米和 200 米
+    // 各提醒一次。步行导航不启用。
+    private func parseSpeedLimit(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        let digits = trimmed.prefix {
+            $0.isNumber || $0 == "."
         }
-        var nearest: (Double, String)? = nil
-        for c in cameras {
-            let d = raw.distance(from: CLLocation(latitude: c.0, longitude: c.1))
-            if c.2 != "parking" && c.2 != "services" && d < 600 && (nearest == nil || d < nearest!.0) { nearest = (d, c.2) }
-            let key = "\(c.0),\(c.1)"
-            if c.2 != "light" && d < 550 && d > 80 && !cameraAlerted.contains(key) {
-                cameraAlerted.insert(key)
-                speak(zh ? "前方测速摄像头，请减速" : "Speed camera ahead, slow down")
+        guard let value = Double(digits), value > 0 else {
+            return nil
+        }
+        let kmh = trimmed.lowercased().contains("mph")
+            ? value * 1.60934
+            : value
+        guard kmh >= 5, kmh <= 130 else { return nil }
+        return kmh.rounded()
+    }
+
+    private func clearCameraDisplay() {
+        cameraText = ""
+        speedLimitText = ""
+        cameraAlertIsLight = false
+        isOverspeeding = false
+    }
+
+    private func fetchCamerasIfNeeded(_ raw: CLLocation) {
+        let movedFar: Bool
+        if let center = cameraFetchCenter {
+            movedFar = raw.distance(from: center) > 3000
+        } else {
+            movedFar = true
+        }
+        let stale = Date().timeIntervalSince(cameraFetchAt) > 180
+        guard movedFar || stale else { return }
+        cameraFetchAt = Date()
+        cameraFetchCenter = raw
+        let query = "[out:json][timeout:15];("
+            + "node[\"highway\"=\"speed_camera\"];"
+            + "node[\"highway\"=\"traffic_signals\"];"
+            + "node[\"amenity\"=\"parking\"];"
+            + "node[\"highway\"=\"services\"];"
+            + ")(around:10000,\(raw.coordinate.latitude),"
+            + "\(raw.coordinate.longitude));out body 300;"
+        guard let url = URL(string: NCVault.s(0)) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = ("data=" + query).data(using: .utf8)
+        request.timeoutInterval = 20
+        URLSession.shared.dataTask(with: request) {
+            [weak self] data, _, _ in
+            guard let self = self,
+                  let data = data,
+                  let object = try? JSONSerialization.jsonObject(
+                      with: data
+                  ) as? [String: Any],
+                  let elements = object["elements"]
+                      as? [[String: Any]] else {
+                return
             }
+            var seen: Set<String> = []
+            var list: [(Double, Double, String)] = []
+            for element in elements {
+                guard let latitude = element["lat"] as? Double,
+                      let longitude = element["lon"] as? Double
+                else {
+                    continue
+                }
+                let tags = element["tags"] as? [String: Any]
+                let highway = tags?["highway"] as? String
+                let amenity = tags?["amenity"] as? String
+                let kind: String
+                if highway == "traffic_signals" {
+                    kind = "light"
+                } else if amenity == "parking" {
+                    kind = "parking"
+                } else if highway == "services" {
+                    kind = "services"
+                } else if let limit = self.parseSpeedLimit(
+                    tags?["maxspeed"] as? String ?? ""
+                ) {
+                    kind = String(Int(limit))
+                } else {
+                    kind = ""
+                }
+                let key = "\(latitude),\(longitude),\(kind)"
+                guard !seen.contains(key) else { continue }
+                seen.insert(key)
+                list.append((latitude, longitude, kind))
+            }
+            DispatchQueue.main.async {
+                guard self.navigating else { return }
+                self.cameras = list
+                self.cameraPoints = list
+            }
+        }.resume()
+    }
+
+    private func updateGPSText(_ raw: CLLocation) {
+        if raw.horizontalAccuracy < 0 {
+            gpsText = zh ? "手机卫星信号弱" : "GPS weak"
+        } else if raw.horizontalAccuracy <= 10 {
+            gpsText = zh ? "卫星信号强" : "GPS strong"
+        } else if raw.horizontalAccuracy <= 30 {
+            gpsText = zh ? "卫星信号中" : "GPS medium"
+        } else {
+            gpsText = zh ? "手机卫星信号弱" : "GPS weak"
         }
-        speedLimitText = (nearest != nil && nearest!.1 != "light" && !nearest!.1.isEmpty) ? nearest!.1 : ""
-        if let lim = Double(speedLimitText), currentSpeedKmh > lim + 10, Date().timeIntervalSince(lastOverspeed) > 30 { lastOverspeed = Date(); speak(zh ? "您已超速，请减速" : "You are speeding, slow down") }
-        if let n = nearest { cameraText = n.1 == "light" ? (zh ? "前方 \(Int(n.0)) 米红绿灯" : "Traffic light \(Int(n.0)) m ahead") : (zh ? "前方 \(Int(n.0)) 米测速摄像头" : "Speed camera \(Int(n.0)) m ahead") + (n.1.isEmpty ? "" : (zh ? " · 限速 \(n.1)" : " · limit \(n.1)")) } else { cameraText = "" }
+    }
+
+    // 摄像头 500 米、200 米各语音提醒一次；
+    // 刚查到时已经很近，就只报实际距离那一次，
+    // 不补报 500 米。导航和巡航共用。
+    private func announceCameraIfNeeded(
+        key: String,
+        ahead: Double,
+        limit: Double?
+    ) {
+        let stage: Int?
+        if ahead <= 220 {
+            stage = 200
+        } else if ahead <= 550 {
+            stage = 500
+        } else {
+            stage = nil
+        }
+        guard let stage = stage else { return }
+        let stageKey = key + "-\(stage)"
+        guard !cameraAlerted.contains(stageKey) else {
+            return
+        }
+        cameraAlerted.insert(stageKey)
+        if stage == 200 {
+            cameraAlerted.insert(key + "-500")
+        }
+        let distanceText = stage == 200
+            ? 200
+            : max(50, Int(ahead / 10) * 10)
+        var speech = zh
+            ? "前方\(distanceText)米测速摄像头"
+            : "Speed camera \(distanceText) meters ahead"
+        if let limit = limit {
+            speech += zh
+                ? "，限速\(Int(limit))"
+                : ", limit \(Int(limit))"
+        }
+        speech += zh ? "，请减速" : ". Slow down."
+        speak(speech)
+    }
+
+    // 电子狗横幅：优先测速摄像头，没有才显示红绿灯，
+    // 超速变红并语音提醒。导航和巡航共用。
+    private func updateCameraBanner(
+        nearestCamera: (ahead: Double, limit: Double?)?,
+        nearestLight: Double?
+    ) {
+        if let camera = nearestCamera {
+            cameraAlertIsLight = false
+            let distance = Int(camera.ahead.rounded())
+            if let limit = camera.limit {
+                speedLimitText = String(Int(limit))
+                isOverspeeding = currentSpeedKmh > limit
+                cameraText = zh
+                    ? "前方 \(distance) 米测速摄像头 · 限速 \(Int(limit))"
+                    : "Speed camera \(distance) m ahead · limit \(Int(limit))"
+                if currentSpeedKmh > limit + 10,
+                   Date().timeIntervalSince(lastOverspeed) > 30 {
+                    lastOverspeed = Date()
+                    speak(zh
+                        ? "您已超速，限速\(Int(limit))，请减速"
+                        : "You are speeding. Limit \(Int(limit)). Slow down.")
+                }
+            } else {
+                speedLimitText = ""
+                isOverspeeding = false
+                cameraText = zh
+                    ? "前方 \(distance) 米测速摄像头"
+                    : "Speed camera \(distance) m ahead"
+            }
+        } else if let light = nearestLight {
+            cameraAlertIsLight = true
+            speedLimitText = ""
+            isOverspeeding = false
+            let distance = Int(light.rounded())
+            cameraText = zh
+                ? "前方 \(distance) 米红绿灯"
+                : "Traffic light \(distance) m ahead"
+        } else {
+            clearCameraDisplay()
+        }
+    }
+
+    private func checkCameras(_ raw: CLLocation) {
+        updateGPSText(raw)
+        // 电子狗只在驾车导航用，步行不报摄像头。
+        guard transport == 0 else {
+            clearCameraDisplay()
+            if !cameraPoints.isEmpty {
+                cameraPoints = []
+                cameras = []
+            }
+            return
+        }
+        fetchCamerasIfNeeded(raw)
+        // 还没匹配上路线（刚开始导航或正在重规划）先不报，
+        // 避免把身后和旁边路的摄像头误报成前方。
+        guard !routeCoordinates.isEmpty,
+              routeTravelledDistance >= 0,
+              routeMatchedDistance <= 120 else {
+            clearCameraDisplay()
+            return
+        }
+        // 只看路线前方 1200 米这一段的路线点。
+        let windowStart = routeCumulative.firstIndex {
+            $0 >= routeTravelledDistance - 50
+        } ?? routeCoordinates.count - 1
+        let windowEnd = routeCumulative.firstIndex {
+            $0 > routeTravelledDistance + 1200
+        } ?? routeCoordinates.count - 1
+        guard windowStart <= windowEnd else {
+            clearCameraDisplay()
+            return
+        }
+        var nearestCamera: (ahead: Double, limit: Double?)?
+        var nearestLight: Double?
+        for camera in cameras {
+            let kind = camera.2
+            guard kind != "parking", kind != "services" else {
+                continue
+            }
+            let rawPoint = CLLocation(
+                latitude: camera.0,
+                longitude: camera.1
+            )
+            let straightDistance = raw.distance(from: rawPoint)
+            let key = "\(camera.0),\(camera.1)"
+            if straightDistance > 2000 {
+                cameraAlerted = cameraAlerted.filter {
+                    !$0.hasPrefix(key + "-")
+                }
+                continue
+            }
+            guard straightDistance < 1400 else { continue }
+            let mapCoordinate = gcj02Coordinate(rawPoint.coordinate)
+            let mapPoint = CLLocation(
+                latitude: mapCoordinate.latitude,
+                longitude: mapCoordinate.longitude
+            )
+            var bestIndex = windowStart
+            var bestLateral = Double.greatestFiniteMagnitude
+            for index in windowStart...windowEnd {
+                let routePoint = CLLocation(
+                    latitude: routeCoordinates[index].latitude,
+                    longitude: routeCoordinates[index].longitude
+                )
+                let lateral = mapPoint.distance(from: routePoint)
+                if lateral < bestLateral {
+                    bestLateral = lateral
+                    bestIndex = index
+                }
+            }
+            let ahead = routeCumulative[bestIndex]
+                - routeTravelledDistance
+            if ahead < -200 {
+                cameraAlerted = cameraAlerted.filter {
+                    !$0.hasPrefix(key + "-")
+                }
+                continue
+            }
+            let isLight = kind == "light"
+            let lateralLimit = isLight ? 80.0 : 60.0
+            guard ahead > 20,
+                  ahead <= 1000,
+                  bestLateral <= lateralLimit else {
+                continue
+            }
+            if isLight {
+                if nearestLight == nil || ahead < nearestLight! {
+                    nearestLight = ahead
+                }
+                continue
+            }
+            let limit = parseSpeedLimit(kind)
+            if nearestCamera == nil
+                || ahead < nearestCamera!.ahead {
+                nearestCamera = (ahead, limit)
+            }
+            announceCameraIfNeeded(
+                key: key,
+                ahead: ahead,
+                limit: limit
+            )
+        }
+        updateCameraBanner(
+            nearestCamera: nearestCamera,
+            nearestLight: nearestLight
+        )
+    }
+
+    // 巡航电子狗：没有路线，按行驶方向判断前方。
+    // 摄像头在前方 1000 米内、偏离行驶方向的横向
+    // 距离不超过 80 米才报；身后和旁边路不报。
+    // 没有路线数据，弯道和平行路可能不如导航准确。
+    private func checkCruiseCameras(_ raw: CLLocation) {
+        updateGPSText(raw)
+        fetchCamerasIfNeeded(raw)
+        // 行驶方向优先用 GPS course，静止或低速时
+        // course 不可靠，退回指南针方向。
+        let course = raw.course >= 0
+            && currentSpeedKmh >= 5
+            ? raw.course
+            : headingDegrees
+        var nearestCamera: (ahead: Double, limit: Double?)?
+        var nearestLight: Double?
+        for camera in cameras {
+            let kind = camera.2
+            guard kind != "parking", kind != "services" else {
+                continue
+            }
+            let point = CLLocation(
+                latitude: camera.0,
+                longitude: camera.1
+            )
+            let distance = raw.distance(from: point)
+            let key = "\(camera.0),\(camera.1)"
+            if distance > 2000 {
+                cameraAlerted = cameraAlerted.filter {
+                    !$0.hasPrefix(key + "-")
+                }
+                continue
+            }
+            guard distance >= 20, distance <= 1100 else {
+                continue
+            }
+            let bearing = bearingDegrees(
+                from: raw.coordinate,
+                to: point.coordinate
+            )
+            var difference = abs(bearing - course)
+            if difference > 180 {
+                difference = 360 - difference
+            }
+            guard difference <= 45 else { continue }
+            let radians = difference * Double.pi / 180
+            let ahead = distance * cos(radians)
+            let lateral = distance * sin(radians)
+            let isLight = kind == "light"
+            let lateralLimit = isLight ? 100.0 : 80.0
+            guard ahead > 20,
+                  ahead <= 1000,
+                  lateral <= lateralLimit else {
+                continue
+            }
+            if isLight {
+                if nearestLight == nil || ahead < nearestLight! {
+                    nearestLight = ahead
+                }
+                continue
+            }
+            let limit = parseSpeedLimit(kind)
+            if nearestCamera == nil
+                || ahead < nearestCamera!.ahead {
+                nearestCamera = (ahead, limit)
+            }
+            announceCameraIfNeeded(
+                key: key,
+                ahead: ahead,
+                limit: limit
+            )
+        }
+        updateCameraBanner(
+            nearestCamera: nearestCamera,
+            nearestLight: nearestLight
+        )
+    }
+
+    private func bearingDegrees(
+        from start: CLLocationCoordinate2D,
+        to end: CLLocationCoordinate2D
+    ) -> Double {
+        let startLatitude = start.latitude * Double.pi / 180
+        let endLatitude = end.latitude * Double.pi / 180
+        let longitudeDifference =
+            (end.longitude - start.longitude) * Double.pi / 180
+        let y = sin(longitudeDifference) * cos(endLatitude)
+        let x = cos(startLatitude) * sin(endLatitude)
+            - sin(startLatitude)
+            * cos(endLatitude)
+            * cos(longitudeDifference)
+        let bearing = atan2(y, x) * 180 / Double.pi
+        return bearing < 0 ? bearing + 360 : bearing
     }
     private func navigationFemaleVoice() -> AVSpeechSynthesisVoice? {
         let cantonese = zh && voiceLanguage == "cantonese"
@@ -1411,10 +2274,31 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         headingDegrees = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard navigating, let rawLocation = locations.last, rawLocation.horizontalAccuracy >= 0, rawLocation.horizontalAccuracy <= 65, let destination = destination else { return }
+        guard navigating, let rawLocation = locations.last, rawLocation.horizontalAccuracy >= 0, rawLocation.horizontalAccuracy <= 65 else { return }
         let location = gcj02Location(rawLocation)
-        checkCameras(rawLocation)
         currentSpeedKmh = location.speed >= 0 ? location.speed * 3.6 : 0
+        if cruising {
+            if let last = lastCruiseLocation {
+                let step = last.distance(from: rawLocation)
+                // 静止时 GPS 抖动不累计里程。
+                if step >= 5, step <= 1000,
+                   currentSpeedKmh >= 3 {
+                    cruiseDistance += step
+                }
+            }
+            lastCruiseLocation = rawLocation
+            if let startedAt = cruiseStartedAt {
+                cruiseElapsed = max(
+                    0,
+                    Int(Date().timeIntervalSince(startedAt))
+                )
+            }
+            checkCruiseCameras(rawLocation)
+            pushNavIsland()
+            return
+        }
+        guard let destination = destination else { return }
+        checkCameras(rawLocation)
         if currentSpeedKmh > tripMaxSpeedKmh && currentSpeedKmh <= 250 { tripMaxSpeedKmh = currentSpeedKmh }
         if tripStartName.isEmpty {
             tripStartName = zh ? "出发地" : "Start"
@@ -1447,11 +2331,22 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             saveTripRecord()
             arrived = true
             navigating = false
+            nextTurnCoordinate = nil
+            currentRoadName = ""
+            alternateRoutes = []
             instruction = zh ? "已到达目的地" : "You have arrived"
             distanceToTurn = 0
             remainingDistance = 0
             remainingTime = 0
             currentSpeedKmh = 0
+            trafficBarLevels = []
+            trafficBarSegmentEnds = []
+            trafficBarGeneration += 1
+            cameraText = ""
+            speedLimitText = ""
+            cameraAlertIsLight = false
+            isOverspeeding = false
+            routeTravelledDistance = -1
             clearLaneGuidance()
             manager.stopUpdatingLocation()
             manager.stopUpdatingHeading()
@@ -1469,11 +2364,16 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             if distance < nearestDistance { nearestDistance = distance; nearestIndex = i }
         }
         let total = routeCumulative.last ?? route.distance
+        routeTravelledDistance = routeCumulative[nearestIndex]
+        routeMatchedDistance = nearestDistance
         remainingDistance = max(0, total - routeCumulative[nearestIndex])
         remainingTime = route.distance > 0 ? route.expectedTravelTime * min(1, remainingDistance / route.distance) : 0
+        trimTrafficBar(travelled: routeCumulative[nearestIndex])
+        checkTrafficBarIfNeeded()
         while stepIndex + 1 < steps.count, let end = stepEnd(steps[stepIndex]), location.distance(from: end) < 35 {
             stepIndex += 1
             instruction = steps[stepIndex].instructions
+            updateNextTurnInfo()
             speak(instruction)
         }
         if stepIndex < steps.count, let end = stepEnd(steps[stepIndex]) {
@@ -1495,6 +2395,122 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         pushNavIsland()
     }
 }
+// 导航路况显示条：右侧竖条，上面是目的地、下面箭头是当前位置，
+// 绿通畅、黄缓慢、红拥堵，和高德导航右侧路况条一样的位置。
+struct NavTrafficBarView: View {
+    let levels: [Int]
+    let zh: Bool
+    let compact: Bool
+
+    private func color(for level: Int) -> Color {
+        if level >= 2 {
+            return Color(red: 0.95, green: 0.20, blue: 0.20)
+        }
+        if level == 1 {
+            return Color(red: 1.0, green: 0.75, blue: 0.10)
+        }
+        return Color(red: 0.05, green: 0.85, blue: 0.35)
+    }
+
+    var body: some View {
+        let barHeight: CGFloat = compact ? 110 : 210
+        let segmentHeight = levels.isEmpty
+            ? barHeight
+            : barHeight / CGFloat(levels.count)
+        VStack(spacing: 6) {
+            Text(zh ? "路况" : "Traffic")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule().fill(Color.black.opacity(0.55))
+                )
+            VStack(spacing: 2) {
+                ForEach(
+                    Array(levels.reversed().enumerated()),
+                    id: \.offset
+                ) { _, level in
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(color(for: level))
+                        .frame(width: 8, height: segmentHeight)
+                }
+            }
+            .padding(3)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.black.opacity(0.35))
+            )
+            ZStack {
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 28, height: 28)
+                    .shadow(
+                        color: Color.black.opacity(0.25),
+                        radius: 4,
+                        x: 0,
+                        y: 2
+                    )
+                Image(systemName: "location.north.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(
+                        Color(red: 0.10, green: 0.45, blue: 1.0)
+                    )
+            }
+        }
+        .accessibilityLabel(zh ? "路况显示条" : "Traffic bar")
+    }
+}
+
+// 导航电子狗横幅：测速摄像头 / 红绿灯 + 限速圆牌，
+// 超速时整条变红。图标用系统图标，不用 emoji。
+struct NavElectronicDogView: View {
+    let text: String
+    let limitText: String
+    let isLight: Bool
+    let overspeeding: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(
+                systemName: isLight
+                    ? compatSymbol(
+                        "trafficlight.fill",
+                        "exclamationmark.circle.fill"
+                    )
+                    : "video.fill"
+            )
+            .font(.system(size: 16, weight: .bold))
+            .foregroundColor(overspeeding ? .white : .yellow)
+            Text(text)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(overspeeding ? .white : .yellow)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            if !limitText.isEmpty {
+                Text(limitText)
+                    .font(.system(size: 16, weight: .heavy))
+                    .foregroundColor(.black)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white))
+                    .overlay(
+                        Circle().stroke(Color.red, lineWidth: 5)
+                    )
+            }
+        }
+        .padding(.horizontal, overspeeding ? 10 : 0)
+        .padding(.vertical, overspeeding ? 5 : 0)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(
+                    overspeeding
+                        ? Color.red.opacity(0.92)
+                        : Color.clear
+                )
+        )
+    }
+}
+
 struct MapTapView: UIViewRepresentable {
     @Binding var region: MKCoordinateRegion
     @Binding var 标记: MapPin?
@@ -1512,6 +2528,12 @@ struct MapTapView: UIViewRepresentable {
     var overviewID: Int
     var cameraPoints: [(Double, Double, String)] = []
     var shelterPoints: [MapSearchResult] = []
+    // 路口方向引导箭头和道路名称，导航中才传。
+    var turnCoordinate: CLLocationCoordinate2D?
+    var turnKind = 0
+    var turnDistance = 0.0
+    var roadName = ""
+    var alternateRoutes: [MKRoute] = []
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView(frame: .zero); map.delegate = context.coordinator; context.coordinator.mapView = map; map.showsUserLocation = true; map.setRegion(region, animated: false)
@@ -1529,7 +2551,10 @@ struct MapTapView: UIViewRepresentable {
         map.overrideUserInterfaceStyle = isNight ? .dark : .light
         map.mapType = mapMode == 3 ? .hybrid : (mapMode == 2 ? .mutedStandard : .standard)
         map.showsTraffic = mapMode == 1 || navigating
-        let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)"
+        let alternatePoints = alternateRoutes.reduce(0) {
+            $0 + $1.polyline.pointCount
+        }
+        let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)-\(alternateRoutes.count)-\(alternatePoints)"
         if context.coordinator.lastOverlayKey == overlayKey && !map.overlays.isEmpty {
             // 路线没变不重画，防闪烁卡顿
         } else {
@@ -1561,8 +2586,38 @@ struct MapTapView: UIViewRepresentable {
                 count: count
             )
             route.polyline.getCoordinates(&coordinates, range: NSRange(location: 0, length: count))
+            // 备选路线淡绿画在主路线下面，和高德一样。
+            if navigating {
+                for alternate in alternateRoutes {
+                    let altCount = alternate.polyline.pointCount
+                    var altCoordinates = [CLLocationCoordinate2D](
+                        repeating: CLLocationCoordinate2D(
+                            latitude: 0,
+                            longitude: 0
+                        ),
+                        count: altCount
+                    )
+                    alternate.polyline.getCoordinates(
+                        &altCoordinates,
+                        range: NSRange(location: 0, length: altCount)
+                    )
+                    map.addOverlay(
+                        AlternateRoutePolyline(
+                            coordinates: altCoordinates,
+                            count: altCount
+                        ),
+                        level: .aboveRoads
+                    )
+                }
+            }
             map.addOverlay(RouteCasingPolyline(coordinates: coordinates, count: count), level: .aboveRoads)
-            map.addOverlay(NavigationRoutePolyline(coordinates: coordinates, count: count), level: .aboveRoads)
+            let mainLine = NavigationRoutePolyline(
+                coordinates: coordinates,
+                count: count
+            )
+            // 导航中绿线加白色箭头，预览保持蓝线。
+            mainLine.showChevrons = navigating
+            map.addOverlay(mainLine, level: .aboveRoads)
         }
         }
         if context.coordinator.lastMoveID != moveID { context.coordinator.lastMoveID = moveID; context.coordinator.suppressHeadingUntil = Date().addingTimeInterval(1.2); let span = region.span.latitudeDelta > 0 ? region.span : MKCoordinateSpan(latitudeDelta: min(map.region.span.latitudeDelta, 0.03), longitudeDelta: min(map.region.span.longitudeDelta, 0.03)); map.setRegion(MKCoordinateRegion(center: region.center, span: span), animated: true) }
@@ -1667,6 +2722,8 @@ struct MapTapView: UIViewRepresentable {
         let old = map.annotations.filter {
             !($0 is MKUserLocation)
                 && $0.title != "snaparrow"
+                && $0.title != "turnarrow"
+                && $0.title != "roadname"
         }
         let wanted = (标记 != nil ? 1 : 0)
             + (navigating ? cameraPoints.count : 0)
@@ -1740,13 +2797,69 @@ struct MapTapView: UIViewRepresentable {
                 }
             }
         }
+        updateTurnAnnotations(map, context: context)
+    }
+    // 路口方向引导大箭头 + 道路名称标签。
+    // 距转弯 1000 米内才显示，太远不挤地图。
+    private func updateTurnAnnotations(
+        _ map: MKMapView,
+        context: Context
+    ) {
+        let coordinator = context.coordinator
+        let showTurn = navigating
+            && turnCoordinate != nil
+            && turnDistance > 0
+            && turnDistance < 1000
+        if showTurn, let coordinate = turnCoordinate {
+            if coordinator.turnAnnotation == nil
+                || coordinator.lastTurnKind != turnKind {
+                if let old = coordinator.turnAnnotation {
+                    map.removeAnnotation(old)
+                }
+                let annotation = MKPointAnnotation()
+                annotation.title = "turnarrow"
+                annotation.subtitle = String(turnKind)
+                annotation.coordinate = coordinate
+                coordinator.turnAnnotation = annotation
+                coordinator.lastTurnKind = turnKind
+                map.addAnnotation(annotation)
+            } else {
+                coordinator.turnAnnotation?.coordinate = coordinate
+            }
+        } else if let old = coordinator.turnAnnotation {
+            map.removeAnnotation(old)
+            coordinator.turnAnnotation = nil
+            coordinator.lastTurnKind = -1
+        }
+        let showRoad = showTurn && !roadName.isEmpty
+        if showRoad, let coordinate = turnCoordinate {
+            if coordinator.roadAnnotation == nil
+                || coordinator.lastRoadName != roadName {
+                if let old = coordinator.roadAnnotation {
+                    map.removeAnnotation(old)
+                }
+                let annotation = MKPointAnnotation()
+                annotation.title = "roadname"
+                annotation.subtitle = roadName
+                annotation.coordinate = coordinate
+                coordinator.roadAnnotation = annotation
+                coordinator.lastRoadName = roadName
+                map.addAnnotation(annotation)
+            } else {
+                coordinator.roadAnnotation?.coordinate = coordinate
+            }
+        } else if let old = coordinator.roadAnnotation {
+            map.removeAnnotation(old)
+            coordinator.roadAnnotation = nil
+            coordinator.lastRoadName = ""
+        }
     }
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
         weak var mapView: MKMapView?
         var didStartPreview = false
         var previewToken = 0
-        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var turnAnnotation: MKPointAnnotation?; var roadAnnotation: MKPointAnnotation?; var lastTurnKind = -1; var lastRoadName = ""; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
         func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
             guard let map = mapView else { return }
             let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
@@ -1831,12 +2944,153 @@ struct MapTapView: UIViewRepresentable {
         @objc func userMovedMap(_ gesture: UIGestureRecognizer) { lastUserMove = Date(); if gesture.state == .began, parent.navigating, let map = gesture.view as? MKMapView { map.setUserTrackingMode(.none, animated: false) } }
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { parent.onMove() }
-        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer { let r = MKPolylineRenderer(overlay: overlay); if overlay is TrackCasingPolyline { r.strokeColor = UIColor.white.withAlphaComponent(0.92); r.lineWidth = 9 } else if let tp = overlay as? TrackPolyline { r.strokeColor = tp.speedColor; r.lineWidth = 5 } else if overlay is RouteCasingPolyline { r.strokeColor = .white; r.lineWidth = 14 } else if overlay is NavigationRoutePolyline { r.strokeColor = .systemBlue; r.lineWidth = 10 } else { r.strokeColor = .systemBlue; r.lineWidth = 5 }; r.lineCap = .round; r.lineJoin = .round; return r }
+        func mapView(
+            _ mapView: MKMapView,
+            rendererFor overlay: MKOverlay
+        ) -> MKOverlayRenderer {
+            // 导航主路线：绿线加白色方向箭头。
+            if let line = overlay as? NavigationRoutePolyline,
+               line.showChevrons {
+                return RouteChevronRenderer(polyline: line)
+            }
+            let renderer = MKPolylineRenderer(overlay: overlay)
+            if overlay is TrackCasingPolyline {
+                renderer.strokeColor =
+                    UIColor.white.withAlphaComponent(0.92)
+                renderer.lineWidth = 9
+            } else if let track = overlay as? TrackPolyline {
+                renderer.strokeColor = track.speedColor
+                renderer.lineWidth = 5
+            } else if overlay is AlternateRoutePolyline {
+                renderer.strokeColor = UIColor(
+                    red: 0.45,
+                    green: 0.80,
+                    blue: 0.58,
+                    alpha: 0.75
+                )
+                renderer.lineWidth = 8
+            } else if overlay is RouteCasingPolyline {
+                renderer.strokeColor = .white
+                renderer.lineWidth = 14
+            } else if overlay is NavigationRoutePolyline {
+                renderer.strokeColor = .systemBlue
+                renderer.lineWidth = 10
+            } else {
+                renderer.strokeColor = .systemBlue
+                renderer.lineWidth = 5
+            }
+            renderer.lineCap = .round
+            renderer.lineJoin = .round
+            return renderer
+        }
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation || annotation.title == "snaparrow" {
                 let id = "navarrow"; var v = mapView.dequeueReusableAnnotationView(withIdentifier: id)
                 if v == nil { v = MKAnnotationView(annotation: annotation, reuseIdentifier: id); v?.frame = CGRect(x: 0, y: 0, width: 44, height: 44); v?.layer.cornerRadius = 22; v?.backgroundColor = .systemBlue; v?.layer.borderWidth = 3; v?.layer.borderColor = UIColor.white.cgColor; let iv = UIImageView(frame: CGRect(x: 9, y: 9, width: 26, height: 26)); iv.image = UIImage(systemName: "location.north.fill"); iv.tintColor = .white; iv.contentMode = .scaleAspectFit; v?.addSubview(iv) }
                 v?.annotation = annotation; v?.displayPriority = .required; return v
+            }
+            if annotation.title == "turnarrow" {
+                let id = "turnarrow"
+                var view = mapView.dequeueReusableAnnotationView(
+                    withIdentifier: id
+                )
+                if view == nil {
+                    view = MKAnnotationView(
+                        annotation: annotation,
+                        reuseIdentifier: id
+                    )
+                    view?.frame = CGRect(
+                        x: 0, y: 0, width: 54, height: 54
+                    )
+                    view?.layer.cornerRadius = 27
+                    view?.backgroundColor = .white
+                    view?.layer.borderWidth = 3.5
+                    view?.layer.borderColor =
+                        UIColor.systemBlue.cgColor
+                    view?.layer.shadowColor =
+                        UIColor.black.cgColor
+                    view?.layer.shadowOpacity = 0.25
+                    view?.layer.shadowRadius = 4
+                    view?.layer.shadowOffset =
+                        CGSize(width: 0, height: 2)
+                    let icon = UIImageView(
+                        frame: CGRect(
+                            x: 11, y: 11, width: 32, height: 32
+                        )
+                    )
+                    icon.tag = 11
+                    icon.tintColor = .systemBlue
+                    icon.contentMode = .scaleAspectFit
+                    view?.addSubview(icon)
+                }
+                view?.annotation = annotation
+                let symbol: String
+                switch annotation.subtitle {
+                case "1":
+                    symbol = "arrow.turn.up.left"
+                case "2":
+                    symbol = "arrow.turn.up.right"
+                case "3":
+                    symbol = "arrow.uturn.up"
+                default:
+                    symbol = "arrow.up"
+                }
+                let config = UIImage.SymbolConfiguration(
+                    pointSize: 28,
+                    weight: .heavy
+                )
+                (view?.viewWithTag(11) as? UIImageView)?.image =
+                    UIImage(
+                        systemName: symbol,
+                        withConfiguration: config
+                    )
+                view?.displayPriority = .required
+                return view
+            }
+            if annotation.title == "roadname" {
+                let id = "roadname"
+                var view = mapView.dequeueReusableAnnotationView(
+                    withIdentifier: id
+                )
+                if view == nil {
+                    view = MKAnnotationView(
+                        annotation: annotation,
+                        reuseIdentifier: id
+                    )
+                    let label = UILabel()
+                    label.tag = 12
+                    label.font = .systemFont(
+                        ofSize: 15,
+                        weight: .semibold
+                    )
+                    label.textColor = .black
+                    label.textAlignment = .center
+                    label.backgroundColor =
+                        UIColor.white.withAlphaComponent(0.92)
+                    label.layer.cornerRadius = 8
+                    label.layer.masksToBounds = true
+                    label.layer.borderWidth = 1
+                    label.layer.borderColor =
+                        UIColor.systemGreen.cgColor
+                    view?.addSubview(label)
+                }
+                view?.annotation = annotation
+                if let label = view?.viewWithTag(12) as? UILabel {
+                    label.text = annotation.subtitle ?? ""
+                    label.sizeToFit()
+                    let width = label.frame.width + 16
+                    let height = label.frame.height + 8
+                    label.frame = CGRect(
+                        x: 0, y: 0, width: width, height: height
+                    )
+                    view?.frame = CGRect(
+                        x: 0, y: 0, width: width, height: height
+                    )
+                }
+                // 路名标签放在引导箭头下方，不挡箭头。
+                view?.centerOffset = CGPoint(x: 0, y: 44)
+                view?.displayPriority = .required
+                return view
             }
             if annotation is ShelterAnnotation {
                 let id = "shelter"
@@ -2095,6 +3349,92 @@ struct NavCompassDial: View {
         .materialBackground(in: Circle())
         .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
         .onReceive(CM7.shared.$heading) { heading = $0 }
+    }
+}
+// HUD 速度：全屏黑底大字，左右镜像后
+// 放在挡风玻璃下反射看。单独成视图并观察
+// 指南针和导航管理器，速度才会实时刷新；
+// 原来写在地图页里，地图页不观察指南针，
+// 打开后速度会停在打开那一刻的数值。
+private struct HUDSpeedView: View {
+    let zh: Bool
+    let onClose: () -> Void
+    @ObservedObject private var compass = CM7.shared
+    @ObservedObject private var navManager = MN7.shared
+
+    private var mileSpeed: Bool {
+        UserDefaults.standard.bool(forKey: "compass.mileSpeed")
+    }
+
+    private var speedValue: Int {
+        let value = mileSpeed
+            ? compass.speedKmh * 0.621371
+            : compass.speedKmh
+        return Int(max(0, value).rounded())
+    }
+
+    private var directionText: String {
+        let names = zh
+            ? ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]
+            : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        var heading = compass.heading
+            .truncatingRemainder(dividingBy: 360)
+        if heading < 0 {
+            heading += 360
+        }
+        let index = Int((heading + 22.5) / 45) % 8
+        return "\(names[index]) \(Int(heading.rounded()))°"
+    }
+
+    private var detailText: String {
+        if navManager.navigating
+            && !navManager.instruction.isEmpty {
+            return navManager.instruction
+        }
+        return directionText
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text("\(speedValue)")
+                    .font(.system(size: 150, weight: .bold))
+                    .foregroundColor(.green)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(mileSpeed ? "mph" : "km/h")
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(.green)
+                Text(detailText)
+                    .font(.title)
+                    .foregroundColor(.green)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                Button(zh ? "关闭 HUD" : "Close HUD") {
+                    onClose()
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 12)
+                .background(
+                    Capsule()
+                        .fill(Color.gray.opacity(0.4))
+                )
+                .accessibilityLabel(
+                    zh ? "关闭 HUD 速度" : "Close HUD speed"
+                )
+            }
+            .padding(.horizontal, 24)
+            // 镜像显示，反射到挡风玻璃上才是正的。
+            .scaleEffect(x: -1, y: 1)
+        }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
     }
 }
 struct MP7: View {
@@ -2362,6 +3702,115 @@ struct MP7: View {
         }
     }
     private var mapLandscape: Bool { verticalSizeClass == .compact }
+    // 功能卡驾车巡航入口：关搜索和面板，
+    // 开始巡航并把地图拉回当前位置车头向上。
+    private func startDrivingCruise() {
+        dictation.stop(finish: false)
+        searchFocused = false
+        searchActive = false
+        sheetLevel = 0
+        sheetDragHeight = nil
+        selectedPlace = nil
+        markedDetail = false
+        showHistory = false
+        showShelter = false
+        showNavigation = false
+        showNavPanel = false
+        navManager.startCruise(zh: zh)
+        navRecenterID += 1
+    }
+    private var cruiseDistanceValueText: String {
+        let distance = navManager.cruiseDistance
+        if distance < 1000 {
+            return "\(Int(distance))"
+        }
+        if distance < 10000 {
+            return String(format: "%.1f", distance / 1000)
+        }
+        return "\(Int((distance / 1000).rounded()))"
+    }
+    private var cruiseDistanceLabelText: String {
+        if navManager.cruiseDistance < 1000 {
+            return zh ? "已巡航米" : "Cruised m"
+        }
+        return zh ? "已巡航公里" : "Cruised km"
+    }
+    private var navBottomTimeValueText: String {
+        if navManager.cruising {
+            return navManager.cruiseTimeText
+        }
+        if navManager.remainingTime >= 3600 {
+            return String(
+                format: "%d:%02d",
+                Int(navManager.remainingTime / 3600),
+                Int(
+                    navManager.remainingTime
+                        .truncatingRemainder(dividingBy: 3600)
+                        / 60
+                )
+            )
+        }
+        return "\(max(0, Int(ceil(navManager.remainingTime / 60))))"
+    }
+    private var navBottomTimeLabelText: String {
+        if navManager.cruising {
+            return zh ? "巡航时间" : "Cruise time"
+        }
+        if navManager.remainingTime >= 3600 {
+            return zh ? "小时" : "Hours"
+        }
+        return zh ? "分钟" : "Minutes"
+    }
+    private var navBottomDistanceValueText: String {
+        if navManager.cruising {
+            return cruiseAverageSpeedText
+        }
+        if navManager.remainingDistance < 1000 {
+            return "\(Int(navManager.remainingDistance))"
+        }
+        if navManager.remainingDistance < 10000 {
+            return String(
+                format: "%.1f",
+                navManager.remainingDistance / 1000
+            )
+        }
+        return "\(Int((navManager.remainingDistance / 1000).rounded()))"
+    }
+    private var navBottomDistanceLabelText: String {
+        if navManager.cruising {
+            return zh ? "平均 km/h" : "Avg km/h"
+        }
+        if navManager.remainingDistance < 1000 {
+            return zh ? "米" : "Meters"
+        }
+        return zh ? "公里" : "Kilometers"
+    }
+    private var navPanelTitleText: String {
+        if navManager.cruising {
+            return zh ? "驾车巡航" : "Driving cruise"
+        }
+        if navManager.destinationName.isEmpty {
+            return zh ? "目的地" : "Destination"
+        }
+        return navManager.destinationName
+    }
+    private var navEndButtonText: String {
+        if navManager.cruising {
+            return zh ? "结束巡航" : "End cruise"
+        }
+        if navManager.arrived {
+            return zh ? "完成" : "Done"
+        }
+        return zh ? "结束路线" : "End route"
+    }
+    private var cruiseAverageSpeedText: String {
+        guard navManager.cruiseElapsed > 0 else {
+            return "0"
+        }
+        let average = navManager.cruiseDistance
+            / Double(navManager.cruiseElapsed) * 3.6
+        return "\(Int(average.rounded()))"
+    }
     var body: some View {
         AnyView(mapContent)
     }
@@ -2393,7 +3842,9 @@ struct MP7: View {
                     }
                 },
                 mapMode: mapMode,
-                route: navManager.route ?? route,
+                route: navManager.cruising
+                    ? nil
+                    : (navManager.route ?? route),
                 trackSegments: trackRecorder.recording
                     ? trackRecorder.segments.map { segment in
                         segment.map { gcj02Coordinate($0) }
@@ -2410,6 +3861,15 @@ struct MP7: View {
                 shelterPoints: showShelter
                     && !navManager.navigating
                     ? shelterResults
+                    : [],
+                turnCoordinate: navManager.navigating
+                    ? navManager.nextTurnCoordinate
+                    : nil,
+                turnKind: navManager.nextTurnKind,
+                turnDistance: navManager.distanceToTurn,
+                roadName: navManager.currentRoadName,
+                alternateRoutes: navManager.navigating
+                    ? navManager.alternateRoutes
                     : []
             )
             .onChange(of: trackRecorder.elapsed) { _ in
@@ -2621,7 +4081,11 @@ struct MP7: View {
             parkingPanel
         }
         .sheet(isPresented: $showShare) { ActivityView(items: [navManager.navigating || navManager.arrived ? String(format: zh ? "预计到达时间：%@，目的地：%@" : "Estimated arrival: %@, destination: %@", DateFormatter.localizedString(from: Date().addingTimeInterval(navManager.remainingTime), dateStyle: .none, timeStyle: .short) + "                地震波已到达", navManager.destinationName) : (message.isEmpty ? query : message)]) }
-        .fullScreenCover(isPresented: $showHUD) { ZStack { Color.black.ignoresSafeArea(); VStack(spacing: 16) { Text("\(Int(compass.speedKmh.rounded()))").font(.system(size: 120, weight: .bold)).foregroundColor(.green); Text("km/h").foregroundColor(.green); Text(navManager.instruction.isEmpty ? (zh ? "导航后显示指令" : "Start navigation") : navManager.instruction).font(.title).foregroundColor(.green); Button(zh ? "关闭 HUD" : "Close HUD") { showHUD = false }.foregroundColor(.white).padding().background(Capsule().fill(Color.gray.opacity(0.4))) }.scaleEffect(x: -1, y: 1) } }
+        .fullScreenCover(isPresented: $showHUD) {
+            HUDSpeedView(zh: zh) {
+                showHUD = false
+            }
+        }
     }
 
     private var mapPlaceDetail: AnyView {
@@ -3004,6 +4468,7 @@ struct MP7: View {
                                     .padding(.vertical, 2)
                                     }
                                     .frame(height: 132)
+                                    mapFunctionCard
                                     HStack {
                                         Text(zh ? "轨迹记录" : "Track records")
                                             .font(.system(size: 20, weight: .bold))
@@ -3104,44 +4569,6 @@ struct MP7: View {
                                             .padding(.vertical, 2)
                                         }
                                         if !favorites.isEmpty { FavoritesList(favorites: favorites, zh: zh, onTap: { item in query = item; sheetLevel = 1; search() }, onDelete: { item in favorites.removeAll { $0 == item }; UserDefaults.standard.set(favorites, forKey: "mapFavorites"); setGuidePlaces("common", guidePlaces("common").filter { savedPlaceName($0) != item }); showToast(zh ? "已删除" : "Deleted") }) }
-                                        Button {
-                                            startShelterSearch()
-                                        } label: {
-                                            Label(
-                                                zh
-                                                    ? "地震后避难所"
-                                                    : "Earthquake shelters",
-                                                systemImage: "house.fill"
-                                            )
-                                            .font(.headline)
-                                            .foregroundColor(.green)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 15)
-                                            .background(
-                                                RoundedRectangle(
-                                                    cornerRadius: 24
-                                                )
-                                                .fill(
-                                                    Color.green
-                                                        .opacity(0.14)
-                                                )
-                                            )
-                                        }
-                                        Button {
-                                            showParking = true
-                                        } label: {
-                                            Label(
-                                                zh ? "停车找车" : "Find my car",
-                                                systemImage: compatSymbol("parkingsign.circle.fill", "p.circle.fill")
-                                            )
-                                            .font(.headline)
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 15)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 24)
-                                                    .fill(Color.blue.opacity(0.12))
-                                            )
-                                        }
                                         Button { shareMyLocation() } label: { Label(zh ? "共享我的位置" : "Share my location", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
                                         Button { markMyLocation() } label: { Label(zh ? "标记我的位置" : "Mark my location", systemImage: "mappin.and.ellipse").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
                                         Button { clearPin(); sheetLevel = 0 } label: { Label(zh ? "清除标记" : "Clear mark", systemImage: "exclamationmark.bubble").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) }
@@ -3355,7 +4782,12 @@ struct MP7: View {
             if navManager.navigating || navManager.arrived {
                 VStack(spacing: navCompact ? 6 : 12) {
                     HStack(spacing: navCompact ? 12 : 18) {
-                        if navManager.arrived {
+                        if navManager.cruising {
+                            Image(systemName: "car.fill")
+                                .font(.system(size: navCompact ? 34 : 44, weight: .bold))
+                                .foregroundColor(.orange)
+                                .frame(width: navCompact ? 48 : 64, height: navCompact ? 48 : 64)
+                        } else if navManager.arrived {
                             Image(systemName: "checkmark.circle.fill").font(.system(size: navCompact ? 36 : 48, weight: .bold)).foregroundColor(.green)
                         } else if navManager.instruction.contains("出发") {
                             ZStack {
@@ -3375,7 +4807,14 @@ struct MP7: View {
                                 .minimumScaleFactor(0.55)
                                 .allowsTightening(true)
                                 .fixedSize(horizontal: false, vertical: true)
-                            if !navManager.cameraText.isEmpty { HStack(spacing: 8) { Text(navManager.cameraText).font(.system(size:16, weight:.bold)).foregroundColor(.yellow).lineLimit(2).minimumScaleFactor(0.7); if !navManager.speedLimitText.isEmpty { Text(navManager.speedLimitText).font(.system(size: 16, weight: .heavy)).foregroundColor(.black).frame(width: 36, height: 36).background(Circle().fill(Color.white)).overlay(Circle().stroke(Color.red, lineWidth: 5)) } } }
+                            if !navManager.cameraText.isEmpty {
+                                NavElectronicDogView(
+                                    text: navManager.cameraText,
+                                    limitText: navManager.speedLimitText,
+                                    isLight: navManager.cameraAlertIsLight,
+                                    overspeeding: navManager.isOverspeeding
+                                )
+                            }
                             if !navManager.weatherText.isEmpty { Text(navManager.weatherText).font(.system(size:16, weight:.bold)).foregroundColor(Color(red: 0.55, green: 0.80, blue: 1.0)).lineLimit(2).minimumScaleFactor(0.7) }
                             if !navManager.arrived && navManager.distanceToTurn > 0 {
                                 Text(navManager.distanceToTurn < 1000 ? (zh ? "前方 \(Int(navManager.distanceToTurn)) 米" : "In \(Int(navManager.distanceToTurn)) m") : String(format: zh ? "前方 %.1f 公里" : "In %.1f km", navManager.distanceToTurn / 1000)).font(.subheadline).foregroundColor(Color.white.opacity(0.75))
@@ -3406,6 +4845,22 @@ struct MP7: View {
                             .background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88)))
                             .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
                     }
+                    if navManager.navigating,
+                       !showNavPanel,
+                       !navManager.trafficBarLevels.isEmpty {
+                        HStack {
+                            Spacer()
+                            NavTrafficBarView(
+                                levels: navManager.trafficBarLevels,
+                                zh: zh,
+                                compact: navCompact
+                            )
+                            .frame(
+                                width: navCompact ? 44 : 54,
+                                alignment: .center
+                            )
+                        }
+                    }
                     Spacer()
                     if !showNavPanel {
                     HStack(alignment: .bottom) {
@@ -3415,8 +4870,10 @@ struct MP7: View {
                         }
                         Spacer()
                         VStack(spacing: navCompact ? 6 : 10) {
+                            if !navManager.cruising {
                             Button { navOverviewID += 1 } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size:20, weight:.bold)).foregroundColor(.white).frame(width: navCompact ? 44 : 54, height: navCompact ? 44 : 54).background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88))) }
                             .accessibilityLabel(zh ? "路线预览" : "Route overview")
+                            }
                             Button { navManager.toggleVoice() } label: { Image(systemName: navManager.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.title3).foregroundColor(.white).frame(width: navCompact ? 44 : 54, height: navCompact ? 44 : 54).background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88))) }
                             .accessibilityLabel(zh ? "语音播报" : "Voice guidance")
                         }
@@ -3425,18 +4882,22 @@ struct MP7: View {
                     VStack(spacing: navCompact ? 8 : 14) {
                     HStack(spacing: 0) {
                         VStack(spacing: navCompact ? 2 : 4) {
-                            Text(Date().addingTimeInterval(navManager.remainingTime), style: .time).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
-                            Text(zh ? "到达" : "Arrival").font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
+                            if navManager.cruising {
+                                Text(cruiseDistanceValueText).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                            } else {
+                                Text(Date().addingTimeInterval(navManager.remainingTime), style: .time).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            Text(navManager.cruising ? cruiseDistanceLabelText : (zh ? "到达" : "Arrival")).font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: navCompact ? 2 : 4) {
-                            Text(navManager.remainingTime >= 3600 ? String(format: "%d:%02d", Int(navManager.remainingTime / 3600), Int(navManager.remainingTime.truncatingRemainder(dividingBy: 3600) / 60)) : "\(max(0, Int(ceil(navManager.remainingTime / 60))))").font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
-                            Text(zh ? (navManager.remainingTime >= 3600 ? "小时" : "分钟") : (navManager.remainingTime >= 3600 ? "Hours" : "Minutes")).font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
+                            Text(navBottomTimeValueText).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(navBottomTimeLabelText).font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: navCompact ? 2 : 4) {
-                            Text(navManager.remainingDistance < 1000 ? "\(Int(navManager.remainingDistance))" : (navManager.remainingDistance < 10000 ? String(format: "%.1f", navManager.remainingDistance / 1000) : "\(Int((navManager.remainingDistance / 1000).rounded()))")).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
-                            Text(zh ? (navManager.remainingDistance < 1000 ? "米" : "公里") : (navManager.remainingDistance < 1000 ? "Meters" : "Kilometers")).font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
+                            Text(navBottomDistanceValueText).font(.system(size: navCompact ? 25 : 34, weight: .semibold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(navBottomDistanceLabelText).font(navCompact ? .caption : .subheadline).foregroundColor(Color.white.opacity(0.65))
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -3445,13 +4906,14 @@ struct MP7: View {
                     .gesture(DragGesture().onEnded { value in withAnimation(.easeInOut(duration: 0.25)) { if value.translation.height < -30 { showNavPanel = true } else if value.translation.height > 30 { showNavPanel = false } } })
                     if showNavPanel {
                         HStack(spacing: 14) {
-                            Image(systemName: "mappin.circle.fill").font(.system(size: navCompact ? 26 : 34)).foregroundColor(.red)
-                            Text(navManager.destinationName.isEmpty ? (zh ? "目的地" : "Destination") : navManager.destinationName).font(.headline).foregroundColor(.white).lineLimit(1)
+                            Image(systemName: navManager.cruising ? "car.fill" : "mappin.circle.fill").font(.system(size: navCompact ? 26 : 34)).foregroundColor(navManager.cruising ? .orange : .red)
+                            Text(navPanelTitleText).font(.headline).foregroundColor(.white).lineLimit(1)
                             Spacer()
                         }
                         .padding(.horizontal, 16).padding(.vertical, navCompact ? 9 : 14)
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.10)))
                         VStack(spacing: 0) {
+                            if !navManager.cruising {
                             Button { showShare = true } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: "person.crop.circle.badge.plus").font(.title2).foregroundColor(.green).frame(width: 34)
@@ -3462,6 +4924,7 @@ struct MP7: View {
                                 .padding(.vertical, navCompact ? 9 : 15)
                             }
                             Divider().background(Color.white.opacity(0.18))
+                            }
                             Button { navManager.toggleVoice() } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: navManager.voiceOn ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.title2).foregroundColor(Color.white.opacity(0.75)).frame(width: 34)
@@ -3477,8 +4940,15 @@ struct MP7: View {
                         }
                         .padding(.horizontal, 16)
                         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.08)))
-                        Button { navManager.stop(); route = nil; routeOptions = []; routeDestination = nil; clearPin(); selectedPlace = nil; markedDetail = false; showNavigation = false; showNavPanel = false } label: {
-                            Text(navManager.arrived ? (zh ? "完成" : "Done") : (zh ? "结束路线" : "End route")).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, navCompact ? 11 : 17).background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 1, green: 0.32, blue: 0.36)))
+                        Button {
+                            if navManager.cruising {
+                                navManager.stop()
+                                showNavPanel = false
+                            } else {
+                                navManager.stop(); route = nil; routeOptions = []; routeDestination = nil; clearPin(); selectedPlace = nil; markedDetail = false; showNavigation = false; showNavPanel = false
+                            }
+                        } label: {
+                            Text(navEndButtonText).font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, navCompact ? 11 : 17).background(RoundedRectangle(cornerRadius: 28).fill(Color(red: 1, green: 0.32, blue: 0.36)))
                         }
                     }
                     }
@@ -3578,6 +5048,103 @@ struct MP7: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         })
+    }
+
+    // 功能卡圆圈大小：四个并排，竖屏和横屏
+    // 面板宽度不同，按可用宽度算，最大 92
+    // （和家/工作一样），窄屏自动缩小，
+    // 四个都露出来不用左右滑。
+    private var mapFunctionCircleSize: CGFloat {
+        let screenWidth = UIScreen.main.bounds.width
+        let panelWidth = mapLandscape
+            ? min(390, screenWidth - 24)
+            : screenWidth - 24
+        let contentWidth = panelWidth
+            - (mapLandscape ? 28 : 32)
+        let available = contentWidth - 24 - 36
+        return min(92, max(64, available / 4))
+    }
+
+    private func mapFunctionButton(
+        icon: String,
+        title: String,
+        color: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        let size = mapFunctionCircleSize
+        return Button {
+            action()
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: size * 0.44))
+                    .foregroundColor(color)
+                    .frame(width: size, height: size)
+                    .background(
+                        Circle()
+                            .fill(color.opacity(0.14))
+                    )
+                Text(title)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: size)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+    }
+
+    private var mapFunctionCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(zh ? "功能" : "Features")
+                .font(.system(size: 20, weight: .bold))
+            HStack(alignment: .top, spacing: 12) {
+                mapFunctionButton(
+                    icon: "house.fill",
+                    title: zh
+                        ? "地震后避难所"
+                        : "Earthquake shelters",
+                    color: .green
+                ) {
+                    startShelterSearch()
+                }
+                mapFunctionButton(
+                    icon: compatSymbol(
+                        "parkingsign.circle.fill",
+                        "p.circle.fill"
+                    ),
+                    title: zh ? "停车找车" : "Find my car",
+                    color: .blue
+                ) {
+                    showParking = true
+                }
+                mapFunctionButton(
+                    icon: "car.fill",
+                    title: zh ? "驾车巡航" : "Driving cruise",
+                    color: .orange
+                ) {
+                    startDrivingCruise()
+                }
+                mapFunctionButton(
+                    icon: compatSymbol(
+                        "gauge.with.dots.needle.33percent",
+                        "gauge"
+                    ),
+                    title: zh ? "HUD速度" : "HUD speed",
+                    color: .purple
+                ) {
+                    showHUD = true
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 28)
+                    .fill(Color.white.opacity(0.92))
+            )
+        }
     }
 
     private var shelterPanel: some View {
