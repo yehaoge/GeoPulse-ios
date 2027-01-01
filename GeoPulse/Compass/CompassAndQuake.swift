@@ -511,9 +511,9 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
     func pushIsland(force: Bool = false) {
         if #available(iOS 16.2, *), Activity<CompassAttributes>.activities.isEmpty { lastIslandUpdate = Date.distantPast; lastIslandHeading = -999 }
         let now = Date(); let dh = abs(heading - lastIslandHeading); let wrapped = min(dh, 360 - dh)
-        let minInterval = MN7.shared.navigating ? 1.0 : 0.5
+        let minInterval = 0.5
         if !force && now.timeIntervalSince(lastIslandUpdate) < minInterval { return }
-        if !force && MN7.shared.navigating && wrapped < 3 && now.timeIntervalSince(lastIslandUpdate) < 2 { return }
+        if !force && MN7.shared.navigating && wrapped < 1 && now.timeIntervalSince(lastIslandUpdate) < 1 { return }
         if !force { let q = UserDefaults.standard.string(forKey: "quake.island") ?? ""; let qc = UserDefaults.standard.double(forKey: "quake.end") - now.timeIntervalSince1970; if !q.isEmpty && qc > 1 && UserDefaults.standard.string(forKey: "quake.alerted") == q { return } }
         lastIslandUpdate = now; lastIslandHeading = heading
         if #available(iOS 16.2, *) {
@@ -532,6 +532,9 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         heading += diff
         if heading < 0 { heading += 360 }
         if heading >= 360 { heading -= 360 }
+        if MN7.shared.navigating {
+            pushIsland()
+        }
     }
 }
 struct SafariView: UIViewControllerRepresentable {

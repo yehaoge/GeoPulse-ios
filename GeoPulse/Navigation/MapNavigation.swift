@@ -3829,14 +3829,28 @@ struct MP7: View {
     // 竖屏指南针和速度图标紧贴左上天气胶囊下面；
     // 天气没显示时回到顶部，不留一大截空白。
     // 横屏天气在右上，图标位置保持不变。
+    // 轨迹记录中竖屏绿色记录卡在顶部，
+    // 图标移到记录卡下面，避免挡住记录文字。
     private var mapBadgeTopPadding: CGFloat {
         if mapLandscape {
             return 64
+        }
+        if trackRecorder.recording {
+            return 148
         }
         if compass.weatherText.isEmpty || navManager.arrived {
             return 10
         }
         return 72
+    }
+    // 横屏高度矮，图标不能再往下移；
+    // 记录卡左边让开指南针和速度图标，
+    // 导航中图标不显示，记录卡恢复满宽。
+    private var trackCardLeadingPadding: CGFloat {
+        if mapLandscape && !navManager.navigating {
+            return 100
+        }
+        return 12
     }
     // 功能卡驾车巡航入口：关搜索和面板，
     // 开始巡航并把地图拉回当前位置车头向上。
@@ -4061,7 +4075,8 @@ struct MP7: View {
                     Spacer()
                 }
                 .padding(.top, 60)
-                .padding(.horizontal, 12)
+                .padding(.leading, trackCardLeadingPadding)
+                .padding(.trailing, 12)
             }
             if !quakeInfo.isEmpty && !navManager.navigating && route == nil && !showNavigation && sheetLevel == 0 && !searchActive && selectedPlace == nil { VStack { Spacer(); Text(quakeInfo).foregroundColor(.white).font(.system(size:18,weight:.bold)).frame(maxWidth:.infinity,alignment:.leading).padding().background(RoundedRectangle(cornerRadius:24).fill(LinearGradient(colors:[Color(red:0.78,green:0.04,blue:0.06),Color(red:0.45,green:0.01,blue:0.03)],startPoint:.topLeading,endPoint:.bottomTrailing))).padding(.horizontal,16).padding(.bottom,120) } }
             if !navManager.navigating {
@@ -5254,6 +5269,14 @@ struct MP7: View {
         action: @escaping () -> Void
     ) -> some View {
         let size = mapFunctionCircleSize
+        // 五个标题统一字号：按相邻标题间距算，
+        // 六个字的「地震后避难所」和左右四个字
+        // 的标题一样大，不再被标题框单独缩小。
+        // 中文标题允许伸进圆圈之间的空隙，
+        // 英文长标题仍自动缩小塞进圆圈宽度。
+        let titleFontSize = zh
+            ? min(15, (size + 12) / 5 - 0.3)
+            : 17
         return Button {
             action()
         } label: {
@@ -5267,10 +5290,19 @@ struct MP7: View {
                             .fill(color.opacity(0.14))
                     )
                 Text(title)
-                    .font(.headline)
+                    .font(
+                        .system(
+                            size: titleFontSize,
+                            weight: .semibold
+                        )
+                    )
                     .foregroundColor(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.45)
+                    .minimumScaleFactor(zh ? 1 : 0.45)
+                    .fixedSize(
+                        horizontal: zh,
+                        vertical: false
+                    )
                     .frame(width: size)
             }
             .contentShape(Rectangle())
