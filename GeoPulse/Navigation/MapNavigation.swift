@@ -2792,6 +2792,116 @@ struct GaodeOptionRow: View {
     }
 }
 
+
+struct PlateSettingsView: View {
+    let zh: Bool
+    @Binding var plateText: String
+    @Environment(\.presentationMode) private var presentationMode
+    @State private var newEnergy = UserDefaults.standard.bool(forKey: "mapPlateNewEnergy")
+    @State private var avoid = UserDefaults.standard.object(forKey: "mapPlateAvoid") == nil
+        || UserDefaults.standard.bool(forKey: "mapPlateAvoid")
+    @State private var tailRemind = UserDefaults.standard.bool(forKey: "mapPlateTailRemind")
+    @State private var tolls = UserDefaults.standard.stringArray(forKey: "mapTollRecords") ?? []
+    @State private var tollAmount = ""
+    private var tailText: String {
+        let digits = plateText.filter { $0.isNumber }
+        guard let last = digits.last else {
+            return zh ? "填车牌后显示尾号" : "Enter plate"
+        }
+        return zh ? "你的尾号是 \(last)，限行日请留意当地规则" : "Tail \(last)"
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(zh ? "车辆限行设置" : "Plate settings")
+                    .font(.title2.weight(.bold))
+                Spacer()
+                Button(zh ? "完成" : "Done") {
+                    presentationMode.wrappedValue.dismiss()
+                }
+                .font(.headline)
+            }
+            Text(zh ? "车牌号（只存本机）" : "Plate (on device)")
+                .font(.subheadline)
+                .foregroundColor(.gray)
+            TextField(zh ? "如 粤A12345" : "Plate", text: $plateText)
+                .textFieldStyle(.roundedBorder)
+                .font(.title3.weight(.bold))
+                .onChange(of: plateText) { value in
+                    UserDefaults.standard.set(value, forKey: "mapPlate")
+                }
+            HStack(spacing: 10) {
+                Button(zh ? "燃油车" : "Fuel") {
+                    newEnergy = false
+                    UserDefaults.standard.set(false, forKey: "mapPlateNewEnergy")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(newEnergy ? Color.gray.opacity(0.15) : Color.blue))
+                .foregroundColor(newEnergy ? .primary : .white)
+                Button(zh ? "新能源" : "New energy") {
+                    newEnergy = true
+                    UserDefaults.standard.set(true, forKey: "mapPlateNewEnergy")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(newEnergy ? Color.green : Color.gray.opacity(0.15)))
+                .foregroundColor(newEnergy ? .white : .primary)
+            }
+            Toggle(zh ? "避开限行" : "Avoid restrictions", isOn: $avoid)
+                .font(.headline)
+                .onChange(of: avoid) { value in
+                    UserDefaults.standard.set(value, forKey: "mapPlateAvoid")
+                }
+            Toggle(zh ? "尾号限行提醒" : "Tail reminder", isOn: $tailRemind)
+                .font(.headline)
+                .onChange(of: tailRemind) { value in
+                    UserDefaults.standard.set(value, forKey: "mapPlateTailRemind")
+                }
+            if tailRemind {
+                Text(tailText)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(.orange)
+            }
+            Divider()
+            Text(zh ? "通行费记录" : "Toll records")
+                .font(.headline)
+            HStack(spacing: 8) {
+                TextField(zh ? "金额 元" : "Amount", text: $tollAmount)
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.decimalPad)
+                Button(zh ? "记一笔" : "Add") {
+                    let amount = tollAmount.trimmingCharacters(in: .whitespaces)
+                    if !amount.isEmpty {
+                        let formatter = DateFormatter()
+                        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+                        tolls.insert(formatter.string(from: Date()) + "  " + amount + (zh ? " 元" : ""), at: 0)
+                        UserDefaults.standard.set(tolls, forKey: "mapTollRecords")
+                        tollAmount = ""
+                    }
+                }
+                .font(.headline)
+            }
+            ForEach(tolls.prefix(10), id: \.self) { item in
+                Text(item)
+                    .font(.subheadline)
+            }
+            if !tolls.isEmpty {
+                Button(zh ? "清空记录" : "Clear") {
+                    tolls = []
+                    UserDefaults.standard.set(tolls, forKey: "mapTollRecords")
+                }
+                .foregroundColor(.red)
+            }
+            Text(zh ? "开着时，高德路线自动避开限行路段" : "Gaode routes avoid restricted roads")
+                .font(.caption)
+                .foregroundColor(.gray)
+            Spacer()
+        }
+        .padding(20)
+    }
+}
+
 struct MapTapView: UIViewRepresentable {
     @Binding var region: MKCoordinateRegion
     @Binding var 标记: MapPin?
@@ -3750,6 +3860,7 @@ struct MP7: View {
     @State private var gaodeOptions: [(String, [CLLocationCoordinate2D])] = []
     @State private var gaodeChoice = -1
     @State private var plateText = UserDefaults.standard.string(forKey: "mapPlate") ?? ""
+    @State private var showPlateSettings = false
     @State private var routeOptions: [MKRoute] = []
     @State private var routeChoice = 0
     @State private var routeDestination: CLLocationCoordinate2D? = nil
@@ -7806,6 +7917,10 @@ struct MP7: View {
                                                         UserDefaults.standard.set(value, forKey: "mapPlate")
                                                     }
                                                 Text(zh ? "只存本机" : "On device").font(.caption).foregroundColor(.gray)
+                                                Button(zh ? "限行设置" : "Settings") {
+                                                    showPlateSettings = true
+                                                }
+                                                .font(.subheadline.weight(.bold))
                                             }
                                             if !gaodeOptions.isEmpty {
                                                 Text(zh ? "高德路线参考（点选看路线）" : "Gaode routes")
@@ -7818,6 +7933,7 @@ struct MP7: View {
                                                         gaodeChoice = idx
                                                         routeChoice = -1
                                                         route = nil
+                                                        recordGaodeToll(title: gaodeOptions[idx].0)
                                                     }
                                                 }
                                             }
@@ -7826,6 +7942,9 @@ struct MP7: View {
                                         }
                                         .padding(16)
                                         .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                        .sheet(isPresented: $showPlateSettings) {
+                                            PlateSettingsView(zh: zh, plateText: $plateText)
+                                        }
     }
     func formatTrackSplits() -> String { let labels: [String] = trackRecorder.splits.enumerated().map { index, value in String(format: "第%d公里 %d:%02d", index + 1, Int(value / 60), Int(value) % 60) }; return "分段 " + labels.joined(separator: " · ") }
     var arrivalReminderTitle: String { if zh { return arrivalRemind ? "到达提醒 ✓" : "到达提醒" } else { return arrivalRemind ? "Arrival ✓" : "Arrival" } }
@@ -8467,7 +8586,9 @@ struct MP7: View {
         var strategies: [(String, Int)] = [
             ("推荐", 0), ("避开拥堵", 4), ("避开收费", 1), ("不走高速", 3)
         ]
-        let plate = plateText
+        let avoidPlate = UserDefaults.standard.object(forKey: "mapPlateAvoid") == nil
+            || UserDefaults.standard.bool(forKey: "mapPlateAvoid")
+        let plate = avoidPlate ? plateText : ""
             .replacingOccurrences(of: "·", with: "")
             .replacingOccurrences(of: " ", with: "")
             .uppercased()
@@ -8636,6 +8757,24 @@ struct MP7: View {
             let item = MapSearchResult(name: zh ? "已标记位置" : "Marked location", subtitle: String(format: "%.6f, %.6f", c.latitude, c.longitude), latitude: c.latitude, longitude: c.longitude)
             openPlace(item, moveMap: false); markedDetail = true; sheetLevel = 0
         }
+    }
+    func recordGaodeToll(title: String) {
+        // Title contains the Gaode toll estimate, e.g. "收费62元".
+        // Record it once per selection so the toll list fills itself.
+        let pattern = "收费([0-9]+)元"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
+        let range = NSRange(title.startIndex..., in: title)
+        guard let match = regex.firstMatch(in: title, range: range),
+              let amountRange = Range(match.range(at: 1), in: title) else { return }
+        let amount = String(title[amountRange])
+        if amount == "0" { return }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let entry = formatter.string(from: Date()) + "  " + amount + " 元"
+        var records = UserDefaults.standard.stringArray(forKey: "mapTollRecords") ?? []
+        if records.first == entry { return }
+        records.insert(entry, at: 0)
+        UserDefaults.standard.set(Array(records.prefix(100)), forKey: "mapTollRecords")
     }
     func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = []; routeDestination = nil; gaodeOptions = []; gaodeChoice = -1; gaodeRouteInfo = "" }
     func locateMe() {
