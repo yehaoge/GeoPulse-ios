@@ -121,6 +121,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     private let manager = CLLocationManager()
     private var lastHeadingUpdate = Date.distantPast
     private var declination: Double = 0
+    private var sensorsStarted = false
     override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.5; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
     func start() { GN7.load(); startQuakeWS(); startEEWWS();
 if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
@@ -156,6 +157,7 @@ manager.allowsBackgroundLocationUpdates = true;
 manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenInUseAuthorization() };
 manager.startUpdatingLocation();
 manager.startUpdatingHeading();
+if !sensorsStarted { sensorsStarted = true
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
 if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 30.0;
 motion.startDeviceMotionUpdates(using: .xMagneticNorthZVertical, to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
@@ -165,7 +167,7 @@ if yawHeading < 0 { yawHeading += 360 }
 var headingDiff = yawHeading - self.heading
 if headingDiff > 180 { headingDiff -= 360 }
 if headingDiff < -180 { headingDiff += 360 }
-if abs(headingDiff) > 0.1 {
+if abs(headingDiff) > 0.5 {
     self.heading = yawHeading
     self.lastHeadingUpdate = Date()
     self.pushIsland()
@@ -175,7 +177,7 @@ if abs(g.x - self.tiltX) > 0.0005 { self.tiltX = g.x }
 if abs(g.y - self.tiltY) > 0.0005 { self.tiltY = g.y }
 if abs(g.z - self.tiltZ) > 0.0005 { self.tiltZ = g.z }
 let angle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi
-if abs(angle - self.tiltAngle) > 0.01 { self.tiltAngle = angle } } } }
+if abs(angle - self.tiltAngle) > 0.01 { self.tiltAngle = angle } } } } }
     func validWeatherNumber(_ value: Double?, _ minValue: Double, _ maxValue: Double) -> Double? {
         guard let value = value, value.isFinite, value >= minValue, value <= maxValue else { return nil }
         return value
