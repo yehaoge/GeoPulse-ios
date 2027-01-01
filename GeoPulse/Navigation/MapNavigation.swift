@@ -4644,7 +4644,7 @@ struct MP7: View {
                     }
                     detailBottomBar(item)
                 }
-                .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color(UIColor.secondarySystemBackground).opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                 .materialBackground(in: RoundedRectangle(cornerRadius: 36))
                 .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                 .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
@@ -4664,7 +4664,7 @@ struct MP7: View {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
                     guideDetailContent
-                    .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color(UIColor.secondarySystemBackground).opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                     .materialBackground(in: RoundedRectangle(cornerRadius: 36))
                     .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                     .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
@@ -4759,7 +4759,7 @@ struct MP7: View {
                     Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { showModes = false }
                     VStack(spacing: 20) {
                         ZStack {
-                            Text(zh ? "地图模式" : "Map Mode").font(.system(size:20, weight:.bold)).foregroundColor(.black)
+                            Text(zh ? "地图模式" : "Map Mode").font(.system(size:20, weight:.bold)).foregroundColor(.primary)
                             HStack {
                                 Spacer()
                                 Button { showModes = false } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 44, height: 44).background(Circle().fill(Color.white)).shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3) }
@@ -4772,7 +4772,7 @@ struct MP7: View {
                                     VStack(spacing: 9) {
                                         mapModeThumbnail(i)
                                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(mapMode == i ? Color.blue : Color.gray.opacity(0.25), lineWidth: mapMode == i ? 3 : 1))
-                                        Text([zh ? "探索" : "Explore", zh ? "驾车" : "Driving", zh ? "公共交通" : "Transit", zh ? "卫星" : "Satellite"][i]).font(.subheadline).foregroundColor(.black).lineLimit(1)
+                                        Text([zh ? "探索" : "Explore", zh ? "驾车" : "Driving", zh ? "公共交通" : "Transit", zh ? "卫星" : "Satellite"][i]).font(.subheadline).foregroundColor(.primary).lineLimit(1)
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -4781,7 +4781,8 @@ struct MP7: View {
                         Text(zh ? "高德地图\n和其他数据提供商" : "Gaode Map\nand other data providers").font(.caption).foregroundColor(.gray).multilineTextAlignment(.center)
                     }
                     .padding(mapLandscape ? 14 : 20)
-                    .background(RoundedRectangle(cornerRadius: 34).fill(LinearGradient(colors: [Color.white.opacity(0.86), Color(red: 0.88, green: 0.96, blue: 0.92).opacity(0.82), Color(red: 0.86, green: 0.93, blue: 1).opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .background(RoundedRectangle(cornerRadius: 34).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
+                    .environment(\.colorScheme, Calendar.current.component(.hour, from: Date()) >= 19 || Calendar.current.component(.hour, from: Date()) < 6 ? .dark : .light)
                     .materialBackground(in: RoundedRectangle(cornerRadius: 34))
                     .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                     .frame(maxWidth: mapLandscape ? 560 : nil)
@@ -4861,9 +4862,9 @@ struct MP7: View {
                         )
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 16).padding(.vertical, 12)
-                        .background(Capsule().fill(Color.white.opacity(0.78)))
+                        .background(Capsule().fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                         .materialBackground(in: Capsule())
-                        .overlay(Capsule().stroke(Color.white.opacity(0.55), lineWidth: 1))
+                        .overlay(Capsule().stroke(Color.gray.opacity(0.35), lineWidth: 1))
                     }
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 4)
