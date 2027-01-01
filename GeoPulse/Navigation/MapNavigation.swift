@@ -653,6 +653,9 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var cruiseDistance = 0.0
     @Published var cruiseElapsed = 0
     @Published var arrived = false
+    // 导航停车记录：驾车导航到达或停稳结束时自动保存
+    // 当前位置到停车找车，保存时间变化时界面弹提示。
+    @Published var parkingSavedAt = 0.0
     @Published var route: MKRoute?
     @Published var instruction = ""
     @Published var distanceToTurn = 0.0
@@ -735,6 +738,8 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var lastIslandPush = Date.distantPast
     private var cruiseStartedAt: Date?
     private var lastCruiseLocation: CLLocation?
+    private var lastRawLocation: CLLocation?
+    private var parkingSavedForTrip = false
     private var cruiseTimer: Timer?
     var islandIcon: String {
         if cruising { return "car.fill" }
@@ -895,6 +900,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         self.destinationName = name
         self.transport = transport
         self.zh = zh
+        parkingSavedForTrip = false
         cruising = false
         cruiseTimer?.invalidate()
         cruiseTimer = nil
@@ -981,6 +987,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         transport = 0
         destination = nil
         destinationName = ""
+        parkingSavedForTrip = false
         cruising = true
         arrived = false
         errorText = ""
@@ -1069,8 +1076,87 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         tripMaxSpeedKmh = 0
         tripStartName = ""
     }
+    // 驾车导航停车记录：到达目的地自动保存当前位置；
+    // 手动结束导航/巡航时，车已停稳才保存，行驶中
+    // 误点结束不会把半路位置存成停车位置。
+    // 步行导航不保存，步行找车不会覆盖停车位置。
+    // 存原始 GPS 坐标，和手动保存停车位置同一份记录，
+    // 停车找车里可看距离、补楼层备注照片、步行导航找车。
+    @discardableResult
+    private func saveParkingRecordFromNavigation(
+        force: Bool
+    ) -> Bool {
+        guard transport == 0, !parkingSavedForTrip else {
+            return false
+        }
+        guard let location = lastRawLocation
+                ?? manager.location,
+              location.horizontalAccuracy >= 0,
+              location.horizontalAccuracy <= 65,
+              Date().timeIntervalSince(
+                location.timestamp
+              ) < 600 else {
+            return false
+        }
+        if !force {
+            let movedEnough = tripDistance >= 50
+                || cruiseDistance >= 50
+                || arrived
+            guard movedEnough else {
+                return false
+            }
+            // 速度超过约 5 km/h 说明还在行驶，不保存。
+            if location.speed > 1.4 {
+                return false
+            }
+            // 驾车导航手动结束时，离目的地还远多半是
+            // 中途取消或堵车停下，不存成停车位置；
+            // 巡航没有目的地，停稳结束就保存。
+            if !cruising, !arrived,
+               remainingDistance > 500 {
+                return false
+            }
+        }
+        let defaults = UserDefaults.standard
+        defaults.set(
+            location.coordinate.latitude,
+            forKey: "mapParkingLatitude"
+        )
+        defaults.set(
+            location.coordinate.longitude,
+            forKey: "mapParkingLongitude"
+        )
+        let savedAt = Date().timeIntervalSince1970
+        defaults.set(savedAt, forKey: "mapParkingSavedAt")
+        let parkingName = cruising
+            ? (zh ? "驾车巡航" : "Driving cruise")
+            : destinationName
+        defaults.set(parkingName, forKey: "mapParkingName")
+        // 新停车位置不能沿用上一个位置的楼层、备注和照片。
+        defaults.removeObject(forKey: "mapParkingFloor")
+        defaults.removeObject(forKey: "mapParkingNote")
+        let oldPhoto = defaults.string(
+            forKey: "mapParkingPhoto"
+        ) ?? ""
+        if !oldPhoto.isEmpty,
+           let directory = FileManager.default.urls(
+            for: .documentDirectory,
+            in: .userDomainMask
+           ).first {
+            try? FileManager.default.removeItem(
+                at: directory.appendingPathComponent(
+                    oldPhoto
+                )
+            )
+        }
+        defaults.removeObject(forKey: "mapParkingPhoto")
+        parkingSavedForTrip = true
+        parkingSavedAt = savedAt
+        return true
+    }
     func stop() {
         calculating = false
+        saveParkingRecordFromNavigation(force: arrived)
         calculateGeneration += 1
         // 巡航没有目的地，不存进导航记录。
         if !cruising {
@@ -2275,6 +2361,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard navigating, let rawLocation = locations.last, rawLocation.horizontalAccuracy >= 0, rawLocation.horizontalAccuracy <= 65 else { return }
+        lastRawLocation = rawLocation
         let location = gcj02Location(rawLocation)
         currentSpeedKmh = location.speed >= 0 ? location.speed * 3.6 : 0
         if cruising {
@@ -2328,6 +2415,8 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         let destinationLocation = CLLocation(latitude: destination.latitude, longitude: destination.longitude)
         if location.distance(from: destinationLocation) < 30 {
+            let parkingSaved =
+                saveParkingRecordFromNavigation(force: true)
             saveTripRecord()
             arrived = true
             navigating = false
@@ -2350,7 +2439,16 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             clearLaneGuidance()
             manager.stopUpdatingLocation()
             manager.stopUpdatingHeading()
-            speak(instruction)
+            if parkingSaved {
+                speak(
+                    instruction
+                        + (zh
+                            ? "，停车位置已保存，可在停车找车里步行找车"
+                            : ". Parking spot saved. Use Find my car to walk back.")
+                )
+            } else {
+                speak(instruction)
+            }
             pushNavIsland(force: true)
             return
         }
@@ -2413,11 +2511,11 @@ struct NavTrafficBarView: View {
     }
 
     var body: some View {
-        let barHeight: CGFloat = compact ? 110 : 210
+        let barHeight: CGFloat = compact ? 84 : 210
         let segmentHeight = levels.isEmpty
             ? barHeight
             : barHeight / CGFloat(levels.count)
-        VStack(spacing: 6) {
+        VStack(spacing: compact ? 4 : 6) {
             Text(zh ? "路况" : "Traffic")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(.white)
@@ -2426,25 +2524,44 @@ struct NavTrafficBarView: View {
                 .background(
                     Capsule().fill(Color.black.opacity(0.55))
                 )
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 ForEach(
                     Array(levels.reversed().enumerated()),
                     id: \.offset
                 ) { _, level in
-                    RoundedRectangle(cornerRadius: 4)
+                    Rectangle()
                         .fill(color(for: level))
-                        .frame(width: 8, height: segmentHeight)
+                        .frame(
+                            width: compact ? 14 : 18,
+                            height: segmentHeight
+                        )
                 }
             }
-            .padding(3)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.black.opacity(0.35))
+            .frame(
+                width: compact ? 14 : 18,
+                height: barHeight
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        Color.white.opacity(0.85),
+                        lineWidth: 2
+                    )
+            )
+            .shadow(
+                color: Color.black.opacity(0.20),
+                radius: 5,
+                x: 0,
+                y: 2
             )
             ZStack {
                 Circle()
                     .fill(Color.white)
-                    .frame(width: 28, height: 28)
+                    .frame(
+                        width: compact ? 24 : 28,
+                        height: compact ? 24 : 28
+                    )
                     .shadow(
                         color: Color.black.opacity(0.25),
                         radius: 4,
@@ -2452,7 +2569,12 @@ struct NavTrafficBarView: View {
                         y: 2
                     )
                 Image(systemName: "location.north.fill")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(
+                        .system(
+                            size: compact ? 13 : 15,
+                            weight: .bold
+                        )
+                    )
                     .foregroundColor(
                         Color(red: 0.10, green: 0.45, blue: 1.0)
                     )
@@ -3519,6 +3641,8 @@ struct MP7: View {
     @State private var parkingFloor = UserDefaults.standard.string(forKey: "mapParkingFloor") ?? ""
     @State private var parkingNote = UserDefaults.standard.string(forKey: "mapParkingNote") ?? ""
     @State private var parkingPhotoName = UserDefaults.standard.string(forKey: "mapParkingPhoto") ?? ""
+    @State private var parkingSavedAtValue = UserDefaults.standard.double(forKey: "mapParkingSavedAt")
+    @State private var parkingName = UserDefaults.standard.string(forKey: "mapParkingName") ?? ""
     @State private var showGuideDetail = false
     @State private var unpinTarget = 0
     @State private var guideDragHeight: CGFloat? = nil
@@ -3702,6 +3826,18 @@ struct MP7: View {
         }
     }
     private var mapLandscape: Bool { verticalSizeClass == .compact }
+    // 竖屏指南针和速度图标紧贴左上天气胶囊下面；
+    // 天气没显示时回到顶部，不留一大截空白。
+    // 横屏天气在右上，图标位置保持不变。
+    private var mapBadgeTopPadding: CGFloat {
+        if mapLandscape {
+            return 64
+        }
+        if compass.weatherText.isEmpty || navManager.arrived {
+            return 10
+        }
+        return 72
+    }
     // 功能卡驾车巡航入口：关搜索和面板，
     // 开始巡航并把地图拉回当前位置车头向上。
     private func startDrivingCruise() {
@@ -3875,6 +4011,16 @@ struct MP7: View {
             .onChange(of: trackRecorder.elapsed) { _ in
                 checkFollowDeviation()
             }
+            .onChange(of: navManager.parkingSavedAt) { value in
+                if value > 0 {
+                    refreshParkingState()
+                    showToast(
+                        zh
+                            ? "停车位置已保存，点停车找车可步行找车"
+                            : "Parking spot saved. Tap Find my car to walk back."
+                    )
+                }
+            }
             .onChange(of: navManager.remainingDistance) { distance in
                 if arrivalRemind
                     && navManager.navigating
@@ -3926,7 +4072,7 @@ struct MP7: View {
                     }
                     Spacer()
                 }
-                .padding(.top, mapLandscape ? 64 : 175)
+                .padding(.top, mapBadgeTopPadding)
                 .padding(.leading, 16)
                 .allowsHitTesting(false)
             }
@@ -3975,7 +4121,15 @@ struct MP7: View {
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
-            .padding(.bottom, mapLandscape ? 12 : ((sheetDragHeight ?? (searchActive ? 600 : [260, 440, 600][sheetLevel]))))
+            .padding(
+                .bottom,
+                mapLandscape
+                    ? 12
+                    : (sheetDragHeight
+                        ?? (searchActive
+                            ? 616
+                            : [260, 440, 584][sheetLevel]))
+            )
             mapPlaceDetail
             if showShelter
                 && !navManager.navigating
@@ -4473,23 +4627,6 @@ struct MP7: View {
                                         Text(zh ? "轨迹记录" : "Track records")
                                             .font(.system(size: 20, weight: .bold))
                                         Spacer()
-                                        Button {
-                                            let startingTrack = !trackRecorder.recording
-                                            trackRecorder.toggle()
-                                            if startingTrack && trackRecorder.recording {
-                                                searchFocused = false
-                                                searchActive = false
-                                                sheetDragHeight = nil
-                                                sheetLevel = 0
-                                            }
-                                        } label: {
-                                            Text(trackRecorder.recording ? (zh ? "停止轨迹" : "Stop track") : (zh ? "开始轨迹" : "Start track"))
-                                                .font(.headline)
-                                                .foregroundColor(.white)
-                                                .padding(.horizontal, 16)
-                                                .padding(.vertical, 8)
-                                                .background(Capsule().fill(trackRecorder.recording ? Color.red : Color.green))
-                                        }
                                     }
                                     Text(trackStatsText()).font(.caption).foregroundColor(.gray)
                                     if trackRecorder.recording {
@@ -4557,7 +4694,11 @@ struct MP7: View {
                                         RecentSearchList(items: Array(searchHistory.prefix(sheetLevel == 2 ? 6 : 3)), tap: { item in query = item; search() }, del: { item in searchHistory.removeAll { $0 == item }; UserDefaults.standard.set(searchHistory, forKey: "mapSearchHistory") }, share: { item in message = item; showShare = true })
                                     }
                                     if sheetLevel == 2 {
-                                        HStack { Text(zh ? "你的指南" : "Your guides").font(.system(size:20, weight:.bold)); Image(systemName: "chevron.right").font(.system(size:20, weight:.bold)).foregroundColor(.gray); Spacer() }
+                                        HStack {
+                                            Text(zh ? "你的指南" : "Your guides")
+                                                .font(.system(size: 20, weight: .bold))
+                                            Spacer()
+                                        }
                                         ScrollView(.horizontal, showsIndicators: false) {
                                             HStack(spacing: 14) {
                                                 guideCard(key: "common", icon: "star.fill", iconColor: .orange, bg: Color.yellow.opacity(0.20))
@@ -4845,7 +4986,11 @@ struct MP7: View {
                             .background(Circle().fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.88)))
                             .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
                     }
-                    if navManager.navigating,
+                    // 竖屏路况条在竖排里；横屏高度不够，
+                    // 改到下面悬浮显示，不然顶部指令条和
+                    // 底部到达条会被挤出屏幕显示不全。
+                    if !navCompact,
+                       navManager.navigating,
                        !showNavPanel,
                        !navManager.trafficBarLevels.isEmpty {
                         HStack {
@@ -4856,7 +5001,7 @@ struct MP7: View {
                                 compact: navCompact
                             )
                             .frame(
-                                width: navCompact ? 44 : 54,
+                                width: 54,
                                 alignment: .center
                             )
                         }
@@ -4956,6 +5101,32 @@ struct MP7: View {
                     .background(RoundedRectangle(cornerRadius: showNavPanel ? 36 : 44).fill(Color(red: 0.16, green: 0.25, blue: 0.36).opacity(0.92)))
                     .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
                 }
+                .overlay(
+                    Group {
+                        if navCompact,
+                           navManager.navigating,
+                           !showNavPanel,
+                           !navManager.trafficBarLevels.isEmpty {
+                            NavTrafficBarView(
+                                levels: navManager.trafficBarLevels,
+                                zh: zh,
+                                compact: true
+                            )
+                            .frame(
+                                width: 44,
+                                alignment: .center
+                            )
+                            .padding(.trailing, 78)
+                            .offset(y: 24)
+                        }
+                    }
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity,
+                        alignment: .trailing
+                    )
+                    .allowsHitTesting(false)
+                )
                 .padding(.horizontal, navCompact ? 10 : 14).padding(.top, navCompact ? 6 : 10).padding(.bottom, navCompact ? 6 : 12)
                 .transition(.opacity)
             }
@@ -5050,10 +5221,10 @@ struct MP7: View {
         })
     }
 
-    // 功能卡圆圈大小：四个并排，竖屏和横屏
+    // 功能卡圆圈大小：五个并排，竖屏和横屏
     // 面板宽度不同，按可用宽度算，最大 92
     // （和家/工作一样），窄屏自动缩小，
-    // 四个都露出来不用左右滑。
+    // 五个都露出来不用左右滑。
     private var mapFunctionCircleSize: CGFloat {
         let screenWidth = UIScreen.main.bounds.width
         let panelWidth = mapLandscape
@@ -5061,8 +5232,19 @@ struct MP7: View {
             : screenWidth - 24
         let contentWidth = panelWidth
             - (mapLandscape ? 28 : 32)
-        let available = contentWidth - 24 - 36
-        return min(92, max(64, available / 4))
+        let available = contentWidth - 24 - 48
+        return min(92, max(52, available / 5))
+    }
+
+    private func toggleTrackRecording() {
+        let startingTrack = !trackRecorder.recording
+        trackRecorder.toggle()
+        if startingTrack && trackRecorder.recording {
+            searchFocused = false
+            searchActive = false
+            sheetDragHeight = nil
+            sheetLevel = 0
+        }
     }
 
     private func mapFunctionButton(
@@ -5088,7 +5270,7 @@ struct MP7: View {
                     .font(.headline)
                     .foregroundColor(.primary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.45)
                     .frame(width: size)
             }
             .contentShape(Rectangle())
@@ -5101,6 +5283,19 @@ struct MP7: View {
             Text(zh ? "功能" : "Features")
                 .font(.system(size: 20, weight: .bold))
             HStack(alignment: .top, spacing: 12) {
+                mapFunctionButton(
+                    icon: trackRecorder.recording
+                        ? "stop.fill"
+                        : "figure.walk",
+                    title: trackRecorder.recording
+                        ? (zh ? "停止轨迹" : "Stop track")
+                        : (zh ? "开始轨迹" : "Start track"),
+                    color: trackRecorder.recording
+                        ? .red
+                        : .green
+                ) {
+                    toggleTrackRecording()
+                }
                 mapFunctionButton(
                     icon: "house.fill",
                     title: zh
@@ -5118,6 +5313,7 @@ struct MP7: View {
                     title: zh ? "停车找车" : "Find my car",
                     color: .blue
                 ) {
+                    refreshParkingState()
                     showParking = true
                 }
                 mapFunctionButton(
@@ -5522,15 +5718,13 @@ struct MP7: View {
                     .font(.headline)
                     Text(parkingDistanceText)
                         .foregroundColor(.gray)
-                    Text(
-                        String(
-                            format: "%.6f, %.6f",
-                            parkingLatitude,
-                            parkingLongitude
-                        )
-                    )
-                    .font(.caption)
-                    .foregroundColor(.gray)
+                    if !parkingSavedText.isEmpty {
+                        Text(parkingSavedText)
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                    }
+                    Text(parkingCoordinateText)
+                        .font(.subheadline.weight(.semibold))
                 } else {
                     Text(
                         zh
@@ -5650,6 +5844,93 @@ struct MP7: View {
         }
     }
 
+    private var parkingSavedText: String {
+        guard parkingSavedAtValue > 0 else {
+            return ""
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(
+            identifier: zh ? "zh_CN" : "en_US"
+        )
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        let time = formatter.string(
+            from: Date(
+                timeIntervalSince1970: parkingSavedAtValue
+            )
+        )
+        let saved = zh
+            ? "保存时间：\(time)"
+            : "Saved: \(time)"
+        if parkingName.isEmpty {
+            return saved
+        }
+        return saved + " · " + parkingName
+    }
+
+    // 停车记录存的是原始 GPS，显示时和地图、指南针一样
+    // 内地转 GCJ-02、港澳台和国外 WGS-84，标清北纬东经，
+    // 不然只有一串数字，看不出车停在哪里。
+    private var parkingCoordinateText: String {
+        let rawCoordinate = CLLocationCoordinate2D(
+            latitude: parkingLatitude,
+            longitude: parkingLongitude
+        )
+        let coordinate = gcj02Coordinate(rawCoordinate)
+        let latitude = String(
+            format: "%.6f",
+            abs(coordinate.latitude)
+        )
+        let longitude = String(
+            format: "%.6f",
+            abs(coordinate.longitude)
+        )
+        if zh {
+            let latitudeName = coordinate.latitude >= 0
+                ? "北纬"
+                : "南纬"
+            let longitudeName = coordinate.longitude >= 0
+                ? "东经"
+                : "西经"
+            return "停车经纬度："
+                + "\(latitudeName)\(latitude)° "
+                + "\(longitudeName)\(longitude)°"
+        }
+        let latitudeName = coordinate.latitude >= 0
+            ? "N"
+            : "S"
+        let longitudeName = coordinate.longitude >= 0
+            ? "E"
+            : "W"
+        return "Parked coordinates: "
+            + "\(latitudeName) \(latitude)° "
+            + "\(longitudeName) \(longitude)°"
+    }
+
+    private func refreshParkingState() {
+        let defaults = UserDefaults.standard
+        parkingLatitude = defaults.double(
+            forKey: "mapParkingLatitude"
+        )
+        parkingLongitude = defaults.double(
+            forKey: "mapParkingLongitude"
+        )
+        parkingFloor = defaults.string(
+            forKey: "mapParkingFloor"
+        ) ?? ""
+        parkingNote = defaults.string(
+            forKey: "mapParkingNote"
+        ) ?? ""
+        parkingPhotoName = defaults.string(
+            forKey: "mapParkingPhoto"
+        ) ?? ""
+        parkingSavedAtValue = defaults.double(
+            forKey: "mapParkingSavedAt"
+        )
+        parkingName = defaults.string(
+            forKey: "mapParkingName"
+        ) ?? ""
+    }
+
     private var parkingPhoto: UIImage? {
         guard !parkingPhotoName.isEmpty,
               let directory = FileManager.default.urls(
@@ -5701,6 +5982,13 @@ struct MP7: View {
         defaults.set(parkingLongitude, forKey: "mapParkingLongitude")
         defaults.set(parkingFloor, forKey: "mapParkingFloor")
         defaults.set(parkingNote, forKey: "mapParkingNote")
+        parkingSavedAtValue = Date().timeIntervalSince1970
+        defaults.set(
+            parkingSavedAtValue,
+            forKey: "mapParkingSavedAt"
+        )
+        parkingName = ""
+        defaults.removeObject(forKey: "mapParkingName")
         showToast(zh ? "停车位置已保存" : "Parking spot saved")
     }
 
@@ -5770,7 +6058,11 @@ struct MP7: View {
             )
         }
         parkingPhotoName = ""
+        parkingSavedAtValue = 0
+        parkingName = ""
         let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: "mapParkingSavedAt")
+        defaults.removeObject(forKey: "mapParkingName")
         defaults.removeObject(forKey: "mapParkingLatitude")
         defaults.removeObject(forKey: "mapParkingLongitude")
         defaults.removeObject(forKey: "mapParkingFloor")
