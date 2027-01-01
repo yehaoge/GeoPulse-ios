@@ -511,9 +511,12 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
     func pushIsland(force: Bool = false) {
         if #available(iOS 16.2, *), Activity<CompassAttributes>.activities.isEmpty { lastIslandUpdate = Date.distantPast; lastIslandHeading = -999 }
         let now = Date(); let dh = abs(heading - lastIslandHeading); let wrapped = min(dh, 360 - dh)
-        let minInterval = 0.5
+        // 0.25s so CarPlay / lock compass and speed feel live;
+        // frequent Live Activity updates are already declared.
+        // The system may still coalesce updates on its side.
+        let minInterval = 0.25
         if !force && now.timeIntervalSince(lastIslandUpdate) < minInterval { return }
-        if !force && MN7.shared.navigating && wrapped < 1 && now.timeIntervalSince(lastIslandUpdate) < 1 { return }
+        if !force && MN7.shared.navigating && wrapped < 1 && now.timeIntervalSince(lastIslandUpdate) < 0.5 { return }
         if !force { let q = UserDefaults.standard.string(forKey: "quake.island") ?? ""; let qc = UserDefaults.standard.double(forKey: "quake.end") - now.timeIntervalSince1970; if !q.isEmpty && qc > 1 && UserDefaults.standard.string(forKey: "quake.alerted") == q { return } }
         lastIslandUpdate = now; lastIslandHeading = heading
         if #available(iOS 16.2, *) {
@@ -532,9 +535,12 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         heading += diff
         if heading < 0 { heading += 360 }
         if heading >= 360 { heading -= 360 }
-        if MN7.shared.navigating {
-            pushIsland()
-        }
+        // Always push on heading change, not only while
+        // navigating: outside navigation the CarPlay compass
+        // otherwise waited for the 1s timer / location callback.
+        // pushIsland throttles and stays quiet during a quake
+        // countdown, and each push carries the latest speed.
+        pushIsland()
     }
 }
 struct SafariView: UIViewControllerRepresentable {

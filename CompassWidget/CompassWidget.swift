@@ -75,29 +75,41 @@ struct CarPlayQuakeView: View {
     }
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 40))
+                    .font(.system(size: 34))
                     .foregroundColor(.yellow)
                 VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 10) {
+                    // The countdown timer claims all offered width,
+                    // which squeezed the title and suffix into
+                    // "地..." / "秒后..." on CarPlay. Pin the timer
+                    // to the width of "0:16" and shrink the row so
+                    // all three parts fit on one line.
+                    HStack(spacing: 6) {
                         Text("地震预警")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.red)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .layoutPriority(2)
                         if counting {
                             Text(timerInterval: Date()...Date(timeIntervalSince1970: state.quakeEnd), countsDown: true)
-                                .font(.system(size: 24, weight: .bold))
+                                .font(.system(size: 20, weight: .bold))
                                 .foregroundColor(.yellow)
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .frame(width: 54, alignment: .leading)
                         }
                         Text(counting ? "秒后到达" : "地震波已到达")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundColor(.yellow)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.8)
+                            .layoutPriority(2)
                     }
                     Text(state.quake)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
@@ -122,50 +134,55 @@ struct CarPlayQuakeView: View {
 struct CarPlayInfoView: View {
     let state: CompassAttributes.ContentState
     var body: some View {
-        VStack(alignment: .center, spacing: 2) {
-            HStack(spacing: 10) {
-                VStack(spacing: 2) {
-                    Image(systemName: "location.north.fill")
-                        .font(.system(size: 32))
-                        .foregroundColor(.blue)
-                    Text("指南针")
-                        .font(.system(size: 12))
+        // All five switches on is five rows of content in a short
+        // CarPlay card. The stacked compass icon + label made the
+        // column taller than the card, clipping the compass at
+        // the top and altitude / pressure at the bottom. Put the
+        // compass icon on the left, vertically centred, and keep
+        // every text row compact so compass, speed, coords,
+        // place and altitude / pressure all fit.
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "location.north.fill")
+                .font(.system(size: 44))
+                .foregroundColor(.blue)
+            VStack(alignment: .center, spacing: 1) {
+                Text("指南针 \(state.direction) \(Int(state.heading))°")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if state.carSpeed {
+                    Text(state.mileSpeed
+                        ? "速度 \(Int(max(0, state.speed * 0.621371))) mph"
+                        : "速度 \(Int(max(0, state.speed))) km/h")
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                Text("\(state.direction) \(Int(state.heading))°")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
+                if state.carCoords {
+                    Text(String(format: "%.5f°, %.5f°", state.latitude, state.longitude))
+                        .font(.system(size: 14))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                if state.carPlace && !state.place.isEmpty {
+                    Text(state.place)
+                        .font(.system(size: 14))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                if state.carAltitude || (state.carPressure && state.pressure >= 0) {
+                    Text("\(state.carAltitude ? "海拔 \(Int(state.altitude))m " : "")\(state.carPressure && state.pressure >= 0 ? "气压 \(String(format: "%.1f", state.pressure))hPa" : "")")
+                        .font(.system(size: 14))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
-            if state.carSpeed {
-                Text(state.mileSpeed
-                    ? "速度 \(Int(max(0, state.speed * 0.621371))) mph"
-                    : "速度 \(Int(max(0, state.speed))) km/h")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-            }
-            if state.carCoords {
-                Text(String(format: "%.5f°, %.5f°", state.latitude, state.longitude))
-                    .font(.system(size: 17))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            if state.carPlace && !state.place.isEmpty {
-                Text(state.place)
-                    .font(.system(size: 17))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            if state.carAltitude || (state.carPressure && state.pressure >= 0) {
-                Text("\(state.carAltitude ? "海拔 \(Int(state.altitude))m " : "")\(state.carPressure && state.pressure >= 0 ? "气压 \(String(format: "%.1f", state.pressure))hPa" : "")")
-                    .font(.system(size: 17))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
+            .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
     }
