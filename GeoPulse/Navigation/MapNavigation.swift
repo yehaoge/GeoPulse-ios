@@ -26,7 +26,7 @@ import HealthKit
 import Photos
 
 struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 20) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 0).background(Capsule().fill(Color.white.opacity(0.45))).materialBackground(in: Capsule()).overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1)).shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
-struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; let share: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }, share: { share(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
+struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; let share: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }, share: { share(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92))) } }
 struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; let share: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Menu { Button { share() } label: { Label("共享", systemImage: "square.and.arrow.up") }; Button { del() } label: { Label("清除", systemImage: "minus.circle").foregroundColor(.red) } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
 // FocusState needs iOS 15; this text field syncs focus through a
@@ -141,7 +141,7 @@ struct SearchBar: View {
     }
 }
 struct PinActions: View { let zh: Bool; let route: ()->Void; let nav: ()->Void; let save: ()->Void; let share: ()->Void; let nearby: ()->Void; var body: some View { HStack(spacing: 8) { Button { route() } label: { Text(zh ? "路线" : "Route").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { nav() } label: { Text(zh ? "导航" : "Navigate").font(.system(size:20, weight:.bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { save() } label: { Text(zh ? "收藏" : "Save").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) }; Button { share() } label: { Text(zh ? "分享" : "Share").font(.system(size:20, weight:.bold)).frame(maxWidth: .infinity).frame(height: 52).background(RoundedRectangle(cornerRadius: 16).fill(Color.blue.opacity(0.12))) } } }}
-struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
+struct NearbyList: View { let zh: Bool; let onTap: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(0..<8, id: \.self) { i in Button { onTap((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["gas station", "food", "shopping", "coffee", "fast food", "convenience store", "internet cafe", "supermarket"])[i]) } label: { HStack(spacing: 14) { CategoryIcon(i: i); Text((zh ? ["加油站", "美食", "购物", "咖啡厅", "快餐", "便利店", "网吧", "超市"] : ["Gas station", "Food", "Shopping", "Coffee", "Fast food", "Convenience store", "Internet cafe", "Supermarket"])[i]).font(.headline).foregroundColor(.primary); Spacer() }.padding(.vertical, 13) }; if i < 7 { Divider().padding(.leading, 48) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92))) } }
 struct PlaceIcon: View { let name: String; var body: some View { Image(systemName: name.contains("站") ? "tram.fill" : ((name.contains("学校") || name.contains("学院")) ? "graduationcap.fill" : "mappin.circle.fill")).font(.system(size: 30)).foregroundColor(name.contains("站") ? .blue : .red).frame(width: 42, height: 42).background(Circle().fill(Color.gray.opacity(0.10))) } }
 struct SearchField: View {
     let zh: Bool
@@ -162,7 +162,7 @@ struct SearchField: View {
 }
 struct SearchIcon: View { var body: some View { Image(systemName: "magnifyingglass").foregroundColor(.gray) } }
 struct CloseSearchButton: View { let action: ()->Void; var body: some View { Button(action: action) { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: 38, height: 38).background(Circle().fill(Color.gray.opacity(0.14))) } } }
-struct FavoritesList: View { let favorites: [String]; let zh: Bool; let onTap: (String)->Void; let onDelete: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in HStack(spacing: 12) { Button { onTap(item) } label: { FavoriteRow(item: item) }; Button { onDelete(item) } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }; Image(systemName: "chevron.right").foregroundColor(.gray) }.padding(.vertical, 10); if item != favorites.last { Divider().padding(.leading, 42) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92))) } }
+struct FavoritesList: View { let favorites: [String]; let zh: Bool; let onTap: (String)->Void; let onDelete: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(Array(favorites.enumerated()), id: \.offset) { _, item in HStack(spacing: 12) { Button { onTap(item) } label: { FavoriteRow(item: item) }; Button { onDelete(item) } label: { Image(systemName: "trash").foregroundColor(.red).frame(width: 36, height: 36) }; Image(systemName: "chevron.right").foregroundColor(.gray) }.padding(.vertical, 10); if item != favorites.last { Divider().padding(.leading, 42) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92))) } }
 struct FavoriteRow: View { let item: String; var body: some View { HStack(spacing: 12) { Image(systemName: "star.circle.fill").font(.system(size: 30)).foregroundColor(.orange); Text(item).font(.headline).foregroundColor(.primary); Spacer() } } }
 //
 //  GeoPulse.swift
@@ -2805,6 +2805,10 @@ struct PlateSettingsView: View {
     @State private var tollAmount = ""
     @State private var showProvince = false
     @State private var powerType = UserDefaults.standard.string(forKey: "mapPlatePower") ?? "汽油"
+    private var mapNightDark: Bool {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour >= 19 || hour < 6
+    }
     private var tailText: String {
         let digits = plateText.filter { $0.isNumber }
         guard let last = digits.last else {
@@ -4442,12 +4446,13 @@ struct MP7: View {
                 HStack(spacing: 6) {
                     Image(systemName: compass.weatherIcon).foregroundColor(.orange)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(weatherDisplayText).font(.headline).foregroundColor(.black)
+                        Text(weatherDisplayText).font(.headline).foregroundColor(.primary)
                         if compass.aqi >= 0 { Text("AQI \(Int(compass.aqi.rounded()))").font(.caption2).foregroundColor(.gray) }
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .background(Capsule().fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
+                .environment(\.colorScheme, Calendar.current.component(.hour, from: Date()) >= 19 || Calendar.current.component(.hour, from: Date()) < 6 ? .dark : .light)
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .topTrailing : .topLeading)
                 .padding(.top, 10).padding(.horizontal, 12).padding(.trailing, mapLandscape ? 72 : 0)
@@ -4477,6 +4482,7 @@ struct MP7: View {
                 }
             }
             .background(RoundedRectangle(cornerRadius: 27).fill(Color(UIColor.secondarySystemBackground).opacity(0.95)))
+            .environment(\.colorScheme, Calendar.current.component(.hour, from: Date()) >= 19 || Calendar.current.component(.hour, from: Date()) < 6 ? .dark : .light)
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
@@ -4512,7 +4518,7 @@ struct MP7: View {
                     Text(toastText).font(.system(size:20, weight:.bold)).foregroundColor(.black)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 13)
-                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .background(Capsule().fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                 .materialBackground(in: Capsule())
                 .shadow(color: Color.black.opacity(0.16), radius: 14, x: 0, y: 5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -4638,7 +4644,7 @@ struct MP7: View {
                     }
                     detailBottomBar(item)
                 }
-                .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color(UIColor.secondarySystemBackground).opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .materialBackground(in: RoundedRectangle(cornerRadius: 36))
                 .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                 .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
@@ -4658,7 +4664,7 @@ struct MP7: View {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
                     guideDetailContent
-                    .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color.white.opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .background(RoundedRectangle(cornerRadius: 36).fill(LinearGradient(colors: [Color(UIColor.secondarySystemBackground).opacity(0.92), Color(red: 0.90, green: 0.97, blue: 0.92).opacity(0.90), Color(red: 0.88, green: 0.94, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                     .materialBackground(in: RoundedRectangle(cornerRadius: 36))
                     .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                     .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
@@ -4720,7 +4726,7 @@ struct MP7: View {
                     }
                     .padding(22)
                     .frame(maxWidth: 360)
-                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
+                    .background(RoundedRectangle(cornerRadius: 30).fill(Color(UIColor.secondarySystemBackground).opacity(0.97)))
                     .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
                     .padding(.horizontal, 28)
                     .padding(.bottom, 120)
@@ -4738,7 +4744,7 @@ struct MP7: View {
                     }
                     .padding(22)
                     .frame(maxWidth: 360)
-                    .background(RoundedRectangle(cornerRadius: 30).fill(Color.white.opacity(0.97)))
+                    .background(RoundedRectangle(cornerRadius: 30).fill(Color(UIColor.secondarySystemBackground).opacity(0.97)))
                     .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 10)
                     .padding(.horizontal, 28)
                 }
@@ -4806,7 +4812,7 @@ struct MP7: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(mapLandscape ? 16 : 20)
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color.white.opacity(0.98)))
+                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.98)))
                     .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                     .frame(maxWidth: mapLandscape ? 400 : .infinity, alignment: .leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
@@ -4908,7 +4914,7 @@ struct MP7: View {
                                                 }
                                             }
                                             .padding(.horizontal, 14).padding(.vertical, 6)
-                                            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                            .background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                                         }
                                     } else {
                                     HStack { Text(zh ? "最近搜索" : "Recent searches").font(.system(size:20, weight:.bold)); Spacer(); if !searchHistory.isEmpty { Button(zh ? "清空" : "Clear") { searchHistory = []; UserDefaults.standard.removeObject(forKey: "mapSearchHistory") }.foregroundColor(.red) } }
@@ -4921,7 +4927,7 @@ struct MP7: View {
                                             }
                                         }
                                         .padding(.horizontal, 14).padding(.vertical, 6)
-                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                                     }
                                     Text(zh ? "搜索附近" : "Search nearby").font(.system(size:20, weight:.bold))
                                     NearbyList(zh: zh) { query = $0; searchFocused = false; searchActive = false; sheetLevel = 1; search() }
@@ -5061,9 +5067,9 @@ struct MP7: View {
                                         ScrollView(.horizontal, showsIndicators: false) {
                                             HStack(spacing: 14) {
                                                 guideCard(key: "common", icon: "star.fill", iconColor: .orange, bg: Color.yellow.opacity(0.20))
-                                                guideCard(key: "my", icon: "book.closed.fill", iconColor: .gray, bg: Color.white.opacity(0.92))
+                                                guideCard(key: "my", icon: "book.closed.fill", iconColor: .gray, bg: Color(UIColor.secondarySystemBackground).opacity(0.92))
                                                 ForEach(customGuides.indices, id: \.self) { i in
-                                                    guideCard(key: "custom:\(i)", icon: "book.closed.fill", iconColor: .gray, bg: Color.white.opacity(0.92))
+                                                    guideCard(key: "custom:\(i)", icon: "book.closed.fill", iconColor: .gray, bg: Color(UIColor.secondarySystemBackground).opacity(0.92))
                                                 }
                                             }
                                             .padding(.vertical, 2)
@@ -5173,7 +5179,7 @@ struct MP7: View {
                         }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 13)
-                    .background(Capsule().fill(Color.white.opacity(0.92)))
+                    .background(Capsule().fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                     .overlay(Capsule().stroke(Color.gray.opacity(0.18), lineWidth: 1))
                     .onChange(of: addQuery) { _ in searchAddPlaces() }
                     if addQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -5189,7 +5195,7 @@ struct MP7: View {
                             .accessibilityLabel(zh ? "搜索附近公共交通" : "Search nearby transit")
                         }
                         .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                        .background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                     } else if addResults.isEmpty {
                         Text(zh ? "正在搜索…" : "Searching…").foregroundColor(.gray).padding(.top, 8)
                     } else {
@@ -5212,7 +5218,7 @@ struct MP7: View {
                                 }
                             }
                             .padding(.horizontal, 14).padding(.vertical, 6)
-                            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.94)))
+                            .background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.94)))
                         }
                     }
                     Spacer()
@@ -5246,13 +5252,13 @@ struct MP7: View {
                             TextField(zh ? "标签" : "Label", text: $detailLabel).font(.headline)
                         }
                         .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 26).fill(Color.white.opacity(0.94)))
+                        .background(RoundedRectangle(cornerRadius: 26).fill(Color(UIColor.secondarySystemBackground).opacity(0.94)))
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(zh ? "地址" : "Address").font(.subheadline).foregroundColor(.gray)
                         Text(item.subtitle.isEmpty ? item.name : item.subtitle).font(.headline).foregroundColor(.gray)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                            .background(RoundedRectangle(cornerRadius: 26).fill(Color.white.opacity(0.94)))
+                            .background(RoundedRectangle(cornerRadius: 26).fill(Color(UIColor.secondarySystemBackground).opacity(0.94)))
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(zh ? "类型" : "Type").font(.subheadline).foregroundColor(.gray)
@@ -5271,7 +5277,7 @@ struct MP7: View {
                             }
                         }
                         .padding(.horizontal, 14).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 26).fill(Color.white.opacity(0.94)))
+                        .background(RoundedRectangle(cornerRadius: 26).fill(Color(UIColor.secondarySystemBackground).opacity(0.94)))
                     }
                     Spacer()
                 }
@@ -5580,7 +5586,7 @@ struct MP7: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(mapLandscape ? 16 : 20)
-                .background(RoundedRectangle(cornerRadius: 34).fill(Color.white.opacity(0.97)))
+                .background(RoundedRectangle(cornerRadius: 34).fill(Color(UIColor.secondarySystemBackground).opacity(0.97)))
                 .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                 .frame(maxWidth: mapLandscape ? 430 : .infinity, alignment: .leading)
                 .padding(.horizontal, 12).padding(.bottom, 12)
@@ -5725,7 +5731,7 @@ struct MP7: View {
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 28)
-                    .fill(Color.white.opacity(0.92))
+                    .fill(Color(UIColor.secondarySystemBackground).opacity(0.92))
             )
         }
     }
@@ -5793,7 +5799,7 @@ struct MP7: View {
         .padding(18)
         .background(
             RoundedRectangle(cornerRadius: 30)
-                .fill(Color.white.opacity(0.97))
+                .fill(Color(UIColor.secondarySystemBackground).opacity(0.97))
         )
         .shadow(
             color: Color.black.opacity(0.18),
@@ -7022,7 +7028,7 @@ struct MP7: View {
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 24)
-                    .fill(Color.white.opacity(0.94))
+                    .fill(Color(UIColor.secondarySystemBackground).opacity(0.94))
             )
         }
     }
@@ -7044,7 +7050,7 @@ struct MP7: View {
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 24)
-                    .fill(Color.white.opacity(0.94))
+                    .fill(Color(UIColor.secondarySystemBackground).opacity(0.94))
             )
         }
     }
@@ -7522,7 +7528,7 @@ struct MP7: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
-        .background(Capsule().fill(Color.white.opacity(0.92)))
+        .background(Capsule().fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
     }
 
     private func guideAddHistoryRow(_ name: String) -> some View {
@@ -7652,7 +7658,7 @@ struct MP7: View {
                 .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 24)
-                        .fill(Color.white.opacity(0.92))
+                        .fill(Color(UIColor.secondarySystemBackground).opacity(0.92))
                 )
         }
     }
@@ -8035,7 +8041,7 @@ struct MP7: View {
             }
             Menu { Button { message = viewed.name + "\n" + String(format: "%.6f, %.6f", viewed.latitude, viewed.longitude); showShare = true } label: { Label(zh ? "共享" : "Share", systemImage: "square.and.arrow.up") }; Button { lastViewed = ""; UserDefaults.standard.removeObject(forKey: "mapLastViewed") } label: { Label(zh ? "清除" : "Clear", systemImage: "minus.circle").foregroundColor(.red) } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) }
         }
-        .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+        .padding(14).background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
     }
     @ViewBuilder func recentSearchRow(_ item: String) -> some View {
         HStack(spacing: 12) {
