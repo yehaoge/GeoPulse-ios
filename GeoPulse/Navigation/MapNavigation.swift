@@ -3,6 +3,7 @@
 // Module: 地图、搜索、路线规划与轨迹记录
 
 import SwiftUI
+import Combine
 import AudioToolbox
 import AVFoundation
 import UIKit
@@ -3024,13 +3025,17 @@ struct MapTapView: UIViewRepresentable {
     }
     class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate, CLLocationManagerDelegate {
         let headingManager = CLLocationManager()
+        var headingCancellable: AnyCancellable?
         weak var mapView: MKMapView?
         var didStartPreview = false
         var previewToken = 0
-        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var turnAnnotation: MKPointAnnotation?; var roadAnnotation: MKPointAnnotation?; var lastTurnKind = -1; var lastRoadName = ""; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingManager.headingFilter = 1; headingManager.startUpdatingHeading(); headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
-        func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        var parent: MapTapView; var snapAnnotation: MKPointAnnotation?; var turnAnnotation: MKPointAnnotation?; var roadAnnotation: MKPointAnnotation?; var lastTurnKind = -1; var lastRoadName = ""; var lastUserMove = Date.distantPast; var smoothedHeading: Double?; var lastMoveID = 0; var lastNavigating = false; var lastHeading = -1.0; var lastRecenterID = 0; var lastOverviewID = 0; var lastOverlayKey = ""; var suppressHeadingUntil = Date.distantPast; init(_ parent: MapTapView) { self.parent = parent; super.init(); headingManager.delegate = self; headingManager.requestWhenInUseAuthorization(); headingCancellable = CM7.shared.$heading
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] heading in
+                    self?.applyHeading(heading)
+                }; headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+        func applyHeading(_ heading: Double) {
             guard let map = mapView else { return }
-            let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
             guard heading >= 0 else { return }
             if Date().timeIntervalSince(lastUserMove) < 2 || Date() < suppressHeadingUntil { return }
             if let current = smoothedHeading {
