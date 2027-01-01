@@ -2803,6 +2803,8 @@ struct PlateSettingsView: View {
     @State private var tailRemind = UserDefaults.standard.bool(forKey: "mapPlateTailRemind")
     @State private var tolls = UserDefaults.standard.stringArray(forKey: "mapTollRecords") ?? []
     @State private var tollAmount = ""
+    @State private var showProvince = false
+    @State private var powerType = UserDefaults.standard.string(forKey: "mapPlatePower") ?? "汽油"
     private var tailText: String {
         let digits = plateText.filter { $0.isNumber }
         guard let last = digits.last else {
@@ -2824,12 +2826,65 @@ struct PlateSettingsView: View {
             Text(zh ? "车牌号（只存本机）" : "Plate (on device)")
                 .font(.subheadline)
                 .foregroundColor(.gray)
-            TextField(zh ? "如 粤A12345" : "Plate", text: $plateText)
+            HStack(spacing: 6) {
+                ForEach(0..<8, id: \.self) { index in
+                    let chars = Array(plateText)
+                    Button {
+                        if index == 0 { showProvince.toggle() }
+                    } label: {
+                        Text(index < chars.count ? String(chars[index]) : (index == 7 ? "新能源" : ""))
+                            .font(index == 7 && chars.count < 8 ? .caption2 : .title3.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(index == 0 ? Color.blue : Color.gray.opacity(0.12)))
+                            .foregroundColor(index == 0 ? .white : .primary)
+                    }
+                }
+            }
+            if showProvince {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 6) {
+                    ForEach(Array("京津沪渝冀晋辽吉黑苏浙皖闽赣鲁豫鄂湘粤琼川贵云陕甘青桂蒙藏宁新"), id: \.self) { province in
+                        Button(String(province)) {
+                            var chars = Array(plateText)
+                            if chars.isEmpty {
+                                plateText = String(province)
+                            } else {
+                                chars[0] = province
+                                plateText = String(chars)
+                            }
+                            UserDefaults.standard.set(plateText, forKey: "mapPlate")
+                            showProvince = false
+                        }
+                        .frame(height: 40)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.12)))
+                    }
+                }
+            }
+            TextField(zh ? "输入后面号码，如 A12345" : "Plate", text: $plateText)
                 .textFieldStyle(.roundedBorder)
                 .font(.title3.weight(.bold))
+                .autocapitalization(.allCharacters)
                 .onChange(of: plateText) { value in
                     UserDefaults.standard.set(value, forKey: "mapPlate")
                 }
+            Text(zh ? "动力类型" : "Power")
+                .font(.subheadline)
+                .foregroundColor(.gray)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+                ForEach(["汽油", "柴油", "油电混动", "纯电动", "插混/增程"], id: \.self) { type in
+                    Button(type) {
+                        powerType = type
+                        UserDefaults.standard.set(type, forKey: "mapPlatePower")
+                        let isNew = type == "纯电动" || type == "插混/增程"
+                        newEnergy = isNew
+                        UserDefaults.standard.set(isNew, forKey: "mapPlateNewEnergy")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(powerType == type ? Color.blue : Color.gray.opacity(0.12)))
+                    .foregroundColor(powerType == type ? .white : .primary)
+                }
+            }
             HStack(spacing: 10) {
                 Button(zh ? "燃油车" : "Fuel") {
                     newEnergy = false
@@ -4405,7 +4460,7 @@ struct MP7: View {
                     EmptyView()
                 } else if mapLandscape {
                     HStack(spacing: 0) {
-                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 58, height: 54) }
+                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.primary).frame(width: 58, height: 54) }
                         .accessibilityLabel(zh ? "地图模式" : "Map mode")
                         Divider().frame(height: 34)
                         Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 58, height: 54) }
@@ -4413,7 +4468,7 @@ struct MP7: View {
                     }
                 } else {
                     VStack(spacing: 0) {
-                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.black).frame(width: 54, height: 56) }
+                        Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.primary).frame(width: 54, height: 56) }
                         .accessibilityLabel(zh ? "地图模式" : "Map mode")
                         Divider().frame(width: 34)
                         Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 54, height: 56) }
@@ -4421,7 +4476,7 @@ struct MP7: View {
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 27).fill(Color.white.opacity(0.95)))
+            .background(RoundedRectangle(cornerRadius: 27).fill(Color(UIColor.secondarySystemBackground).opacity(0.95)))
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.trailing, mapLandscape ? 84 : 12)
@@ -5033,13 +5088,23 @@ struct MP7: View {
                 .frame(maxWidth: mapLandscape ? 390 : .infinity, alignment: .leading)
                 .frame(height: mapLandscape ? (sheetLevel == 0 && !searchActive ? 104 : nil) : (sheetDragHeight ?? (searchActive ? 600 : (sheetLevel == 2 ? 560 : (sheetLevel == 1 ? 420 : 104)))), alignment: .top)
                 .frame(maxHeight: mapLandscape && (sheetLevel > 0 || searchActive) ? .infinity : nil, alignment: .top)
-                .background(RoundedRectangle(cornerRadius: 36).fill(Color(red: 0.96, green: 0.98, blue: 0.99)))
+                .background(RoundedRectangle(cornerRadius: 36).fill(
+                    Calendar.current.component(.hour, from: Date()) >= 19
+                        || Calendar.current.component(.hour, from: Date()) < 6
+                        ? Color(red: 0.11, green: 0.11, blue: 0.12)
+                        : Color(red: 0.96, green: 0.98, blue: 0.99)
+                ))
+                .environment(\.colorScheme,
+                    Calendar.current.component(.hour, from: Date()) >= 19
+                        || Calendar.current.component(.hour, from: Date()) < 6
+                        ? .dark : .light)
                 .clipShape(RoundedRectangle(cornerRadius: 36))
                 .shadow(color: Color.black.opacity(0.14), radius: 18, x: 0, y: 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchActive ? .bottomLeading : .leading) : .bottom)
             }
             .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
             .compatAnimation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
+            .compatAnimation(.spring(response: 0.45, dampingFraction: 0.95), value: searchActive)
             .onChange(of: searchFocused) { focused in
                 if focused {
                     searchActive = true
@@ -7908,6 +7973,11 @@ struct MP7: View {
                                             Text(message).font(.subheadline).foregroundColor(.gray)
                                             PinActions(zh: zh, route: { makeRoute() }, nav: { showNavigation = true }, save: { saveFavorite() }, share: { showShare = true }, nearby: { query = zh ? "餐厅" : "restaurant"; search() })
                                             if !routeText.isEmpty { Text(routeText).font(.headline).foregroundColor(.blue) }
+                                            if !plateText.isEmpty {
+                                                Text((zh ? "已添加车牌：" : "Plate: ") + plateText)
+                                                    .font(.subheadline.weight(.bold))
+                                                    .foregroundColor(.blue)
+                                            }
                                             HStack(spacing: 8) {
                                                 Text(zh ? "车牌号" : "Plate").font(.subheadline)
                                                 TextField(zh ? "如 粤A12345" : "Plate", text: $plateText)
@@ -7917,6 +7987,11 @@ struct MP7: View {
                                                         UserDefaults.standard.set(value, forKey: "mapPlate")
                                                     }
                                                 Text(zh ? "只存本机" : "On device").font(.caption).foregroundColor(.gray)
+                                                Button(zh ? "确定" : "OK") {
+                                                    UserDefaults.standard.set(plateText, forKey: "mapPlate")
+                                                    makeRoute()
+                                                }
+                                                .font(.subheadline.weight(.bold))
                                                 Button(zh ? "限行设置" : "Settings") {
                                                     showPlateSettings = true
                                                 }
@@ -7941,7 +8016,7 @@ struct MP7: View {
                                             PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
                                         }
                                         .padding(16)
-                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.92)))
+                                        .background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
                                         .sheet(isPresented: $showPlateSettings) {
                                             PlateSettingsView(zh: zh, plateText: $plateText)
                                         }
