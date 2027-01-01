@@ -140,7 +140,7 @@ if !islandText.isEmpty && !islandText.contains("四川雅安 5.3级") {
         UserDefaults.standard.set(Array(records.prefix(50)), forKey: "quakeRecords")
     }
 } } };
-if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); AudioServicesPlaySystemSound(1304);
+if c > 0 { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); QuakeSound.shared.beep();
 UserDefaults.standard.set(max(0, c - 1), forKey: "quake.countdown");
 postQuakeNotification(UserDefaults.standard.string(forKey: "quake.island") ?? "", c);
 AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
@@ -1020,7 +1020,7 @@ EmptyView() }
         }
         .overlay(Group { if showQuakeOffWarning { ZStack { Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { showQuakeOffWarning = false }; VStack(spacing: 16) { HStack(spacing: 8) { Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundColor(.yellow); Text(lang.lang == .zh ? "警告！" : "Warning!").font(.system(size:20, weight:.bold)).foregroundColor(.white) }; Text(lang.lang == .zh ? "为了你的人身安全，你是否关闭地震预警提醒！" : "For your safety, do you want to turn off earthquake alerts?").font(.headline).foregroundColor(.white).multilineTextAlignment(.center); HStack(spacing: 12) { Button { quakeAlert = false; showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "是的" : "Yes").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.22))) }; Button { showQuakeOffWarning = false } label: { Text(lang.lang == .zh ? "否" : "No").font(.headline).foregroundColor(.red).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.white)) } } }.padding(22).frame(maxWidth: 330).background(RoundedRectangle(cornerRadius: 28).fill(LinearGradient(colors: [Color(red: 0.85, green: 0.08, blue: 0.10), Color(red: 0.45, green: 0.02, blue: 0.05)], startPoint: .top, endPoint: .bottom))).overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.white.opacity(0.45), lineWidth: 1)).shadow(radius: 18) } } })
         .fullScreenCover(isPresented: $showQuakeAlert) { ZStack { Color.clear.onReceive(quakeTicker.$now) { _ in if showQuakeAlert { quakeCountdown = UserDefaults.standard.integer(forKey: "quake.countdown");
-if quakeCountdown == 0 { QuakeSound.shared.play() } else { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); AudioServicesPlaySystemSound(1304) };
+if quakeCountdown == 0 { QuakeSound.shared.play() } else { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); try? AVAudioSession.sharedInstance().setActive(true); QuakeSound.shared.beep() };
 AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
 UINotificationFeedbackGenerator().notificationOccurred(.error) } };
 LinearGradient(colors: [Color.red, Color(red: 0.6, green: 0, blue: 0)], startPoint: .top, endPoint: .bottom).ignoresSafeArea();

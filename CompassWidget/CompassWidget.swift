@@ -75,9 +75,9 @@ struct CarPlayQuakeView: View {
     }
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 34))
+                    .font(.system(size: 30))
                     .foregroundColor(.yellow)
                 VStack(alignment: .leading, spacing: 1) {
                     // The countdown timer claims all offered width,
@@ -85,24 +85,24 @@ struct CarPlayQuakeView: View {
                     // "地..." / "秒后..." on CarPlay. Pin the timer
                     // to the width of "0:16" and shrink the row so
                     // all three parts fit on one line.
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         Text("地震预警")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.red)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                             .layoutPriority(2)
                         if counting {
                             Text(timerInterval: Date()...Date(timeIntervalSince1970: state.quakeEnd), countsDown: true)
-                                .font(.system(size: 20, weight: .bold))
+                                .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(.yellow)
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
-                                .frame(width: 54, alignment: .leading)
+                                .frame(width: 46, alignment: .leading)
                         }
                         Text(counting ? "秒后到达" : "地震波已到达")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.yellow)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -127,6 +127,100 @@ struct CarPlayQuakeView: View {
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
         }
+    }
+}
+
+@available(iOS 16.1, *)
+struct CarPlayNavView: View {
+    let state: CompassAttributes.ContentState
+
+    private var isCruise: Bool {
+        if state.navInstruction.contains("巡航") {
+            return true
+        }
+        return state.navInstruction.contains("cruise")
+    }
+
+    private var turnText: String {
+        let distance = state.navTurnDistance
+        if isCruise {
+            if state.navInstruction.contains("cruise") {
+                return "Speed " + distance
+            }
+            return "速度 " + distance
+        }
+        if distance.isEmpty || distance == "已到达" || distance == "Arrived" {
+            return distance
+        }
+        if distance.contains("米") || distance.contains("公里") {
+            return "前方" + distance.replacingOccurrences(of: " ", with: "")
+        }
+        return "In " + distance
+    }
+
+    var body: some View {
+        // Dedicated CarPlay navigation layout. Reusing the lock
+        // card squeezed the centre column between the left and
+        // right overlays: the instruction wrapped one word per
+        // line and the distance / arrival rows were clipped.
+        HStack(alignment: .center, spacing: 8) {
+            VStack(spacing: 2) {
+                Image(systemName: state.navIcon)
+                    .font(.system(size: 36, weight: .bold))
+                    .foregroundColor(.green)
+                Text(isCruise ? "巡航" : "导航")
+                    .font(.system(size: 11))
+                    .foregroundColor(.white)
+            }
+            .frame(width: 52)
+            VStack(alignment: .center, spacing: 1) {
+                Text(turnText)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(state.navInstruction)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.7)
+                Text("\(state.navArrival) · \(state.navRemaining)")
+                    .font(.system(size: 12))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if !state.navCameraText.isEmpty {
+                    NavCameraRow(state: state)
+                } else if !state.navDestination.isEmpty {
+                    Text(state.navDestination)
+                        .font(.system(size: 12))
+                        .foregroundColor(.gray)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 1) {
+                Image(systemName: "location.north.fill")
+                    .font(.system(size: 28))
+                    .foregroundColor(.blue)
+                    .rotationEffect(.degrees(state.heading))
+                    .animation(.linear(duration: 0.5), value: state.heading)
+                Text("\(state.direction) \(Int(state.heading))°")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("速度 \(Int(max(0, state.navSpeed).rounded())) km/h")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.green)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(width: 92)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -323,14 +417,15 @@ struct LockView: View {
             VStack(alignment: .center, spacing: 6) {
                 if isCarPlayFamily && !context.state.quake.isEmpty { CarPlayQuakeView(state: context.state) }
                 if isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive { CarPlayInfoView(state: context.state) }
+                if isCarPlayFamily && context.state.quake.isEmpty && context.state.navActive { CarPlayNavView(state: context.state) }
                 if !isCarPlayFamily && !context.state.quake.isEmpty { TimelineView(.periodic(from: .now, by: 1)) { _ in VStack(alignment: .center, spacing: 2) { Text("地震预警").font(.system(size: 22, weight: .bold)).foregroundColor(.red); Text(context.state.quake).font(.system(size: isCarPlayFamily ? 15 : 17, weight: .bold)).foregroundColor(.white).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center); if context.state.quakeCountdown > 1 && context.state.quakeEnd > Date().timeIntervalSince1970 { Text(timerInterval: Date()...Date(timeIntervalSince1970: context.state.quakeEnd), countsDown: true).font(.system(size: 30, weight: .bold)).foregroundColor(.yellow).monospacedDigit().multilineTextAlignment(.center).frame(maxWidth: .infinity, alignment: .center) }; Text(context.state.quakeCountdown > 1 && context.state.quakeEnd > Date().timeIntervalSince1970 ? "秒后到达" : "地震波已到达").font(.system(size: 24, weight: .bold)).foregroundColor(.yellow); Text("地震避险要点：勿慌乱、先躲避、后撤离、找空间、保护头、忌电梯").font(.system(size: 10)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.5) }.padding(.leading, isCarPlayFamily ? 8 : 64).padding(.trailing, 8) } }
-                if context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 3) { HStack(spacing: 10) { Text(lockNavTurnText).font(.system(size: 27, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7) }; Text(context.state.navInstruction).font(.system(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(3).multilineTextAlignment(.center).minimumScaleFactor(0.55).allowsTightening(true).fixedSize(horizontal: false, vertical: true); Text("\(context.state.navArrival) · \(context.state.navRemaining)").font(.system(size: 14)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.55); if !context.state.navDestination.isEmpty && !(isCarPlayFamily && !context.state.navCameraText.isEmpty) { Text(context.state.navDestination).font(.system(size: 13)).foregroundColor(.gray).lineLimit(1).minimumScaleFactor(0.7) }; if !context.state.navCameraText.isEmpty { NavCameraRow(state: context.state) } }.padding(.leading, 64).padding(.trailing, 118) }
+                if !isCarPlayFamily && context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 3) { HStack(spacing: 10) { Text(lockNavTurnText).font(.system(size: 27, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7) }; Text(context.state.navInstruction).font(.system(size: 15, weight: .semibold)).foregroundColor(.white).lineLimit(3).multilineTextAlignment(.center).minimumScaleFactor(0.55).allowsTightening(true).fixedSize(horizontal: false, vertical: true); Text("\(context.state.navArrival) · \(context.state.navRemaining)").font(.system(size: 14)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.55); if !context.state.navDestination.isEmpty && !(isCarPlayFamily && !context.state.navCameraText.isEmpty) { Text(context.state.navDestination).font(.system(size: 13)).foregroundColor(.gray).lineLimit(1).minimumScaleFactor(0.7) }; if !context.state.navCameraText.isEmpty { NavCameraRow(state: context.state) } }.padding(.leading, 64).padding(.trailing, 118) }
                 if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && (context.state.lockCompass || context.state.lockLevel) { HStack(spacing: 8) { if context.state.lockCompass { Text("\(context.state.direction) \(Int(context.state.heading))°").font(.system(size: 24, weight: .bold)).foregroundColor(.white) }; if context.state.lockLevel { Text("\(context.state.level.isEmpty ? "水平仪" : context.state.level) \(String(format: "%.1f", context.state.tilt))°").font(.system(size: 18, weight: .semibold)).foregroundColor(.white) } } }
                 if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && (isCarPlayFamily ? context.state.carSpeed : context.state.lockSpeed) { Text(context.state.mileSpeed ? "速度 \(Int(max(0, context.state.speed * 0.621371))) mph" : "速度 \(Int(max(0, context.state.speed))) km/h").font(.system(size: 24, weight: .semibold)).foregroundColor(.white) }
                 if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && ((isCarPlayFamily ? context.state.carAltitude : context.state.lockAltitude) || (isCarPlayFamily ? context.state.carPressure : context.state.lockPressure)) { Text("\((isCarPlayFamily ? context.state.carAltitude : context.state.lockAltitude) ? "海拔 \(Int(context.state.altitude))m " : "")\((isCarPlayFamily ? context.state.carPressure : context.state.lockPressure) && context.state.pressure >= 0 ? "气压 \(String(format: "%.1f", context.state.pressure))hPa" : "")").foregroundColor(.white) }
                 if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && (isCarPlayFamily ? context.state.carCoords : context.state.lockCoords) { Text(String(format: "%.5f°, %.5f°", context.state.latitude, context.state.longitude)).foregroundColor(.white) }
                 if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && (isCarPlayFamily ? context.state.carPlace : context.state.lockPlace) && !context.state.place.isEmpty { Text(context.state.place).foregroundColor(.white) }
-            }.frame(maxWidth: .infinity, minHeight: lockContentMinHeight).overlay(alignment: .leading) { if !isCarPlayFamily && !context.state.quake.isEmpty { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundColor(.yellow).padding(.leading, 16) } else if context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 2) { Image(systemName: context.state.navIcon).font(.system(size: 44, weight: .bold)).foregroundColor(.green); Text(context.state.navInstruction.contains("巡航") || context.state.navInstruction.contains("cruise") ? "巡航" : "导航").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && context.state.lockCompass { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 44)).foregroundColor(.blue); Text("指南针").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.lockCompass && context.state.lockLevel == false { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 44)).foregroundColor(.blue); Text("指南针").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && context.state.lockLevel { VStack(spacing: 2) { ZStack { Circle().stroke(Color.white, lineWidth: 1.5).frame(width: 56, height: 56); Circle().stroke(Color.white.opacity(0.7), lineWidth: 1).frame(width: 30, height: 30); Circle().fill(abs(context.state.tilt) < 0.5 ? Color.green : Color.white).frame(width: 20, height: 20).offset(x: CGFloat(max(-14, min(14, context.state.tiltX * 40))), y: CGFloat(max(-14, min(14, context.state.tiltY * 40)))) }; Text("牛眼水平仪").font(.system(size: 12)).foregroundColor(.white) } } }.overlay(alignment: .trailing) { if context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 34)).foregroundColor(.blue).rotationEffect(.degrees(context.state.heading)).animation(.linear(duration: 0.5), value: context.state.heading); Text("\(context.state.direction) \(Int(context.state.heading))°").font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.8); Text("速度 \(Int(max(0, context.state.navSpeed).rounded())) km/h").font(.system(size: 15, weight: .semibold)).foregroundColor(.green).lineLimit(1) }.padding(.trailing, 14) } else if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && context.state.lockWeather && !context.state.weather.isEmpty { VStack(spacing: 2) { Image(systemName: context.state.weatherIcon).font(.system(size: 36)).foregroundColor(.white); Text(context.state.weather).font(.system(size: 16)).foregroundColor(.white); if context.state.humidity >= 0 { Text("湿度 \(Int(context.state.humidity))%").font(.system(size: 14)).foregroundColor(.white) }; if !context.state.windText.isEmpty { Text(context.state.windText).font(.system(size: 14)).foregroundColor(.white) }; if context.state.aqi >= 0 { Text("空气质量 \(Int(context.state.aqi.rounded()))").font(.system(size: 14)).foregroundColor(.white) }; if context.state.feelsLike > -900 { Text("体感温度 \(Int(context.state.feelsLike.rounded()))°").font(.system(size: 14)).foregroundColor(.white) } } } }.padding(isCarPlayFamily ? 6 : 16).activityBackgroundTint(Color.black)
+            }.frame(maxWidth: .infinity, minHeight: lockContentMinHeight).overlay(alignment: .leading) { if !isCarPlayFamily && !context.state.quake.isEmpty { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundColor(.yellow).padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 2) { Image(systemName: context.state.navIcon).font(.system(size: 44, weight: .bold)).foregroundColor(.green); Text(context.state.navInstruction.contains("巡航") || context.state.navInstruction.contains("cruise") ? "巡航" : "导航").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && context.state.lockCompass { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 44)).foregroundColor(.blue); Text("指南针").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.lockCompass && context.state.lockLevel == false { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 44)).foregroundColor(.blue); Text("指南针").font(.system(size: 12)).foregroundColor(.white) }.padding(.leading, 16) } else if !isCarPlayFamily && context.state.quake.isEmpty && context.state.lockLevel { VStack(spacing: 2) { ZStack { Circle().stroke(Color.white, lineWidth: 1.5).frame(width: 56, height: 56); Circle().stroke(Color.white.opacity(0.7), lineWidth: 1).frame(width: 30, height: 30); Circle().fill(abs(context.state.tilt) < 0.5 ? Color.green : Color.white).frame(width: 20, height: 20).offset(x: CGFloat(max(-14, min(14, context.state.tiltX * 40))), y: CGFloat(max(-14, min(14, context.state.tiltY * 40)))) }; Text("牛眼水平仪").font(.system(size: 12)).foregroundColor(.white) } } }.overlay(alignment: .trailing) { if !isCarPlayFamily && context.state.quake.isEmpty && context.state.navActive { VStack(spacing: 2) { Image(systemName: "location.north.fill").font(.system(size: 34)).foregroundColor(.blue).rotationEffect(.degrees(context.state.heading)).animation(.linear(duration: 0.5), value: context.state.heading); Text("\(context.state.direction) \(Int(context.state.heading))°").font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.8); Text("速度 \(Int(max(0, context.state.navSpeed).rounded())) km/h").font(.system(size: 15, weight: .semibold)).foregroundColor(.green).lineLimit(1) }.padding(.trailing, 14) } else if !isCarPlayFamily && context.state.quake.isEmpty && !context.state.navActive && context.state.lockWeather && !context.state.weather.isEmpty { VStack(spacing: 2) { Image(systemName: context.state.weatherIcon).font(.system(size: 36)).foregroundColor(.white); Text(context.state.weather).font(.system(size: 16)).foregroundColor(.white); if context.state.humidity >= 0 { Text("湿度 \(Int(context.state.humidity))%").font(.system(size: 14)).foregroundColor(.white) }; if !context.state.windText.isEmpty { Text(context.state.windText).font(.system(size: 14)).foregroundColor(.white) }; if context.state.aqi >= 0 { Text("空气质量 \(Int(context.state.aqi.rounded()))").font(.system(size: 14)).foregroundColor(.white) }; if context.state.feelsLike > -900 { Text("体感温度 \(Int(context.state.feelsLike.rounded()))°").font(.system(size: 14)).foregroundColor(.white) } } } }.padding(isCarPlayFamily ? 6 : 16).activityBackgroundTint(Color.black)
     }
 }
 
