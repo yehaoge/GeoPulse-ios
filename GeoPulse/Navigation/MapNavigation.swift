@@ -2779,6 +2779,7 @@ struct MapTapView: UIViewRepresentable {
     var turnDistance = 0.0
     var roadName = ""
     var alternateRoutes: [MKRoute] = []
+    var gaodeLine: [CLLocationCoordinate2D] = []
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView(frame: .zero); map.delegate = context.coordinator; context.coordinator.mapView = map; map.showsUserLocation = true; map.setRegion(region, animated: false)
@@ -2799,7 +2800,7 @@ struct MapTapView: UIViewRepresentable {
         let alternatePoints = alternateRoutes.reduce(0) {
             $0 + $1.polyline.pointCount
         }
-        let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)-\(alternateRoutes.count)-\(alternatePoints)"
+        let overlayKey = "\(route?.polyline.pointCount ?? 0)-\(trackSegments.count)-\(tripPreview.count)-\(navigating)-\(alternateRoutes.count)-\(alternatePoints)-\(gaodeLine.count)"
         if context.coordinator.lastOverlayKey == overlayKey && !map.overlays.isEmpty {
             // 路线没变不重画，防闪烁卡顿
         } else {
@@ -2823,6 +2824,12 @@ struct MapTapView: UIViewRepresentable {
         if tripPreview.count > 1 {
             map.addOverlay(TrackCasingPolyline(coordinates: tripPreview, count: tripPreview.count))
             map.addOverlay(NavigationRoutePolyline(coordinates: tripPreview, count: tripPreview.count))
+        }
+        if gaodeLine.count > 1 {
+            map.addOverlay(
+                AlternateRoutePolyline(coordinates: gaodeLine, count: gaodeLine.count),
+                level: .aboveRoads
+            )
         }
         if let route = route {
             let count = route.polyline.pointCount
@@ -3559,8 +3566,8 @@ struct MapCompassSpeedBadge: View {
                     .font(.system(size: 28, weight: .bold))
                     .foregroundColor(.black)
                 Text("km/h")
-                    .font(.caption)
-                    .foregroundColor(.gray)
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.black)
             }
             .frame(width: 72, height: 72)
             .materialBackground(in: Circle())
@@ -3704,6 +3711,8 @@ struct MP7: View {
     @State private var route: MKRoute? = nil
     @State private var routeText = ""
     @State private var gaodeRouteInfo = ""
+    @State private var gaodeOptions: [(String, [CLLocationCoordinate2D])] = []
+    @State private var gaodeChoice = -1
     @State private var plateText = UserDefaults.standard.string(forKey: "mapPlate") ?? ""
     @State private var routeOptions: [MKRoute] = []
     @State private var routeChoice = 0
@@ -4131,6 +4140,9 @@ struct MP7: View {
                     }
                     : [],
                 tripPreview: tripPreview,
+                gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
+                    ? gaodeOptions[gaodeChoice].1
+                    : [],
                 navigating: navManager.navigating,
                 navHeading: navManager.navigating
                     ? (navManager.headingDegrees / 5).rounded() * 5
@@ -7759,7 +7771,32 @@ struct MP7: View {
                                                     }
                                                 Text(zh ? "只存本机" : "On device").font(.caption).foregroundColor(.gray)
                                             }
-                                            if !gaodeRouteInfo.isEmpty { Text(gaodeRouteInfo).font(.subheadline).foregroundColor(.primary).fixedSize(horizontal: false, vertical: true) }
+                                            if !gaodeOptions.isEmpty {
+                                                Text(zh ? "高德路线参考（点选看路线）" : "Gaode routes")
+                                                    .font(.subheadline.weight(.bold))
+                                                ForEach(Array(gaodeOptions.enumerated()), id: \.offset) { idx, option in
+                                                    Button {
+                                                        gaodeChoice = idx
+                                                    } label: {
+                                                        HStack {
+                                                            Text(option.0)
+                                                                .font(.subheadline)
+                                                                .foregroundColor(.primary)
+                                                                .multilineTextAlignment(.leading)
+                                                            Spacer()
+                                                            if gaodeChoice == idx {
+                                                                Image(systemName: "checkmark.circle.fill")
+                                                                    .foregroundColor(.blue)
+                                                            }
+                                                        }
+                                                        .padding(10)
+                                                        .background(
+                                                            RoundedRectangle(cornerRadius: 12)
+                                                                .fill(gaodeChoice == idx ? Color.blue.opacity(0.15) : Color.gray.opacity(0.12))
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { routeChoice = idx; route = r; routeText = routeSummary(r); zoomToRoute(r) } } }
                                             PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
                                         }
@@ -8413,7 +8450,7 @@ struct MP7: View {
         if plate.count >= 6 {
             strategies.append(("避开限行", 4))
         }
-        var lines: [String] = []
+        var lines: [(String, [CLLocationCoordinate2D])] = []
         var pending = strategies.count
         for (name, strategy) in strategies {
             var query = "key=\(key)&origin=\(origin.longitude),\(origin.latitude)&destination=\(dest.longitude),\(dest.latitude)&strategy=\(strategy)&extensions=all"
@@ -8431,6 +8468,7 @@ struct MP7: View {
             }
             URLSession.shared.dataTask(with: url) { data, _, _ in
                 var line = ""
+                var coords: [CLLocationCoordinate2D] = []
                 if let data = data,
                    let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                    let route = obj["route"] as? [String: Any],
@@ -8444,6 +8482,16 @@ struct MP7: View {
                     if let steps = path["steps"] as? [[String: Any]] {
                         for step in steps {
                             lights += Int(step["traffic_lights"] as? String ?? "") ?? 0
+                            if let polyline = step["polyline"] as? String {
+                                for pair in polyline.split(separator: ";") {
+                                    let xy = pair.split(separator: ",")
+                                    if xy.count == 2,
+                                       let lon = Double(xy[0]),
+                                       let lat = Double(xy[1]) {
+                                        coords.append(CLLocationCoordinate2D(latitude: lat, longitude: lon))
+                                    }
+                                }
+                            }
                             if let tmcs = step["tmcs"] as? [[String: Any]] {
                                 for tmc in tmcs {
                                     let status = tmc["status"] as? String ?? ""
@@ -8463,10 +8511,11 @@ struct MP7: View {
                     }
                 }
                 DispatchQueue.main.async {
-                    if !line.isEmpty { lines.append(line) }
+                    if !line.isEmpty { lines.append((line, coords)) }
                     pending -= 1
                     if pending == 0 && !lines.isEmpty {
-                        gaodeRouteInfo = "高德路线参考\n" + lines.joined(separator: "\n")
+                        gaodeOptions = lines
+                        gaodeChoice = 0
                     }
                 }
             }.resume()
