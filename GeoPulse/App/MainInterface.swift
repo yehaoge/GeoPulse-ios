@@ -44,6 +44,7 @@ struct SP7: View {
     @Binding var showNodePicker: Bool
     @Binding var nodeGroupChina: Bool
     @Binding var nodePickerLevel: Int
+    @State private var showDiagnostics = false
     private var unit: SpeedUnit { SpeedUnit(rawValue: unitRaw) ?? .mbps }
     private var node: SpeedNode { SpeedNode(rawValue: nodeRaw) ?? .chinaAuto }
     private func t(_ k: K) -> String { lang.t(k) }
@@ -90,6 +91,32 @@ struct SP7: View {
                     startButton
                     infoCard
                     metricsRow
+                    Button {
+                        showDiagnostics = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundColor(.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(lang.lang == .zh ? "专业网络诊断" : "Network Diagnostics")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(.white)
+                                Text(lang.lang == .zh ? "Ping · DNS · 端口 · 一键诊断" : "Ping · DNS · Port · Diagnose")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(.white.opacity(0.85))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.85))
+                        }
+                        .padding(14)
+                        .background(Color.white.opacity(0.16))
+                        .cornerRadius(18)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     if let detail = engine.errorDetail {
                         Text("\(t(.testFailed)) (\(detail))")
                             .font(.footnote)
@@ -112,6 +139,9 @@ struct SP7: View {
             .navigationBarHidden(true)
         }
         .environment(\.locale, lang.locale)
+        .fullScreenCover(isPresented: $showDiagnostics) {
+            NetworkDiagnosticsView(lang: lang)
+        }
         .onAppear { info.refresh(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { info.refresh() } }
         .onChange(of: info.countryCode) { code in
             if code == "CN" { nodeRaw = SpeedNode.chinaAuto.rawValue }
@@ -950,7 +980,7 @@ private struct IntroSheet: View {
     var body: some View {
         let sections: [(String, String)] = lang.lang == .zh ? [
             ("地震预警", "国内及港澳台地震信息通过 Wolfx 转发接收中国地震台网发布的数据，国外地震信息来自 USGS；GeoPulse 不是中国地震台网或 USGS 的官方应用，也不代表官方发布或授权。数据经第三方转发和网络接收，可能延迟、遗漏或中断，不保证每次都能在地震波到达前收到，不能作为唯一安全保障，请以当地政府和地震部门发布为准。可选和自定义提醒距离，倒计时、声音、震动、灵动岛、锁屏实时活动和通知，避险要点，紧急联系人短信，闪光灯求救，记录只存本机。"),
-            ("网络测速", "最高 10000 Mbps（10 Gbps），下载、上传、延迟、抖动和丢包测试，国内和全球 190 个国家/地区 14794 条线路最快路线，下载 48 连接、上传 48 连接，Mbps / MB/s 切换，历史记录和趋势图。"),
+            ("网络测速", "最高 10000 Mbps（10 Gbps），下载、上传、延迟、抖动和丢包测试，国内和全球 190 个国家/地区 14794 条线路最快路线，下载 48 连接、上传 48 连接，Mbps / MB/s 切换，历史记录和趋势图。专业网络诊断：Ping、DNS 查询、端口检测和一键诊断，定位网络慢在哪一层。"),
             ("指南针", "苹果风格表盘，十六方位，目标方向锁定，牛眼/管式水平仪，日出日落方向和时间，当前太阳位置，月出月落和月相，黄金时刻，银河方向、最佳时间和高度，真北/磁北和磁偏角，海拔、气压、定位精度、GPS 经纬度，位置（网络优先、离线可用），点按复制经纬度和位置，GPS 速度（公里/英里切换），天气（国内中央气象台、国外 Open-Meteo，含湿度、风和降水，空气质量来自国控监测站，紫外线和体感温度来自 Open-Meteo，风盘风速、阵风和方向来自和风天气），天气预报通知（台风、降雨、雷电、空气质量和紫外线）。"),
             ("地图", "苹果风格地图，地点和经纬度搜索，语音听写，Siri 建议，最近搜索，家/工作置顶，标记位置，地点详情，探索/驾车/公共交通/卫星模式，驾车和步行路线选择与导航，驾车巡航（无目的地车头向上跟随、电子狗提醒、已巡航里程和时间、平均速度），HUD 速度显示（全屏大字速度和方向，镜像反射到挡风玻璃，屏幕常亮），自动重规划，转弯前500/200米提前语音播报（普通话/粤语可选），超速提醒，夜间模式，停车和服务区图标，共享到达时间，电子狗测速摄像头和红绿灯提醒（路线前方500/200米语音提醒、限速和超速提醒，灵动岛和锁屏同步显示，数据来自OpenStreetMap，覆盖不全请以现场为准），路线白色方向箭头、路口引导箭头、备选路线和道路名称，路况显示条和沿途经过城市天气提醒（雨、雪、雾、雷雨语音提醒），轨迹记录，导航记录，停车找车（驾车导航到达或停稳结束自动保存停车位置和经纬度，可补楼层备注照片并步行导航找车），指南/收藏，指南针和速度徽章，横屏侧边面板，内地 GCJ-02、港澳台和国外 WGS-84。"),
             ("查询", "IP 和手机号查询，支持离线和国际区号识别。"),

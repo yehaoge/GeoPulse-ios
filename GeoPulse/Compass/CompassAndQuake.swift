@@ -119,6 +119,7 @@ final class CM7: NSObject, ObservableObject, CLLocationManagerDelegate { static 
     private let altimeter = CMAltimeter()
     private let motion = CMMotionManager()
     private let manager = CLLocationManager()
+    private var lastHeadingUpdate = Date.distantPast
     override init() { super.init(); manager.delegate = self; manager.headingFilter = 0.5; manager.desiredAccuracy = kCLLocationAccuracyBest; manager.distanceFilter = kCLDistanceFilterNone }
     func start() { GN7.load(); startQuakeWS(); startEEWWS();
 if islandTimer == nil { islandTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in if !(UserDefaults.standard.string(forKey: "quake.island") ?? "").isEmpty { let c = max(0, Int((UserDefaults.standard.double(forKey: "quake.end") - Date().timeIntervalSince1970).rounded()));
@@ -147,6 +148,7 @@ AudioServicesPlayAlertSound(kSystemSoundID_Vibrate);
 AudioServicesPlaySystemSound(1520);
 
 if c - 1 <= 1 { self?.pushIsland(force: true) } } };
+if Date().timeIntervalSince(self?.lastHeadingUpdate ?? .distantPast) > 3 { self?.manager.startUpdatingHeading() }
 self?.pushIsland() } };
 if UserDefaults.standard.bool(forKey: "feature.dynamicIsland") || UserDefaults.standard.object(forKey: "compass.quakeAlert") == nil || UserDefaults.standard.bool(forKey: "compass.quakeAlert") { manager.requestAlwaysAuthorization();
 manager.allowsBackgroundLocationUpdates = true;
@@ -154,13 +156,14 @@ manager.pausesLocationUpdatesAutomatically = false } else { manager.requestWhenI
 manager.startUpdatingLocation();
 manager.startUpdatingHeading();
 if CMAltimeter.isRelativeAltitudeAvailable() { altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] d, _ in if let d = d { self?.pressure = d.pressure.doubleValue * 10 } } };
-if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 120.0;
+if motion.isDeviceMotionAvailable { motion.deviceMotionUpdateInterval = 1.0 / 30.0;
 motion.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in guard let self = self, let d = d else { return };
 let g = d.gravity;
-self.tiltX = g.x;
-self.tiltY = g.y;
-self.tiltZ = g.z;
-self.tiltAngle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi } } }
+if abs(g.x - self.tiltX) > 0.0005 { self.tiltX = g.x }
+if abs(g.y - self.tiltY) > 0.0005 { self.tiltY = g.y }
+if abs(g.z - self.tiltZ) > 0.0005 { self.tiltZ = g.z }
+let angle = atan2(sqrt(g.x*g.x+g.y*g.y), -g.z) * 180 / .pi
+if abs(angle - self.tiltAngle) > 0.01 { self.tiltAngle = angle } } } }
     func validWeatherNumber(_ value: Double?, _ minValue: Double, _ maxValue: Double) -> Double? {
         guard let value = value, value.isFinite, value >= minValue, value <= maxValue else { return nil }
         return value
@@ -527,6 +530,12 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        // Negative accuracy means the reading is invalid
+        // (magnetic interference); keep the last good heading
+        // instead of freezing on a bogus value. The 1s timer
+        // restarts heading updates if valid readings stall.
+        guard newHeading.headingAccuracy >= 0 else { return }
+        lastHeadingUpdate = Date()
         trueHeading = newHeading.trueHeading; magneticHeading = newHeading.magneticHeading
         let target = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
         var diff = target - heading
