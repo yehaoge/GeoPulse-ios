@@ -1532,6 +1532,10 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
         trafficBarLastCheck = Date()
         trafficBarGeneration += 1
         let generation = trafficBarGeneration
+        // Real Gaode traffic first; Apple estimate is fallback.
+        if fetchGaodeTrafficBar(generation: generation) {
+            return
+        }
         let total = routeCumulative.last ?? route?.distance ?? 0
         guard total > 0 else { return }
         let travelled = max(0, total - remainingDistance)
@@ -1559,6 +1563,72 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
             levels: [],
             generation: generation
         )
+    }
+
+    private func fetchGaodeTrafficBar(generation: Int) -> Bool {
+        guard zh,
+              let dest = destination,
+              let loc = manager.location else {
+            return false
+        }
+        let key = NCVault.s(16237)
+        let base = NCVault.s(16239)
+        guard !key.isEmpty, !base.isEmpty else { return false }
+        let origin = gcj02Coordinate(loc.coordinate)
+        let query = "key=\(key)&origin=\(origin.longitude),\(origin.latitude)&destination=\(dest.longitude),\(dest.latitude)&strategy=4&extensions=all"
+        guard let url = URL(string: base + "?" + query) else { return false }
+        let total = routeCumulative.last ?? route?.distance ?? 0
+        let travelled = max(0, total - remainingDistance)
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let self = self else { return }
+            var segments: [(Double, Int)] = []
+            if let data = data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let route = obj["route"] as? [String: Any],
+               let paths = route["paths"] as? [[String: Any]],
+               let path = paths.first,
+               let steps = path["steps"] as? [[String: Any]] {
+                for step in steps {
+                    if let tmcs = step["tmcs"] as? [[String: Any]] {
+                        for tmc in tmcs {
+                            let distance = Double(tmc["distance"] as? String ?? "") ?? 0
+                            let status = tmc["status"] as? String ?? ""
+                            let level = status == "3" || status == "4" ? 2 : (status == "2" ? 1 : 0)
+                            if distance > 0 {
+                                segments.append((distance, level))
+                            }
+                        }
+                    }
+                }
+            }
+            DispatchQueue.main.async {
+                guard self.navigating,
+                      self.trafficBarGeneration == generation,
+                      !segments.isEmpty else {
+                    return
+                }
+                let segmentCount = min(8, max(2, Int(self.remainingDistance / 3000)))
+                let segmentLength = self.remainingDistance / Double(segmentCount)
+                var levels: [Int] = []
+                var ends: [Double] = []
+                var cursor = 0.0
+                var index = 0
+                for part in 0..<segmentCount {
+                    let partEnd = segmentLength * Double(part + 1)
+                    var worst = 0
+                    while index < segments.count && cursor < partEnd {
+                        worst = max(worst, segments[index].1)
+                        cursor += segments[index].0
+                        index += 1
+                    }
+                    levels.append(worst)
+                    ends.append(travelled + partEnd)
+                }
+                self.trafficBarLevels = levels
+                self.trafficBarSegmentEnds = ends
+            }
+        }.resume()
+        return true
     }
 
     private func fetchTrafficBarSegment(
@@ -3633,6 +3703,8 @@ struct MP7: View {
     @State private var showModes = false
     @State private var route: MKRoute? = nil
     @State private var routeText = ""
+    @State private var gaodeRouteInfo = ""
+    @State private var plateText = UserDefaults.standard.string(forKey: "mapPlate") ?? ""
     @State private var routeOptions: [MKRoute] = []
     @State private var routeChoice = 0
     @State private var routeDestination: CLLocationCoordinate2D? = nil
@@ -7677,6 +7749,17 @@ struct MP7: View {
                                             Text(message).font(.subheadline).foregroundColor(.gray)
                                             PinActions(zh: zh, route: { makeRoute() }, nav: { showNavigation = true }, save: { saveFavorite() }, share: { showShare = true }, nearby: { query = zh ? "餐厅" : "restaurant"; search() })
                                             if !routeText.isEmpty { Text(routeText).font(.headline).foregroundColor(.blue) }
+                                            HStack(spacing: 8) {
+                                                Text(zh ? "车牌号" : "Plate").font(.subheadline)
+                                                TextField(zh ? "如 粤A12345" : "Plate", text: $plateText)
+                                                    .textFieldStyle(.roundedBorder)
+                                                    .frame(width: 140)
+                                                    .onChange(of: plateText) { value in
+                                                        UserDefaults.standard.set(value, forKey: "mapPlate")
+                                                    }
+                                                Text(zh ? "只存本机" : "On device").font(.caption).foregroundColor(.gray)
+                                            }
+                                            if !gaodeRouteInfo.isEmpty { Text(gaodeRouteInfo).font(.subheadline).foregroundColor(.primary).fixedSize(horizontal: false, vertical: true) }
                                             if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { routeChoice = idx; route = r; routeText = routeSummary(r); zoomToRoute(r) } } }
                                             PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
                                         }
@@ -8311,6 +8394,84 @@ struct MP7: View {
         }
     }
     func zoomToRoute(_ r: MKRoute) { let rect = r.polyline.boundingMapRect; let nw = MKMapPoint(x: rect.minX, y: rect.minY).coordinate; let se = MKMapPoint(x: rect.maxX, y: rect.maxY).coordinate; region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (nw.latitude + se.latitude) / 2, longitude: (nw.longitude + se.longitude) / 2), span: MKCoordinateSpan(latitudeDelta: max(0.01, abs(nw.latitude - se.latitude) * 1.45), longitudeDelta: max(0.01, abs(se.longitude - nw.longitude) * 1.35))); moveID += 1 }
+    // Gaode route preferences: compare avoid-congestion,
+    // avoid-tolls and no-highway against the default route,
+    // with tolls and traffic-light count. Navigation itself
+    // stays Apple; this is planning information.
+    func fetchGaodeRouteInfo(from origin: CLLocationCoordinate2D, to dest: CLLocationCoordinate2D) {
+        guard zh else { return }
+        let key = NCVault.s(16237)
+        let base = NCVault.s(16239)
+        guard !key.isEmpty, !base.isEmpty else { return }
+        var strategies: [(String, Int)] = [
+            ("推荐", 0), ("避开拥堵", 4), ("避开收费", 1), ("不走高速", 3)
+        ]
+        let plate = plateText
+            .replacingOccurrences(of: "·", with: "")
+            .replacingOccurrences(of: " ", with: "")
+            .uppercased()
+        if plate.count >= 6 {
+            strategies.append(("避开限行", 4))
+        }
+        var lines: [String] = []
+        var pending = strategies.count
+        for (name, strategy) in strategies {
+            var query = "key=\(key)&origin=\(origin.longitude),\(origin.latitude)&destination=\(dest.longitude),\(dest.latitude)&strategy=\(strategy)&extensions=all"
+            if name == "避开限行", plate.count >= 6 {
+                let province = String(plate.prefix(1))
+                let number = String(plate.dropFirst())
+                query += "&province=\(province)&number=\(number)"
+            }
+            let encodedQuery = query.addingPercentEncoding(
+                withAllowedCharacters: .urlQueryAllowed
+            ) ?? query
+            guard let url = URL(string: base + "?" + encodedQuery) else {
+                pending -= 1
+                continue
+            }
+            URLSession.shared.dataTask(with: url) { data, _, _ in
+                var line = ""
+                if let data = data,
+                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let route = obj["route"] as? [String: Any],
+                   let paths = route["paths"] as? [[String: Any]],
+                   let path = paths.first {
+                    let distance = Double(path["distance"] as? String ?? "") ?? 0
+                    let duration = Double(path["duration"] as? String ?? "") ?? 0
+                    let tolls = Double(path["tolls"] as? String ?? "") ?? 0
+                    var lights = 0
+                    var congested = 0.0
+                    if let steps = path["steps"] as? [[String: Any]] {
+                        for step in steps {
+                            lights += Int(step["traffic_lights"] as? String ?? "") ?? 0
+                            if let tmcs = step["tmcs"] as? [[String: Any]] {
+                                for tmc in tmcs {
+                                    let status = tmc["status"] as? String ?? ""
+                                    if status == "3" || status == "4" {
+                                        congested += Double(tmc["distance"] as? String ?? "") ?? 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    line = String(
+                        format: "%@ %.1f公里 %d分钟 收费%.0f元 红绿灯%d个",
+                        name, distance / 1000, Int(duration / 60), tolls, lights
+                    )
+                    if congested > 100 {
+                        line += String(format: " 拥堵%.1f公里", congested / 1000)
+                    }
+                }
+                DispatchQueue.main.async {
+                    if !line.isEmpty { lines.append(line) }
+                    pending -= 1
+                    if pending == 0 && !lines.isEmpty {
+                        gaodeRouteInfo = "高德路线参考\n" + lines.joined(separator: "\n")
+                    }
+                }
+            }.resume()
+        }
+    }
     func makeRoute() {
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.startUpdatingLocation()
@@ -8353,6 +8514,10 @@ struct MP7: View {
                     zoomToRoute(first)
                     sheetLevel = 0
                     showToast(routeText)
+                    fetchGaodeRouteInfo(
+                        from: gcj02Coordinate(loc.coordinate),
+                        to: destination
+                    )
                 } else {
                     routeText = zh ? "没找到路线" : "No route"
                 }
