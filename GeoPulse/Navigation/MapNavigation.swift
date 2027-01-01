@@ -2778,10 +2778,9 @@ struct GaodeOptionRow: View {
                     .foregroundColor(.primary)
                     .multilineTextAlignment(.leading)
                 Spacer()
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.blue)
-                }
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(.blue)
+                    .opacity(selected ? 1 : 0)
             }
             .padding(10)
             .background(
@@ -2805,6 +2804,7 @@ struct PlateSettingsView: View {
     @State private var tollAmount = ""
     @State private var showProvince = false
     @State private var powerType = UserDefaults.standard.string(forKey: "mapPlatePower") ?? "汽油"
+    @FocusState private var plateFocused: Bool
     private var mapNightDark: Bool {
         let hour = Calendar.current.component(.hour, from: Date())
         return hour >= 19 || hour < 6
@@ -2834,7 +2834,11 @@ struct PlateSettingsView: View {
                 ForEach(0..<8, id: \.self) { index in
                     let chars = Array(plateText)
                     Button {
-                        if index == 0 { showProvince.toggle() }
+                        if index == 0 {
+                            showProvince.toggle()
+                        } else {
+                            plateFocused = true
+                        }
                     } label: {
                         Text(index < chars.count ? String(chars[index]) : (index == 7 ? "新能源" : ""))
                             .font(index == 7 && chars.count < 8 ? .caption2 : .title3.weight(.bold))
@@ -2865,9 +2869,10 @@ struct PlateSettingsView: View {
                 }
             }
             TextField(zh ? "输入后面号码，如 A12345" : "Plate", text: $plateText)
-                .textFieldStyle(.roundedBorder)
-                .font(.title3.weight(.bold))
                 .autocapitalization(.allCharacters)
+                .focused($plateFocused)
+                .frame(height: 1)
+                .opacity(0.01)
                 .onChange(of: plateText) { value in
                     UserDefaults.standard.set(value, forKey: "mapPlate")
                 }
@@ -5111,7 +5116,6 @@ struct MP7: View {
             }
             .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
             .compatAnimation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
-            .compatAnimation(.spring(response: 0.45, dampingFraction: 0.95), value: searchActive)
             .onChange(of: searchFocused) { focused in
                 if focused {
                     searchActive = true
@@ -7985,15 +7989,24 @@ struct MP7: View {
                                                     .font(.subheadline.weight(.bold))
                                                     .foregroundColor(.blue)
                                             }
-                                            HStack(spacing: 8) {
-                                                Text(zh ? "车牌号" : "Plate").font(.subheadline)
-                                                TextField(zh ? "如 粤A12345" : "Plate", text: $plateText)
-                                                    .textFieldStyle(.roundedBorder)
-                                                    .frame(width: 140)
-                                                    .onChange(of: plateText) { value in
-                                                        UserDefaults.standard.set(value, forKey: "mapPlate")
+                                            Text(zh ? "车牌号（只存本机）" : "Plate").font(.subheadline).foregroundColor(.gray)
+                                            HStack(spacing: 6) {
+                                                ForEach(0..<8, id: \.self) { index in
+                                                    let chars = Array(plateText)
+                                                    Button {
+                                                        showPlateSettings = true
+                                                    } label: {
+                                                        Text(index < chars.count ? String(chars[index]) : (index == 7 ? "新能源" : ""))
+                                                            .font(index == 7 && chars.count < 8 ? .caption2 : .headline.weight(.bold))
+                                                            .frame(maxWidth: .infinity)
+                                                            .frame(height: 42)
+                                                            .background(RoundedRectangle(cornerRadius: 10).fill(index == 0 ? Color.blue : Color.gray.opacity(0.12)))
+                                                            .foregroundColor(index == 0 ? .white : .primary)
                                                     }
-                                                Text(zh ? "只存本机" : "On device").font(.caption).foregroundColor(.gray)
+                                                }
+                                            }
+                                            HStack(spacing: 16) {
+                                                Spacer()
                                                 Button(zh ? "确定" : "OK") {
                                                     UserDefaults.standard.set(plateText, forKey: "mapPlate")
                                                     makeRoute()
