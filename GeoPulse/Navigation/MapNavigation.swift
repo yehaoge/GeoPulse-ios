@@ -2774,7 +2774,7 @@ struct GaodeOptionRow: View {
         Button(action: onTap) {
             HStack {
                 Text(title)
-                    .font(.subheadline)
+                    .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.primary)
                     .multilineTextAlignment(.leading)
                 Spacer()
