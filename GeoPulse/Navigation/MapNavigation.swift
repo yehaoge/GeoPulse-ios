@@ -2756,6 +2756,33 @@ struct NavElectronicDogView: View {
     }
 }
 
+
+struct GaodeOptionRow: View {
+    let title: String
+    let selected: Bool
+    let onTap: () -> Void
+    var body: some View {
+        Button(action: onTap) {
+            HStack {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundColor(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer()
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.blue)
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(selected ? Color.blue.opacity(0.15) : Color.gray.opacity(0.12))
+            )
+        }
+    }
+}
+
 struct MapTapView: UIViewRepresentable {
     @Binding var region: MKCoordinateRegion
     @Binding var 标记: MapPin?
@@ -7774,26 +7801,12 @@ struct MP7: View {
                                             if !gaodeOptions.isEmpty {
                                                 Text(zh ? "高德路线参考（点选看路线）" : "Gaode routes")
                                                     .font(.subheadline.weight(.bold))
-                                                ForEach(Array(gaodeOptions.enumerated()), id: \.offset) { idx, option in
-                                                    Button {
+                                                ForEach(gaodeOptions.indices, id: \.self) { idx in
+                                                    GaodeOptionRow(
+                                                        title: gaodeOptions[idx].0,
+                                                        selected: gaodeChoice == idx
+                                                    ) {
                                                         gaodeChoice = idx
-                                                    } label: {
-                                                        HStack {
-                                                            Text(option.0)
-                                                                .font(.subheadline)
-                                                                .foregroundColor(.primary)
-                                                                .multilineTextAlignment(.leading)
-                                                            Spacer()
-                                                            if gaodeChoice == idx {
-                                                                Image(systemName: "checkmark.circle.fill")
-                                                                    .foregroundColor(.blue)
-                                                            }
-                                                        }
-                                                        .padding(10)
-                                                        .background(
-                                                            RoundedRectangle(cornerRadius: 12)
-                                                                .fill(gaodeChoice == idx ? Color.blue.opacity(0.15) : Color.gray.opacity(0.12))
-                                                        )
                                                     }
                                                 }
                                             }
