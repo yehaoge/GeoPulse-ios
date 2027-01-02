@@ -3367,7 +3367,7 @@ struct MapTapView: UIViewRepresentable {
             let smoothHeading = smoothedHeading ?? heading
             lastHeading = smoothHeading
             if parent.navigating {
-                let center = map.userLocation.coordinate
+                let center = headingManager.location.map { gcj02Coordinate($0.coordinate) } ?? map.userLocation.coordinate
                 let safeHeading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
                     map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 900, pitch: 45, heading: safeHeading), animated: false)
