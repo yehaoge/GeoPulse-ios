@@ -5113,6 +5113,9 @@ struct MP7: View {
                                         trackHistoryRow(pair.offset, pair.element)
                                     }
                                     Text(zh ? "导航记录" : "Navigation records").font(.system(size:20, weight:.bold))
+                                        .onAppear {
+                                            tripRecords = UserDefaults.standard.stringArray(forKey: "mapTripRecords") ?? []
+                                        }
                                     if tripRecords.isEmpty {
                                         Text(zh ? "导航结束后，走过的路线会自动记在这里" : "After navigation, your navigation route is saved here").foregroundColor(.gray)
                                     } else {
