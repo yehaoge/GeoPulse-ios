@@ -802,9 +802,9 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     var islandIcon: String {
         if cruising { return "car.fill" }
         if arrived { return "checkmark.circle.fill" }
+        if instruction.contains("掉头") || instruction.lowercased().contains("u-turn") { return "arrow.uturn.up" }
         if instruction.contains("左") || instruction.lowercased().contains("left") { return "arrow.turn.up.left" }
         if instruction.contains("右") || instruction.lowercased().contains("right") { return "arrow.turn.up.right" }
-        if instruction.contains("掉头") || instruction.lowercased().contains("u-turn") { return "arrow.uturn.up" }
         return "arrow.up"
     }
     var islandTurnText: String {
@@ -3356,7 +3356,7 @@ struct MapTapView: UIViewRepresentable {
         func applyHeading(_ heading: Double) {
             guard let map = mapView else { return }
             guard heading >= 0 else { return }
-            if Date() < suppressHeadingUntil { return }
+            if Date().timeIntervalSince(lastUserMove) < 5 || Date() < suppressHeadingUntil { return }
             if let current = smoothedHeading {
                 var diff = heading - current
                 while diff > 180 { diff -= 360 }
@@ -5402,7 +5402,7 @@ struct MP7: View {
                             }
                             .frame(width: navCompact ? 48 : 64, height: navCompact ? 48 : 64)
                         } else {
-                            Image(systemName: navManager.instruction.contains("左") ? "arrow.turn.up.left" : (navManager.instruction.contains("右") ? "arrow.turn.up.right" : "arrow.up")).font(.system(size: navCompact ? 34 : 46, weight: .bold)).foregroundColor(.white).frame(width: navCompact ? 48 : 64, height: navCompact ? 48 : 64)
+                            Image(systemName: navManager.instruction.contains("掉头") ? "arrow.uturn.up" : (navManager.instruction.contains("左") ? "arrow.turn.up.left" : (navManager.instruction.contains("右") ? "arrow.turn.up.right" : "arrow.up"))).font(.system(size: navCompact ? 34 : 46, weight: .bold)).foregroundColor(.white).frame(width: navCompact ? 48 : 64, height: navCompact ? 48 : 64)
                         }
                         VStack(alignment: .leading, spacing: 5) {
                             Text(navManager.instruction)
