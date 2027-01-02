@@ -25,7 +25,7 @@ import UserNotifications
 import HealthKit
 import Photos
 
-struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 20) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 44, height: 44) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 40, height: 40) } }.padding(.horizontal, 14).padding(.vertical, 0).glassCapsuleBackground().shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
+struct DetailBottomBar: View { let zh: Bool; let plus: Bool; let starred: Bool; let add: ()->Void; let star: ()->Void; let more: ()->Void; var body: some View { HStack(spacing: 12) { Button { add() } label: { Image(systemName: plus ? "plus" : "checkmark").font(.system(size:20, weight:.bold)).foregroundColor(.black).frame(width: 34, height: 34) }.accessibilityLabel(zh ? "添加到地点" : "Add to places"); Button { star() } label: { Image(systemName: starred ? "star.fill" : "star").font(.title3).foregroundColor(starred ? .black : .gray).frame(width: 34, height: 34) }.accessibilityLabel(zh ? "常用" : "Favorites"); Button { more() } label: { Image(systemName: "ellipsis").foregroundColor(.black).frame(width: 34, height: 34) } }.padding(.horizontal, 10).padding(.vertical, 0).glassCapsuleBackground().shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5).padding(.bottom, 14) } }
 struct RecentSearchList: View { let items: [String]; let tap: (String)->Void; let del: (String)->Void; let share: (String)->Void; var body: some View { VStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in RecentSearchRow(item: items[i], tap: { tap(items[i]) }, del: { del(items[i]) }, share: { share(items[i]) }); if i < items.count - 1 { Divider().padding(.leading, 44) } } }.padding(.horizontal, 14).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 24).fill(Color(UIColor.secondarySystemBackground).opacity(0.92))) } }
 struct RecentSearchRow: View { let item: String; let tap: ()->Void; let del: ()->Void; let share: ()->Void; var body: some View { HStack(spacing: 12) { Image(systemName: "mappin.circle.fill").font(.system(size: 32)).foregroundColor(.red); Button { tap() } label: { Text(item).font(.headline).foregroundColor(.primary); Spacer() }; Menu { Button { share() } label: { Label("共享", systemImage: "square.and.arrow.up") }; Button { del() } label: { Label("清除", systemImage: "minus.circle").foregroundColor(.red) } } label: { Image(systemName: "ellipsis").foregroundColor(.gray).frame(width: 40, height: 40) } }.padding(.vertical, 9) } }
 struct PinBottom: View { let zh: Bool; let locate: ()->Void; let copy: ()->Void; var body: some View { HStack(spacing: 12) { Button { locate() } label: { Text(zh ? "定位到我" : "Locate me").font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue)) }; Button { copy() } label: { Text(zh ? "复制坐标" : "Copy coordinates").font(.headline).foregroundColor(.blue).frame(maxWidth: .infinity).padding(.vertical, 13).background(RoundedRectangle(cornerRadius: 24).fill(Color.blue.opacity(0.12))) } } } }
@@ -4689,6 +4689,20 @@ struct MP7: View {
         }
     }
 
+    private var mapNight: Bool {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return hour >= 19 || hour < 6
+    }
+    private var detailTextColor: Color { mapNight ? .white : .black }
+    private var detailCardColor: Color {
+        mapNight ? Color.white.opacity(0.12) : Color.white.opacity(0.72)
+    }
+    private var detailBackgroundColor: Color {
+        mapNight
+            ? Color(red: 0.12, green: 0.12, blue: 0.14).opacity(0.95)
+            : Color(UIColor.secondarySystemBackground).opacity(0.92)
+    }
+
     private var mapPlaceDetail: AnyView {
         AnyView(Group {
             if let item = selectedPlace, !navManager.navigating && !navManager.arrived {
@@ -4697,7 +4711,7 @@ struct MP7: View {
                         VStack(alignment: .leading, spacing: 14) {
                             ZStack(alignment: .top) {
                                 VStack(spacing: 2) {
-                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.system(size:20, weight:.bold)).foregroundColor(.black).lineLimit(2).multilineTextAlignment(.center).padding(.horizontal, 56)
+                                    Text(markedDetail ? (zh ? "已标记位置" : "Marked location") : item.name).font(.system(size:20, weight:.bold)).foregroundColor(detailTextColor).lineLimit(2).multilineTextAlignment(.center).padding(.horizontal, 56)
                                     if !item.subtitle.isEmpty { Text(item.subtitle).font(.subheadline).foregroundColor(.gray).lineLimit(1).padding(.horizontal, 56) }
                                 }
                                 HStack {
@@ -4706,6 +4720,7 @@ struct MP7: View {
                                     Spacer()
                                     closePlaceButton
                                 }
+                                .offset(y: -12)
                             }
                             HStack(spacing: 12) {
                                 drivePlaceButton
@@ -4726,8 +4741,7 @@ struct MP7: View {
                     }
                     detailBottomBar(item)
                 }
-                .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
-                .materialBackground(in: RoundedRectangle(cornerRadius: 36))
+                .background(RoundedRectangle(cornerRadius: 36).fill(detailBackgroundColor))
                 .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                 .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
                 .frame(width: mapLandscape ? (guideDragWidth ?? guideSheetWidth) : nil, alignment: .leading)
@@ -4746,8 +4760,7 @@ struct MP7: View {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.10).ignoresSafeArea().onTapGesture { showGuideDetail = false }
                     guideDetailContent
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.92)))
-                    .materialBackground(in: RoundedRectangle(cornerRadius: 36))
+                    .background(RoundedRectangle(cornerRadius: 36).fill(detailBackgroundColor))
                     .overlay(Capsule().fill(Color.gray.opacity(0.45)).frame(width: 52, height: 5).padding(.top, 8), alignment: .top)
                     .shadow(color: Color.black.opacity(0.16), radius: 20, x: 0, y: 8)
                     .simultaneousGesture(DragGesture(minimumDistance: 6)
@@ -6853,18 +6866,18 @@ struct MP7: View {
             placeMetricCard(title: longitudeTitle, value: longitudeValue)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+        .background(RoundedRectangle(cornerRadius: 24).fill(detailCardColor))
     }
     @ViewBuilder
     private func placeNoteSection(_ item: MapSearchResult) -> some View {
         if !markedDetail || markedNamed {
             VStack(alignment: .leading, spacing: 6) {
-                Text(zh ? "添加备注" : "Add a note").font(.headline).foregroundColor(.black)
-                TextField(zh ? "只有你可以看到此处所写内容。" : "Only you can see what you write here.", text: $placeNote)
+                Text(zh ? "添加备注" : "Add a note").font(.headline).foregroundColor(detailTextColor)
+                TextField(zh ? "只有你可以看到此处所写内容。" : "Only you can see what you write here.", text: $placeNote).foregroundColor(detailTextColor)
                     .onChange(of: placeNote) { _ in savePlaceNote(item) }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+            .background(RoundedRectangle(cornerRadius: 24).fill(detailCardColor))
         }
     }
     @ViewBuilder
@@ -6872,7 +6885,7 @@ struct MP7: View {
         let guides: [String] = guidesContaining(item)
         if !guides.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(.black)
+                Text(zh ? "在你的指南中" : "In your guides").font(.headline).foregroundColor(detailTextColor)
                 ForEach(guides, id: \.self) { key in guideContainingRow(key) }
             }
         }
@@ -6881,16 +6894,16 @@ struct MP7: View {
         let locationValue: String = item.subtitle.isEmpty ? item.name : item.subtitle
         let coordinateValue: String = String(format: "%.6f, %.6f", item.latitude, item.longitude)
         return VStack(alignment: .leading, spacing: 10) {
-            Text(zh ? "详细信息" : "Details").font(.headline).foregroundColor(.black)
+            Text(zh ? "详细信息" : "Details").font(.headline).foregroundColor(detailTextColor)
             HStack {
                 Text(zh ? "位置" : "Location").foregroundColor(.gray)
                 Spacer()
-                Text(locationValue).foregroundColor(.black).lineLimit(2).multilineTextAlignment(.trailing)
+                Text(locationValue).foregroundColor(detailTextColor).lineLimit(2).multilineTextAlignment(.trailing)
             }
             HStack {
                 Text(zh ? "坐标" : "Coordinates").foregroundColor(.gray)
                 Spacer()
-                Text(coordinateValue).foregroundColor(.black)
+                Text(coordinateValue).foregroundColor(detailTextColor)
             }
             moreFromRow
             reportPlaceButton(item)
@@ -6898,7 +6911,7 @@ struct MP7: View {
             if markedDetail { removeMarkedPlaceButton }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 24).fill(Color.white.opacity(0.72)))
+        .background(RoundedRectangle(cornerRadius: 24).fill(detailCardColor))
     }
     private func sharePlaceButton(_ item: MapSearchResult) -> some View {
         Button {
@@ -6906,7 +6919,7 @@ struct MP7: View {
             showShare = true
         } label: {
             Image(systemName: "square.and.arrow.up")
-                .font(.headline).foregroundColor(.black)
+                .font(.headline).foregroundColor(detailTextColor)
                 .frame(width: 48, height: 48)
                 .glassCircleBackground()
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
@@ -7321,9 +7334,9 @@ struct MP7: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.headline)
-                .foregroundColor(.black)
+                .foregroundColor(detailTextColor)
                 .frame(width: size, height: size)
-                .materialBackground(in: Circle())
+                .glassCircleBackground()
                 .shadow(
                     color: shadow ? Color.black.opacity(0.10) : Color.clear,
                     radius: shadow ? 8 : 0,
@@ -7345,7 +7358,7 @@ struct MP7: View {
             VStack(spacing: 1) {
                 Text(guideDisplayName(guideDetailKey))
                     .font(.headline)
-                    .foregroundColor(.black)
+                    .foregroundColor(detailTextColor)
                 Text(guideDetailCountText)
                     .font(.caption)
                     .foregroundColor(.gray)
@@ -7381,7 +7394,7 @@ struct MP7: View {
                 guideDetailLargeIcon
                 Text(guideDisplayName(guideDetailKey))
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.black)
+                    .foregroundColor(detailTextColor)
                 Text(guideDetailCountText)
                     .font(.subheadline)
                     .foregroundColor(.gray)
@@ -7395,6 +7408,7 @@ struct MP7: View {
                     showGuideDetail = false
                 }
             }
+            .offset(y: -12)
         }
     }
     private var guideDetailSortedPlaces: [String] {
@@ -7444,7 +7458,7 @@ struct MP7: View {
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 24)
-                .fill(Color.white.opacity(0.85))
+                .fill(detailCardColor)
         )
     }
     private var guideDetailBody: some View {
@@ -7521,12 +7535,12 @@ struct MP7: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundColor(.black)
-                .frame(width: 44, height: 44)
+                .foregroundColor(detailTextColor)
+                .frame(width: 36, height: 36)
         }
     }
     private var guideDetailBottomBar: some View {
-        HStack(spacing: 34) {
+        HStack(spacing: 18) {
             guideDetailToolButton(symbol: "plus.square") {
                 openGuideAdd()
             }
@@ -7537,11 +7551,9 @@ struct MP7: View {
                 renameCurrentGuide()
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(Color.white.opacity(0.45)))
-        .materialBackground(in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.65), lineWidth: 1))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 2)
+        .glassCapsuleBackground()
         .shadow(color: Color.black.opacity(0.12), radius: 14, x: 0, y: 5)
         .padding(.bottom, 14)
     }
@@ -8007,7 +8019,7 @@ struct MP7: View {
     private func placeMetricCard(title: String, value: String) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.caption).foregroundColor(.gray)
-            Text(value).font(.headline).foregroundColor(.black).lineLimit(1)
+            Text(value).font(.headline).foregroundColor(detailTextColor).lineLimit(1)
         }.frame(maxWidth: .infinity)
     }
     private var moveMarkedPlaceButton: some View {
@@ -8035,7 +8047,7 @@ struct MP7: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.headline)
-                .foregroundColor(.black)
+                .foregroundColor(detailTextColor)
                 .frame(width: 48, height: 48)
                 .glassCircleBackground()
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)

@@ -535,6 +535,22 @@ self.weatherIcon = info.contains("雨") ? "cloud.rain.fill" : info.contains("雪
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        // 横屏时方向要按屏幕上方算，不然地图箭头偏90度。
+        let interfaceOrientation = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.interfaceOrientation }
+            .first ?? .portrait
+        switch interfaceOrientation {
+        case .landscapeLeft:
+            manager.headingOrientation = .landscapeRight
+        case .landscapeRight:
+            manager.headingOrientation = .landscapeLeft
+        case .portraitUpsideDown:
+            manager.headingOrientation = .portraitUpsideDown
+        case .portrait:
+            manager.headingOrientation = .portrait
+        default:
+            break
+        }
         // Negative accuracy means the reading is invalid
         // (magnetic interference); keep the last good heading
         // instead of freezing on a bogus value. The 1s timer
