@@ -4421,7 +4421,7 @@ struct MP7: View {
                 mapMode: mapMode,
                 route: navManager.cruising
                     ? nil
-                    : (gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
+                    : (navTransport == 0 && gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
                         ? nil
                         : (navManager.route ?? route)),
                 trackSegments: trackRecorder.recording
