@@ -3142,7 +3142,7 @@ struct MapTapView: UIViewRepresentable {
         // 所以全路线预览要等 route 真正出现时才做，只做一次。
         // 重新规划不重复预览。预览期间暂停方向更新拉回定位，
         // 2.5 秒后自动回到自己的定位，和高德一样。
-        if navigating, let route = route,
+        if navigating, route != nil || !gaodeLine.isEmpty,
            !context.coordinator.didStartPreview {
             context.coordinator.didStartPreview = true
             context.coordinator.previewToken += 1
@@ -3150,8 +3150,16 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.suppressHeadingUntil =
                 Date().addingTimeInterval(2.8)
             map.setUserTrackingMode(.none, animated: false)
+            let startRect: MKMapRect
+            if !gaodeLine.isEmpty {
+                startRect = MKPolyline(coordinates: gaodeLine, count: gaodeLine.count).boundingMapRect
+            } else if let route = route {
+                startRect = route.polyline.boundingMapRect
+            } else {
+                startRect = map.visibleMapRect
+            }
             map.setVisibleMapRect(
-                route.polyline.boundingMapRect,
+                startRect,
                 edgePadding: UIEdgeInsets(
                     top: 190, left: 45, bottom: 230, right: 45
                 ),
