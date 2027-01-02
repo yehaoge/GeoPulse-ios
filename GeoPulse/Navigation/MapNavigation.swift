@@ -8775,7 +8775,7 @@ struct MP7: View {
         let base = NCVault.s(16239)
         guard !key.isEmpty, !base.isEmpty else { return }
         var strategies: [(String, Int)] = [
-            ("推荐", 0), ("避开拥堵", 4), ("避开收费", 1), ("不走高速", 3)
+            ("推荐", 10), ("避开拥堵", 12), ("避开收费", 14), ("不走高速", 13)
         ]
         let avoidPlate = UserDefaults.standard.object(forKey: "mapPlateAvoid") == nil
             || UserDefaults.standard.bool(forKey: "mapPlateAvoid")
@@ -8784,7 +8784,7 @@ struct MP7: View {
             .replacingOccurrences(of: " ", with: "")
             .uppercased()
         if plate.count >= 6 {
-            strategies.append(("避开限行", 4))
+            strategies.append(("避开限行", 12))
         }
         var lines: [(String, [CLLocationCoordinate2D])] = []
         var pending = strategies.count
@@ -8813,7 +8813,7 @@ struct MP7: View {
                     let distance = Double(path["distance"] as? String ?? "") ?? 0
                     let duration = Double(path["duration"] as? String ?? "") ?? 0
                     let tolls = Double(path["tolls"] as? String ?? "") ?? 0
-                    var lights = 0
+                    var lights = Int(path["traffic_lights"] as? String ?? "") ?? 0
                     var congested = 0.0
                     if let steps = path["steps"] as? [[String: Any]] {
                         for step in steps {
