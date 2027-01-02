@@ -3424,7 +3424,7 @@ struct MapTapView: UIViewRepresentable {
                 }
             }
             let meters = bestDistance.squareRoot() * MKMetersPerMapPointAtLatitude(user.latitude)
-            return meters < 150 ? bestPoint.coordinate : nil
+            return meters < 500 ? bestPoint.coordinate : nil
         }
         func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
             guard let map = mapView, let loc = locations.last else { return }
