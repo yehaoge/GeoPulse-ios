@@ -3167,6 +3167,8 @@ struct MapTapView: UIViewRepresentable {
                 let center = map.userLocation.coordinate
                 guard center.latitude.isFinite,
                       center.longitude.isFinite,
+                      abs(center.latitude) <= 85,
+                      abs(center.longitude) <= 180,
                       center.latitude != 0 || center.longitude != 0 else {
                     return
                 }
