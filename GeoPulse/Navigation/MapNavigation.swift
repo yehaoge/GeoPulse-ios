@@ -3399,7 +3399,7 @@ struct MapTapView: UIViewRepresentable {
                     let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
                     let mapHeading = map.camera.heading.isFinite ? map.camera.heading : 0
                     view.transform = CGAffineTransform(
-                        rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
+                        rotationAngle: CGFloat((mapHeading - arrowHeading) * .pi / 180)
                     )
                 }
             } else if !parent.navigating {
@@ -3528,7 +3528,7 @@ struct MapTapView: UIViewRepresentable {
                 let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
                 let mapHeading = mapView.camera.heading.isFinite ? mapView.camera.heading : 0
                 v?.transform = CGAffineTransform(
-                    rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
+                    rotationAngle: CGFloat((mapHeading - arrowHeading) * .pi / 180)
                 )
                 return v
             }
