@@ -3379,6 +3379,9 @@ struct MapTapView: UIViewRepresentable {
                 let cam = map.camera
                 cam.heading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 map.setCamera(cam, animated: false)
+                if let view = map.view(for: map.userLocation) {
+                    view.transform = .identity
+                }
             }
         }
 
@@ -3527,11 +3530,15 @@ struct MapTapView: UIViewRepresentable {
                 let id = "navarrow"; var v = mapView.dequeueReusableAnnotationView(withIdentifier: id)
                 if v == nil { v = MKAnnotationView(annotation: annotation, reuseIdentifier: id); v?.frame = CGRect(x: 0, y: 0, width: 44, height: 44); v?.layer.cornerRadius = 22; v?.backgroundColor = .systemBlue; v?.layer.borderWidth = 3; v?.layer.borderColor = UIColor.white.cgColor; let iv = UIImageView(frame: CGRect(x: 9, y: 9, width: 26, height: 26)); iv.image = UIImage(systemName: "location.north.fill"); iv.tintColor = .white; iv.contentMode = .scaleAspectFit; v?.addSubview(iv) }
                 v?.annotation = annotation; v?.displayPriority = .required
-                let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
-                let mapHeading = mapView.camera.heading.isFinite ? mapView.camera.heading : 0
-                v?.transform = CGAffineTransform(
-                    rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
-                )
+                if parent.navigating {
+                    let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
+                    let mapHeading = mapView.camera.heading.isFinite ? mapView.camera.heading : 0
+                    v?.transform = CGAffineTransform(
+                        rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
+                    )
+                } else {
+                    v?.transform = .identity
+                }
                 return v
             }
             if annotation.title == "turnarrow" {
