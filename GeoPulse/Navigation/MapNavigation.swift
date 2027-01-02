@@ -8128,7 +8128,19 @@ struct MP7: View {
                                                     }
                                                 }
                                             }
-                                            if routeOptions.count > 1 { ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in RouteOptionRow(idx: idx, r: r, selected: routeChoice == idx) { gaodeChoice = -1; routeChoice = idx; route = r; routeText = routeSummary(r); zoomToRoute(r) } } }
+                                            if routeOptions.count > 1 {
+                                                Text(zh ? "苹果路线（点选看路线）" : "Apple routes")
+                                                    .font(.subheadline.weight(.bold))
+                                                ForEach(Array(routeOptions.enumerated()), id: \.offset) { idx, r in
+                                                    RouteOptionRow(idx: idx, r: r, selected: gaodeChoice < 0 && routeChoice == idx) {
+                                                        gaodeChoice = -1
+                                                        routeChoice = idx
+                                                        route = r
+                                                        routeText = routeSummary(r)
+                                                        zoomToRoute(r)
+                                                    }
+                                                }
+                                            }
                                             PinBottom(zh: zh, locate: { locateMe() }, copy: { copyPin() })
                                         }
                                         .padding(16)
