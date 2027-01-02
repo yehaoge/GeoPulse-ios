@@ -1600,7 +1600,6 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
                let path = paths.first,
                let steps = path["steps"] as? [[String: Any]] {
                 for step in steps {
-                            if firstStep.isEmpty { firstStep = step["instruction"] as? String ?? "" }
                     if let tmcs = step["tmcs"] as? [[String: Any]] {
                         for tmc in tmcs {
                             let distance = Double(tmc["distance"] as? String ?? "") ?? 0
@@ -8857,6 +8856,7 @@ struct MP7: View {
                     if let steps = path["steps"] as? [[String: Any]] {
                         for step in steps {
                             lights += Int(step["traffic_lights"] as? String ?? "") ?? 0
+                            if firstStep.isEmpty { firstStep = step["instruction"] as? String ?? "" }
                             if let polyline = step["polyline"] as? String {
                                 for pair in polyline.split(separator: ";") {
                                     let xy = pair.split(separator: ",")
