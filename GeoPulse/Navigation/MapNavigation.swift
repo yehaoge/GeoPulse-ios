@@ -2804,7 +2804,7 @@ struct PlateSettingsView: View {
     @State private var tollAmount = ""
     @State private var showProvince = false
     @State private var powerType = UserDefaults.standard.string(forKey: "mapPlatePower") ?? "汽油"
-    @FocusState private var plateFocused: Bool
+    @State private var plateFocused = false
     private var mapNightDark: Bool {
         let hour = Calendar.current.component(.hour, from: Date())
         return hour >= 19 || hour < 6
@@ -2868,11 +2868,13 @@ struct PlateSettingsView: View {
                     }
                 }
             }
-            TextField(zh ? "输入后面号码，如 A12345" : "Plate", text: $plateText)
-                .autocapitalization(.allCharacters)
-                .focused($plateFocused)
-                .frame(height: 1)
-                .opacity(0.01)
+            FocusTextField(
+                placeholder: zh ? "输入后面号码，如 A12345" : "Plate",
+                text: $plateText,
+                focused: $plateFocused
+            )
+            .frame(height: 1)
+            .opacity(0.01)
                 .onChange(of: plateText) { value in
                     UserDefaults.standard.set(value, forKey: "mapPlate")
                 }
