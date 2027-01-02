@@ -3354,7 +3354,7 @@ struct MapTapView: UIViewRepresentable {
         func applyHeading(_ heading: Double) {
             guard let map = mapView else { return }
             guard heading >= 0 else { return }
-            if Date().timeIntervalSince(lastUserMove) < 2 || Date() < suppressHeadingUntil { return }
+            if Date() < suppressHeadingUntil { return }
             if let current = smoothedHeading {
                 var diff = heading - current
                 while diff > 180 { diff -= 360 }
