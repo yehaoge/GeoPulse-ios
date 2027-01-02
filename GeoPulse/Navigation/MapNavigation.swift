@@ -3401,7 +3401,7 @@ struct MapTapView: UIViewRepresentable {
                     let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
                     let mapHeading = map.camera.heading.isFinite ? map.camera.heading : 0
                     view.transform = CGAffineTransform(
-                        rotationAngle: CGFloat((mapHeading - arrowHeading) * .pi / 180)
+                        rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
                     )
                 }
             } else if !parent.navigating {
@@ -3530,7 +3530,7 @@ struct MapTapView: UIViewRepresentable {
                 let arrowHeading = parent.navHeading.isFinite ? parent.navHeading : 0
                 let mapHeading = mapView.camera.heading.isFinite ? mapView.camera.heading : 0
                 v?.transform = CGAffineTransform(
-                    rotationAngle: CGFloat((mapHeading - arrowHeading) * .pi / 180)
+                    rotationAngle: CGFloat((arrowHeading - mapHeading) * .pi / 180)
                 )
                 return v
             }
@@ -4555,7 +4555,7 @@ struct MP7: View {
                         Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.primary).frame(width: 58, height: 54) }
                         .accessibilityLabel(zh ? "地图模式" : "Map mode")
                         Divider().frame(height: 34)
-                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).rotationEffect(.degrees(navManager.headingDegrees)).frame(width: 58, height: 54) }
+                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 58, height: 54) }
                         .accessibilityLabel(zh ? "定位到我" : "Locate me")
                     }
                 } else {
@@ -4563,7 +4563,7 @@ struct MP7: View {
                         Button { showModes = true } label: { Image(systemName: mapModeIconName).font(.system(size: 24, weight: .semibold)).foregroundColor(.primary).frame(width: 54, height: 56) }
                         .accessibilityLabel(zh ? "地图模式" : "Map mode")
                         Divider().frame(width: 34)
-                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).rotationEffect(.degrees(navManager.headingDegrees)).frame(width: 54, height: 56) }
+                        Button { locateMe() } label: { Image(systemName: "location.north.fill").font(.system(size: 23, weight: .semibold)).foregroundColor(.blue).frame(width: 54, height: 56) }
                         .accessibilityLabel(zh ? "定位到我" : "Locate me")
                     }
                 }
