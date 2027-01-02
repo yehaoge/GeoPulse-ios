@@ -4891,14 +4891,14 @@ struct MP7: View {
                     Color.black.opacity(0.12).ignoresSafeArea().onTapGesture { dictation.stop(finish: false); dictation.clearError() }
                     VStack(alignment: .leading, spacing: mapLandscape ? 6 : 14) {
                         HStack {
-                            Button { dictation.stop(finish: false); dictation.clearError() } label: { Image(systemName: "xmark").font(.headline).foregroundColor(.black).frame(width: mapLandscape ? 36 : 44, height: mapLandscape ? 36 : 44).background(Circle().fill(Color.gray.opacity(0.12))) }
+                            Button { dictation.stop(finish: false); dictation.clearError() } label: { Image(systemName: "xmark").font(.headline).foregroundColor(detailTextColor).frame(width: mapLandscape ? 36 : 44, height: mapLandscape ? 36 : 44).background(Circle().fill(Color.gray.opacity(0.12))) }
                             .accessibilityLabel(zh ? "取消听写" : "Cancel dictation")
                             Spacer()
                         }
                         Image(systemName: "mic.fill").font(.system(size: mapLandscape ? 28 : 54, weight: .semibold)).foregroundColor(.blue).frame(maxWidth: .infinity, alignment: .center)
-                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2).foregroundColor(.black)
+                        Text(zh ? "听写" : "Dictation").font(mapLandscape ? .headline : .title2).foregroundColor(detailTextColor)
                         Text(dictation.errorText.isEmpty ? (dictation.starting ? (zh ? "正在打开听写…" : "Starting dictation…") : (zh ? "正在听，说出地点名称。" : "Listening. Say a place name.")) : dictation.errorText).font(mapLandscape ? .subheadline : .headline).foregroundColor(.gray)
-                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.system(size:20, weight:.bold)).foregroundColor(dictation.transcript.isEmpty ? .gray : .black).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
+                        Text(dictation.transcript.isEmpty ? (zh ? "例如：广州" : "For example: Guangzhou") : dictation.transcript).font(.system(size:20, weight:.bold)).foregroundColor(dictation.transcript.isEmpty ? .gray : detailTextColor).frame(maxWidth: .infinity, alignment: .leading).padding(mapLandscape ? 10 : 16).background(RoundedRectangle(cornerRadius: 24).fill(Color.gray.opacity(0.10)))
                         Text(zh ? "需要时，“听写”会将语音输入发送给 Apple 以处理你的请求。" : "When needed, dictation sends your voice input to Apple to process your request.").font(mapLandscape ? .caption2 : .caption).foregroundColor(.gray)
                         Button {
                             if dictation.errorText.isEmpty { dictation.stop(finish: true) } else { dictation.clearError() }
@@ -4908,7 +4908,7 @@ struct MP7: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(mapLandscape ? 16 : 20)
-                    .background(RoundedRectangle(cornerRadius: 36).fill(Color(UIColor.secondarySystemBackground).opacity(0.98)))
+                    .background(RoundedRectangle(cornerRadius: 36).fill(detailBackgroundColor))
                     .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 8)
                     .frame(maxWidth: mapLandscape ? 400 : .infinity, alignment: .leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? .leading : .bottom)
