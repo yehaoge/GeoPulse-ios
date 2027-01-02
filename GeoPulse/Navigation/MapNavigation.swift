@@ -715,6 +715,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var parkingSavedAt = 0.0
     @Published var route: MKRoute?
     @Published var instruction = ""
+    var gaodeMode = false
     @Published var distanceToTurn = 0.0
     @Published var remainingDistance = 0.0
     @Published var remainingTime = 0.0
@@ -1599,6 +1600,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
                let path = paths.first,
                let steps = path["steps"] as? [[String: Any]] {
                 for step in steps {
+                            if firstStep.isEmpty { firstStep = step["instruction"] as? String ?? "" }
                     if let tmcs = step["tmcs"] as? [[String: Any]] {
                         for tmc in tmcs {
                             let distance = Double(tmc["distance"] as? String ?? "") ?? 0
@@ -2474,6 +2476,7 @@ final class MN7: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func speak(_ text: String) {
+        let text = gaodeMode ? instruction : text
         // Only stay quiet while a quake countdown is actually
         // running. A stale quake.island text left over after a
         // simulation must not mute navigation forever.
@@ -3999,6 +4002,7 @@ struct MP7: View {
     @State private var routeText = ""
     @State private var gaodeRouteInfo = ""
     @State private var gaodeOptions: [(String, [CLLocationCoordinate2D])] = []
+    @State private var gaodeStepText: [String] = []
     @State private var gaodeChoice = -1
     @State private var plateText = UserDefaults.standard.string(forKey: "mapPlate") ?? ""
     @State private var showPlateSettings = false
@@ -5655,6 +5659,10 @@ struct MP7: View {
                                     zh: zh,
                                     preselectedRoute: selectedRoute
                                 )
+                                if gaodeChoice >= 0, gaodeChoice < gaodeStepText.count, !gaodeStepText[gaodeChoice].isEmpty {
+                                    navManager.instruction = gaodeStepText[gaodeChoice]
+                                    navManager.gaodeMode = true
+                                }
                                 showNavigation = !navManager.navigating && !navManager.errorText.isEmpty
                             }
                         } label: {
@@ -8816,6 +8824,7 @@ struct MP7: View {
             strategies.append(("避开限行", 12))
         }
         var lines: [(String, [CLLocationCoordinate2D])] = []
+        var stepTexts: [String] = []
         var pending = strategies.count
         for (name, strategy) in strategies {
             var query = "key=\(key)&origin=\(origin.longitude),\(origin.latitude)&destination=\(dest.longitude),\(dest.latitude)&strategy=\(strategy)&extensions=all"
@@ -8833,6 +8842,7 @@ struct MP7: View {
             }
             URLSession.shared.dataTask(with: url) { data, _, _ in
                 var line = ""
+                var firstStep = ""
                 var coords: [CLLocationCoordinate2D] = []
                 if let data = data,
                    let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -8876,10 +8886,11 @@ struct MP7: View {
                     }
                 }
                 DispatchQueue.main.async {
-                    if !line.isEmpty { lines.append((line, coords)) }
+                    if !line.isEmpty { lines.append((line, coords)); stepTexts.append(firstStep) }
                     pending -= 1
                     if pending == 0 && !lines.isEmpty {
                         gaodeOptions = lines
+                        gaodeStepText = stepTexts
                         gaodeChoice = 0
                     }
                 }
