@@ -3177,7 +3177,7 @@ struct MapTapView: UIViewRepresentable {
                         lookingAtCenter: center,
                         fromDistance: 600,
                         pitch: 60,
-                        heading: heading.isFinite ? heading : 0
+                        heading: heading.isFinite ? (heading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                     ),
                     animated: true
                 )
@@ -3366,7 +3366,7 @@ struct MapTapView: UIViewRepresentable {
                 }
             } else {
                 let cam = map.camera
-                cam.heading = smoothHeading
+                cam.heading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 map.setCamera(cam, animated: false)
             }
         }
