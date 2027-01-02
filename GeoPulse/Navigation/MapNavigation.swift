@@ -558,6 +558,7 @@ final class MT7: NSObject, ObservableObject, CLLocationManagerDelegate {
 }
 final class RouteCasingPolyline: MKPolyline {}
 final class AlternateRoutePolyline: MKPolyline {}
+final class GaodeRoutePolyline: MKPolyline {}
 final class NavigationRoutePolyline: MKPolyline {
     // 导航中为 true：绿线加白色方向箭头，和高德一样；
     // 路线预览和轨迹预览保持蓝线不加箭头。
@@ -2863,8 +2864,10 @@ struct PlateSettingsView: View {
                             UserDefaults.standard.set(plateText, forKey: "mapPlate")
                             showProvince = false
                         }
+                        .font(.headline)
+                        .foregroundColor(.blue)
+                        .frame(maxWidth: .infinity)
                         .frame(height: 40)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.12)))
                     }
                 }
             }
@@ -3040,7 +3043,7 @@ struct MapTapView: UIViewRepresentable {
         }
         if gaodeLine.count > 1 {
             map.addOverlay(
-                AlternateRoutePolyline(coordinates: gaodeLine, count: gaodeLine.count),
+                GaodeRoutePolyline(coordinates: gaodeLine, count: gaodeLine.count),
                 level: .aboveRoads
             )
         }
@@ -3092,7 +3095,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.suppressHeadingUntil = .distantPast
             if navigating {
                 let center = map.userLocation.coordinate
-                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? navHeading : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: true) }
                 map.setUserTrackingMode(.none, animated: false)
             }
         }
@@ -3347,8 +3350,9 @@ struct MapTapView: UIViewRepresentable {
             lastHeading = smoothHeading
             if parent.navigating {
                 let center = map.userLocation.coordinate
-                if center.latitude != 0 || center.longitude != 0 {
-                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: smoothHeading), animated: false)
+                let safeHeading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: safeHeading), animated: false)
                 }
             } else {
                 let cam = map.camera
@@ -3380,11 +3384,18 @@ struct MapTapView: UIViewRepresentable {
             }
         }
         func snappedCoordinate(_ user: CLLocationCoordinate2D) -> CLLocationCoordinate2D? {
-            guard parent.navigating, let route = parent.route else { return nil }
-            let count = route.polyline.pointCount
+            guard parent.navigating else { return nil }
+            var coords: [CLLocationCoordinate2D] = []
+            if !parent.gaodeLine.isEmpty {
+                coords = parent.gaodeLine
+            } else if let route = parent.route {
+                let count = route.polyline.pointCount
+                guard count > 1 else { return nil }
+                coords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(latitude: 0, longitude: 0), count: count)
+                route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: count))
+            }
+            let count = coords.count
             guard count > 1 else { return nil }
-            var coords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(latitude: 0, longitude: 0), count: count)
-            route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: count))
             let userPoint = MKMapPoint(user)
             var bestPoint = MKMapPoint(coords[0])
             var bestDistance = Double.greatestFiniteMagnitude
@@ -3452,6 +3463,14 @@ struct MapTapView: UIViewRepresentable {
             } else if let track = overlay as? TrackPolyline {
                 renderer.strokeColor = track.speedColor
                 renderer.lineWidth = 5
+            } else if overlay is GaodeRoutePolyline {
+                renderer.strokeColor = UIColor(
+                    red: 0.05,
+                    green: 0.72,
+                    blue: 0.28,
+                    alpha: 1
+                )
+                renderer.lineWidth = 10
             } else if overlay is AlternateRoutePolyline {
                 renderer.strokeColor = UIColor(
                     red: 0.45,
@@ -4371,7 +4390,9 @@ struct MP7: View {
                 mapMode: mapMode,
                 route: navManager.cruising
                     ? nil
-                    : (navManager.route ?? route),
+                    : (gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
+                        ? nil
+                        : (navManager.route ?? route)),
                 trackSegments: trackRecorder.recording
                     ? trackRecorder.segments.map { segment in
                         segment.map { gcj02Coordinate($0) }
