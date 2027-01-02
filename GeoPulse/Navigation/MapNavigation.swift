@@ -3165,10 +3165,9 @@ struct MapTapView: UIViewRepresentable {
                 ),
                 animated: true
             )
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 [weak map, weak coordinator = context.coordinator] in
                 guard let map, let coordinator,
-                      coordinator.previewToken == token,
                       coordinator.parent.navigating else {
                     return
                 }
@@ -4450,7 +4449,7 @@ struct MP7: View {
                 turnKind: navManager.nextTurnKind,
                 turnDistance: navManager.distanceToTurn,
                 roadName: navManager.currentRoadName,
-                alternateRoutes: navManager.navigating
+                alternateRoutes: navManager.navigating && gaodeChoice < 0
                     ? navManager.alternateRoutes
                     : [],
                 gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
