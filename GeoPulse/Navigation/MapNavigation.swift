@@ -4449,9 +4449,7 @@ struct MP7: View {
                 turnKind: navManager.nextTurnKind,
                 turnDistance: navManager.distanceToTurn,
                 roadName: navManager.currentRoadName,
-                alternateRoutes: []
-                    ? navManager.alternateRoutes
-                    : [],
+                alternateRoutes: [],
                 gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
                     ? gaodeOptions[gaodeChoice].1
                     : []
