@@ -3093,6 +3093,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.lastRecenterID = recenterID
             context.coordinator.previewToken += 1
             context.coordinator.suppressHeadingUntil = .distantPast
+            context.coordinator.lastUserMove = .distantPast
             if navigating {
                 let center = map.userLocation.coordinate
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: false) }
@@ -3101,14 +3102,22 @@ struct MapTapView: UIViewRepresentable {
         }
         if context.coordinator.lastOverviewID != overviewID {
             context.coordinator.lastOverviewID = overviewID
-            if navigating, let route = route {
+            if navigating, route != nil || !gaodeLine.isEmpty {
                 // 手动预览期间暂停方向拉回定位，不然预览会被立刻冲掉。
                 context.coordinator.previewToken += 1
                 context.coordinator.suppressHeadingUntil =
                     Date().addingTimeInterval(2.8)
                 map.setUserTrackingMode(.none, animated: false)
+                let rect: MKMapRect
+                if !gaodeLine.isEmpty {
+                    rect = MKPolyline(coordinates: gaodeLine, count: gaodeLine.count).boundingMapRect
+                } else if let route = route {
+                    rect = route.polyline.boundingMapRect
+                } else {
+                    rect = map.visibleMapRect
+                }
                 map.setVisibleMapRect(
-                    route.polyline.boundingMapRect,
+                    rect,
                     edgePadding: UIEdgeInsets(
                         top: 190, left: 45, bottom: 230, right: 45
                     ),
@@ -3353,6 +3362,7 @@ struct MapTapView: UIViewRepresentable {
                 let safeHeading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
                     map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: safeHeading), animated: false)
+                    refreshSnapArrow(map)
                 }
             } else {
                 let cam = map.camera
