@@ -3096,7 +3096,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.lastUserMove = .distantPast
             if navigating {
                 let center = context.coordinator.headingManager.location.map { gcj02Coordinate($0.coordinate) } ?? map.userLocation.coordinate
-                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: false) }
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 900, pitch: 45, heading: heading), animated: false) }
                 map.setUserTrackingMode(.none, animated: false)
             }
         }
@@ -3197,7 +3197,7 @@ struct MapTapView: UIViewRepresentable {
             let center = map.userLocation.coordinate
             if center.latitude.isFinite && center.longitude.isFinite && (center.latitude != 0 || center.longitude != 0) && navHeading.isFinite {
                 if navigating {
-                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: navHeading), animated: false)
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 900, pitch: 45, heading: navHeading), animated: false)
                 } else {
                     let cam = map.camera
                     cam.heading = navHeading
@@ -3370,7 +3370,7 @@ struct MapTapView: UIViewRepresentable {
                 let center = map.userLocation.coordinate
                 let safeHeading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
-                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: safeHeading), animated: false)
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 900, pitch: 45, heading: safeHeading), animated: false)
                     refreshSnapArrow(map)
                 }
             } else {
