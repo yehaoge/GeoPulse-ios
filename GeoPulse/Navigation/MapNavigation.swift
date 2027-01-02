@@ -3095,7 +3095,7 @@ struct MapTapView: UIViewRepresentable {
             context.coordinator.suppressHeadingUntil = .distantPast
             context.coordinator.lastUserMove = .distantPast
             if navigating {
-                let center = map.userLocation.coordinate
+                let center = gcj02Coordinate(map.userLocation.coordinate)
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: heading), animated: false) }
                 map.setUserTrackingMode(.none, animated: false)
             }
@@ -3171,7 +3171,7 @@ struct MapTapView: UIViewRepresentable {
                       coordinator.parent.navigating else {
                     return
                 }
-                let center = map.userLocation.coordinate
+                let center = gcj02Coordinate(map.userLocation.coordinate)
                 guard center.latitude.isFinite,
                       center.longitude.isFinite,
                       abs(center.latitude) <= 85,
@@ -3367,7 +3367,7 @@ struct MapTapView: UIViewRepresentable {
             let smoothHeading = smoothedHeading ?? heading
             lastHeading = smoothHeading
             if parent.navigating {
-                let center = map.userLocation.coordinate
+                let center = gcj02Coordinate(map.userLocation.coordinate)
                 let safeHeading = smoothHeading.isFinite ? (smoothHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
                     map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 600, pitch: 60, heading: safeHeading), animated: false)
@@ -3443,7 +3443,7 @@ struct MapTapView: UIViewRepresentable {
                 }
             }
             let meters = bestDistance.squareRoot() * MKMetersPerMapPointAtLatitude(user.latitude)
-            return meters < 500 ? bestPoint.coordinate : nil
+            return meters < 80 ? bestPoint.coordinate : nil
         }
         func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
             guard let map = mapView, let loc = locations.last else { return }
@@ -4449,7 +4449,7 @@ struct MP7: View {
                 turnKind: navManager.nextTurnKind,
                 turnDistance: navManager.distanceToTurn,
                 roadName: navManager.currentRoadName,
-                alternateRoutes: navManager.navigating && gaodeChoice < 0
+                alternateRoutes: []
                     ? navManager.alternateRoutes
                     : [],
                 gaodeLine: gaodeChoice >= 0 && gaodeChoice < gaodeOptions.count
