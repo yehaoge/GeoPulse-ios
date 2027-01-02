@@ -3100,6 +3100,19 @@ struct MapTapView: UIViewRepresentable {
                 let center = context.coordinator.headingManager.location.map { gcj02Coordinate($0.coordinate) } ?? map.userLocation.coordinate
                 if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) { let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0; map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 900, pitch: 45, heading: heading), animated: false) }
                 map.setUserTrackingMode(.none, animated: false)
+            } else {
+                // 点定位回自己位置时保持手机方向，
+                // 不能用 setRegion 把地图转回正北，
+                // 不然箭头看起来反了，要转手机才恢复。
+                let center = context.coordinator.headingManager.location.map { gcj02Coordinate($0.coordinate) } ?? map.userLocation.coordinate
+                if center.latitude.isFinite && center.longitude.isFinite && abs(center.latitude) <= 90 && abs(center.longitude) <= 180 && (center.latitude != 0 || center.longitude != 0) {
+                    let heading = navHeading.isFinite ? (navHeading.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) : 0
+                    let cam = map.camera
+                    map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: cam.altitude > 0 ? cam.altitude : 1200, pitch: cam.pitch, heading: heading), animated: true)
+                    if let view = map.view(for: map.userLocation) {
+                        view.transform = .identity
+                    }
+                }
             }
         }
         if context.coordinator.lastOverviewID != overviewID {
@@ -9017,8 +9030,8 @@ struct MP7: View {
     func clearPin() { 标记 = nil; pinPlace = ""; message = ""; quakeInfo = ""; route = nil; routeOptions = []; routeDestination = nil; gaodeOptions = []; gaodeChoice = -1; gaodeRouteInfo = "" }
     func locateMe() {
         if UserDefaults.standard.double(forKey: "quake.mapLat") != 0 { let c = CLLocationCoordinate2D(latitude: UserDefaults.standard.double(forKey: "quake.mapLat"), longitude: UserDefaults.standard.double(forKey: "quake.mapLon")); UserDefaults.standard.set(0.0, forKey: "quake.mapLat"); sheetLevel = 0; sheetDragHeight = nil; searchFocused = false; searchActive = false; selectedPlace = nil; markedDetail = false; showHistory = false; markPin(c); quakeInfo = UserDefaults.standard.string(forKey: "quake.mapInfo") ?? ""; moveID += 1; region = MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)); return }
-        if let loc = locationManager.location {
-            moveID += 1; region = MKCoordinateRegion(center: gcj02Coordinate(loc.coordinate), span: MKCoordinateSpan(latitudeDelta: 0, longitudeDelta: 0))
+        if locationManager.location != nil {
+            navRecenterID += 1
         }
     }
     func copyPin() {
