@@ -3003,6 +3003,7 @@ struct MapTapView: UIViewRepresentable {
     }
     func updateUIView(_ map: MKMapView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.refreshSnapArrow(map)
         let hour = Calendar.current.component(.hour, from: Date())
         let isNight = hour >= 19 || hour < 6
         // 地图和导航都按时间：白天浅色，晚上（19点到早上6点）深色。
@@ -3328,7 +3329,7 @@ struct MapTapView: UIViewRepresentable {
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] heading in
                     self?.applyHeading(heading)
-                }; headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = 3; headingManager.startUpdatingLocation() }
+                }; headingManager.desiredAccuracy = kCLLocationAccuracyBest; headingManager.distanceFilter = kCLDistanceFilterNone; headingManager.startUpdatingLocation() }
         func applyHeading(_ heading: Double) {
             guard let map = mapView else { return }
             guard heading >= 0 else { return }
@@ -3356,6 +3357,28 @@ struct MapTapView: UIViewRepresentable {
             }
         }
 
+        func refreshSnapArrow(_ map: MKMapView) {
+            let raw = map.userLocation.coordinate
+            guard raw.latitude != 0 || raw.longitude != 0 else { return }
+            let userCoordinate = gcj02Coordinate(raw)
+            if parent.navigating,
+               let snapped = snappedCoordinate(userCoordinate) {
+                map.showsUserLocation = false
+                if snapAnnotation == nil {
+                    let a = MKPointAnnotation()
+                    a.title = "snaparrow"
+                    snapAnnotation = a
+                    map.addAnnotation(a)
+                }
+                snapAnnotation?.coordinate = snapped
+            } else if !parent.navigating {
+                if let a = snapAnnotation {
+                    map.removeAnnotation(a)
+                    snapAnnotation = nil
+                }
+                map.showsUserLocation = true
+            }
+        }
         func snappedCoordinate(_ user: CLLocationCoordinate2D) -> CLLocationCoordinate2D? {
             guard parent.navigating, let route = parent.route else { return nil }
             let count = route.polyline.pointCount
@@ -3927,6 +3950,8 @@ struct MP7: View {
     @State private var gaodeChoice = -1
     @State private var plateText = UserDefaults.standard.string(forKey: "mapPlate") ?? ""
     @State private var showPlateSettings = false
+    @State private var plateCardFocused = false
+    @State private var showProvinceCard = false
     @State private var routeOptions: [MKRoute] = []
     @State private var routeChoice = 0
     @State private var routeDestination: CLLocationCoordinate2D? = nil
@@ -5117,7 +5142,6 @@ struct MP7: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: mapLandscape ? (sheetLevel == 0 && !searchActive ? .bottomLeading : .leading) : .bottom)
             }
             .padding(.horizontal, 12).padding(.top, mapLandscape ? 8 : 10).padding(.bottom, mapLandscape ? 8 : 12)
-            .compatAnimation(.spring(response: 0.65, dampingFraction: 0.9), value: sheetLevel)
             .onChange(of: searchFocused) { focused in
                 if focused {
                     searchActive = true
@@ -7996,7 +8020,11 @@ struct MP7: View {
                                                 ForEach(0..<8, id: \.self) { index in
                                                     let chars = Array(plateText)
                                                     Button {
-                                                        showPlateSettings = true
+                                                        if index == 0 {
+                                                            showProvinceCard.toggle()
+                                                        } else {
+                                                            plateCardFocused = true
+                                                        }
                                                     } label: {
                                                         Text(index < chars.count ? String(chars[index]) : (index == 7 ? "新能源" : ""))
                                                             .font(index == 7 && chars.count < 8 ? .caption2 : .headline.weight(.bold))
@@ -8004,6 +8032,34 @@ struct MP7: View {
                                                             .frame(height: 42)
                                                             .background(RoundedRectangle(cornerRadius: 10).fill(index == 0 ? Color.blue : Color.gray.opacity(0.12)))
                                                             .foregroundColor(index == 0 ? .white : .primary)
+                                                    }
+                                                }
+                                            }
+                                            FocusTextField(
+                                                placeholder: "",
+                                                text: $plateText,
+                                                focused: $plateCardFocused
+                                            )
+                                            .frame(height: 1)
+                                            .opacity(0.01)
+                                            .onChange(of: plateText) { value in
+                                                UserDefaults.standard.set(value, forKey: "mapPlate")
+                                            }
+                                            if showProvinceCard {
+                                                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
+                                                    ForEach(Array("京津沪渝冀晋辽吉黑苏浙皖闽赣鲁豫鄂湘粤琼川贵云陕甘青桂蒙藏宁新"), id: \.self) { province in
+                                                        Button(String(province)) {
+                                                            var chars = Array(plateText)
+                                                            if chars.isEmpty {
+                                                                plateText = String(province)
+                                                            } else {
+                                                                chars[0] = province
+                                                                plateText = String(chars)
+                                                            }
+                                                            showProvinceCard = false
+                                                            plateCardFocused = true
+                                                        }
+                                                        .font(.headline)
                                                     }
                                                 }
                                             }
