@@ -723,6 +723,28 @@ extension View {
     }
 
     @ViewBuilder
+    func glassCircleBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: .circle)
+        } else if #available(iOS 15.0, *) {
+            self.background(.ultraThinMaterial, in: Circle())
+        } else {
+            self.background(Circle().fill(Color.white.opacity(0.82)))
+        }
+    }
+
+    @ViewBuilder
+    func glassCapsuleBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: .capsule)
+        } else if #available(iOS 15.0, *) {
+            self.background(.ultraThinMaterial, in: Capsule())
+        } else {
+            self.background(Capsule().fill(Color.white.opacity(0.82)))
+        }
+    }
+
+    @ViewBuilder
     func compatTextSelection() -> some View {
         if #available(iOS 15.0, *) {
             self.textSelection(.enabled)

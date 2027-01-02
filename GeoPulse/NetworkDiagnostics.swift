@@ -157,9 +157,9 @@ final class NetworkDiagnosticsEngine: ObservableObject {
         guard !host.isEmpty else { return }
         begin()
         DispatchQueue.global(qos: .userInitiated).async {
-            self.add("TCP Ping \(host):443，共 5 次")
+            self.add("TCP Ping \(host):443，共 10 次")
             var samples: [Double] = []
-            for index in 1...5 {
+            for index in 1...10 {
                 if let ms = self.tcpConnect(host: host, port: 443) {
                     samples.append(ms)
                     self.add("第 \(index) 次：\(String(format: "%.0f", ms)) ms")
@@ -333,14 +333,6 @@ struct NetworkDiagnosticsView: View {
                         .font(.system(size: 24, weight: .bold))
                         .foregroundColor(.white)
                     Spacer()
-                    Button {
-                        presentationMode.wrappedValue.dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 28))
-                            .foregroundColor(.white.opacity(0.85))
-                    }
-                    .buttonStyle(.plain)
                 }
 
                 HStack(spacing: 10) {
@@ -410,13 +402,20 @@ struct NetworkDiagnosticsView: View {
                     .background(Color.black.opacity(0.25))
                     .cornerRadius(16)
                 }
-
-                Text(zh
-                    ? "iOS 不给普通应用 ICMP 权限，Ping 用 TCP 连接耗时测量；真路由追踪同样做不了，一键诊断代替定位问题。"
-                    : "iOS does not grant ICMP access, so Ping measures TCP connect time.")
-                    .font(.system(size: 12))
-                    .foregroundColor(.white.opacity(0.75))
-                    .multilineTextAlignment(.center)
+                Spacer()
+                Button {
+                    presentationMode.wrappedValue.dismiss()
+                } label: {
+                    Text(zh ? "关闭" : "Close")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(Color.white.opacity(0.18))
+                        .cornerRadius(16)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .padding(16)
         }
